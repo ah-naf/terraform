@@ -1,0 +1,55 @@
+name: Deploy study guide
+
+on:
+  push:
+    branches: [origin, main]
+    paths:
+      - "tf-assoc-004/**"
+      - ".github/workflows/deploy-study-guide.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# one deploy at a time; let a running deploy finish instead of cancelling it
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build single-file HTML
+        run: |
+          python3 tf-assoc-004/build.py
+          mkdir _site
+          cp tf-assoc-004/terraform-associate-004-notes.html _site/index.html
+
+      - name: Sanity check
+        run: |
+          subs=$(grep -o '<article class="sub" id="s-' _site/index.html | wc -l)
+          echo "sub-objectives: $subs"
+          test "$subs" -eq 37
+          # must stay offline-capable: no external scripts, stylesheets or fetches
+          ! grep -Eq '<script[^>]+src=|<link[^>]+rel="?stylesheet|fetch\(|XMLHttpRequest' _site/index.html
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
