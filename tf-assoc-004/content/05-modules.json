@@ -1,0 +1,815 @@
+{
+ "objective": 5,
+ "title": "Terraform modules",
+ "subs": [
+  {
+   "id": "5a",
+   "title": "Explain how Terraform sources modules",
+   "new": false,
+   "docs": [
+    {
+     "title": "Find and Use Modules",
+     "url": "https://developer.hashicorp.com/terraform/registry/modules/use"
+    },
+    {
+     "title": "Module block reference (v1.12.x)",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/block/module"
+    },
+    {
+     "title": "Modules overview (tutorial)",
+     "url": "https://developer.hashicorp.com/terraform/tutorials/modules/module"
+    },
+    {
+     "title": "Use Registry Modules in Configuration (tutorial)",
+     "url": "https://developer.hashicorp.com/terraform/tutorials/modules/module-use"
+    }
+   ],
+   "concept": "<p>A <strong>module</strong> is a set of <code>.tf</code> files in one directory. The configuration you run <code>terraform</code> in is the <strong>root module</strong>; any module it calls through a <code>module</code> block is a <strong>child module</strong>. The <code>source</code> argument tells Terraform where to fetch the child's code; <code>terraform init</code> downloads it.</p>\n<table><thead><tr><th>Source type</th><th>Address form</th><th>Notes</th></tr></thead><tbody>\n<tr><td>Local path</td><td><code>./vpc</code>, <code>../shared</code></td><td>Must start with <code>./</code> or <code>../</code>. Absolute paths accepted but discouraged (machine-specific). Always same version as caller.</td></tr>\n<tr><td>Public registry</td><td><code>&lt;NAMESPACE&gt;/&lt;NAME&gt;/&lt;PROVIDER&gt;</code> e.g. <code>hashicorp/consul/aws</code></td><td>Supports <code>version</code>.</td></tr>\n<tr><td>Private registry</td><td><code>&lt;HOSTNAME&gt;/&lt;NAMESPACE&gt;/&lt;NAME&gt;/&lt;PROVIDER&gt;</code> e.g. <code>app.terraform.io/example_corp/vpc/aws</code></td><td>HCP Terraform uses <code>app.terraform.io</code>; Terraform Enterprise uses its own hostname; <code>localterraform.com</code> refers to the platform instance itself. May need credentials. Supports <code>version</code>.</td></tr>\n<tr><td>GitHub</td><td><code>github.com/&lt;ORG&gt;/&lt;REPO&gt;</code> (HTTPS); SSH variant uses the <code>git:</code> prefix</td><td>Runs <code>git clone</code>; uses your local Git credentials.</td></tr>\n<tr><td>Generic Git</td><td><code>git::https://host/repo.git</code>, <code>git::ssh://...</code></td><td>Any valid Git URL after <code>git::</code>.</td></tr>\n<tr><td>Bitbucket</td><td><code>bitbucket.org/&lt;PATH&gt;</code></td><td>HCP Terraform needs SSH keys.</td></tr>\n<tr><td>HTTP/HTTPS</td><td><code>https://example.com/mod.zip</code></td><td>Known archive extensions fetched directly; otherwise Terraform does a GET with <code>terraform-get=1</code> and reads the <code>X-Terraform-Get</code> header or <code>terraform-get</code> meta tag. <code>?archive=zip</code> forces type. <code>.netrc</code> for creds.</td></tr>\n<tr><td>S3</td><td><code>s3::</code> + S3 object URL</td><td>Object must be an archive. AWS default credential chain or query params.</td></tr>\n<tr><td>GCS</td><td><code>gcs::</code> + GCS object URL</td><td>Archive object; uses Google credentials (env var / ADC).</td></tr>\n<tr><td>Mercurial</td><td><code>hg::...</code></td><td>Optional <code>#revision</code>.</td></tr></tbody></table>\n<h4>Source syntax rules</h4>\n<ul><li><code>//</code> selects a subdirectory inside a fetched repo/archive: <code>git::https://example.com/net.git//modules/vpc</code>.</li>\n<li>Query params (e.g. <code>?ref=v1.2.0</code>) go after the subdirectory part.</li>\n<li>Git/Hg: <code>ref</code> = branch, tag, or full/short SHA. Git also has <code>depth</code> (default 1, shallow clone); with <code>depth</code> set, <code>ref</code> must be a branch or tag, not a commit ID.</li>\n<li><code>source</code> must be a literal string: no template sequences or arbitrary expressions.</li>\n<li>Run <code>terraform init</code> after changing <code>source</code> (or <code>version</code>).</li>\n<li>The same source may be used by many module blocks if each label is unique.</li></ul>\n<div class=\"callout tip\">Each registry module is versioned with semantic versioning. <code>terraform init</code> downloads and caches modules the configuration references.</div>",
+   "terms": [
+    {
+     "term": "Root module",
+     "def": "The configuration in the working directory where Terraform commands run."
+    },
+    {
+     "term": "Child module",
+     "def": "A module called from another module by a module block."
+    },
+    {
+     "term": "source",
+     "def": "Required module argument giving the location of the module code; literal string only."
+    },
+    {
+     "term": "Registry address",
+     "def": "NAMESPACE/NAME/PROVIDER (public) or HOSTNAME/NAMESPACE/NAME/PROVIDER (private)."
+    },
+    {
+     "term": "Forced-type prefix",
+     "def": "git::, hg::, s3::, gcs:: prefixes telling Terraform how to fetch."
+    },
+    {
+     "term": "// subdirectory",
+     "def": "Double slash selects a folder inside a remote package."
+    },
+    {
+     "term": "ref",
+     "def": "Query parameter selecting a Git/Hg branch, tag or SHA."
+    }
+   ],
+   "syntax": "<pre><code class=\"lang-hcl\">module \"local\"   { source = \"./modules/vpc\" }\nmodule \"pub\"     { source = \"hashicorp/consul/aws\"\n                   version = \"~&gt; 0.1\" }\nmodule \"priv\"    { source = \"app.terraform.io/example_corp/vpc/aws\"\n                   version = \"1.2.3\" }\nmodule \"gh\"      { source = \"github.com/acme/terraform-aws-net\" }\nmodule \"gitref\"  { source = \"git::https://example.com/net.git//modules/vpc?ref=v1.2.0\" }\nmodule \"s3\"      { source = \"s3::https://s3.amazonaws.com/bucket/net.zip\" }\nmodule \"http\"    { source = \"https://example.com/net.zip\" }</code></pre>",
+   "commands": [
+    {
+     "cmd": "terraform init",
+     "desc": "Downloads and caches every module referenced by module blocks."
+    }
+   ],
+   "tips": [
+    "Local paths <strong>must</strong> start with <code>./</code> or <code>../</code>; a bare <code>modules/vpc</code> is read as a registry address.",
+    "Three-part address = public registry; four-part with hostname = private registry.",
+    "Variables/expressions are not allowed in <code>source</code>.",
+    "Changing <code>source</code> needs a new <code>terraform init</code>.",
+    "S3 and GCS sources must point to an archive object, and use the cloud's own credential chain.",
+    "Pin git sources with <code>?ref=</code>."
+   ],
+   "tables": [
+    {
+     "caption": "Prefix recognition",
+     "headers": [
+      "Prefix/shape",
+      "Meaning"
+     ],
+     "rows": [
+      [
+       "./ or ../",
+       "Local path"
+      ],
+      [
+       "a/b/c",
+       "Public registry"
+      ],
+      [
+       "host/a/b/c",
+       "Private registry"
+      ],
+      [
+       "github.com/...",
+       "GitHub (git clone)"
+      ],
+      [
+       "git::URL",
+       "Any Git repo"
+      ],
+      [
+       "s3:: / gcs::",
+       "Cloud object-store archive"
+      ],
+      [
+       "https://...zip",
+       "HTTP archive"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "caption": "Module data flow: inputs in, outputs out, internals hidden",
+     "svg": "<svg viewBox=\"0 0 640 260\" role=\"img\" aria-label=\"Module data flow: root module passes inputs to child module; child exposes outputs only\"><rect x=\"10\" y=\"20\" width=\"620\" height=\"230\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--line)\"/><text x=\"22\" y=\"40\" fill=\"var(--ink)\" font-family=\"inherit\" font-size=\"13\" font-weight=\"bold\">Root module (working directory)</text><rect x=\"30\" y=\"70\" width=\"150\" height=\"60\" rx=\"6\" fill=\"var(--surface)\" stroke=\"var(--accent)\"/><text x=\"40\" y=\"95\" fill=\"var(--ink)\" font-family=\"inherit\" font-size=\"12\">var.region / locals</text><text x=\"40\" y=\"115\" fill=\"var(--muted)\" font-family=\"inherit\" font-size=\"11\">root values</text><rect x=\"260\" y=\"55\" width=\"190\" height=\"170\" rx=\"6\" fill=\"var(--surface)\" stroke=\"var(--accent)\"/><text x=\"272\" y=\"75\" fill=\"var(--ink)\" font-family=\"inherit\" font-size=\"13\" font-weight=\"bold\">module \"network\" (child)</text><text x=\"272\" y=\"100\" fill=\"var(--ink)\" font-family=\"inherit\" font-size=\"11\">variable \"cidr\"  (input)</text><text x=\"272\" y=\"140\" fill=\"var(--muted)\" font-family=\"inherit\" font-size=\"11\">aws_vpc.this (private)</text><text x=\"272\" y=\"195\" fill=\"var(--ink)\" font-family=\"inherit\" font-size=\"11\">output \"vpc_id\"</text><path d=\"M180 100 L260 100\" stroke=\"var(--ok)\" stroke-width=\"2\" fill=\"none\"/><text x=\"188\" y=\"92\" fill=\"var(--ok)\" font-family=\"inherit\" font-size=\"11\">cidr = ...</text><path d=\"M450 190 L530 190\" stroke=\"var(--ok)\" stroke-width=\"2\" fill=\"none\"/><rect x=\"530\" y=\"160\" width=\"90\" height=\"60\" rx=\"6\" fill=\"var(--surface)\" stroke=\"var(--accent)\"/><text x=\"538\" y=\"185\" fill=\"var(--ink)\" font-family=\"inherit\" font-size=\"11\">module.network</text><text x=\"538\" y=\"200\" fill=\"var(--ink)\" font-family=\"inherit\" font-size=\"11\">.vpc_id</text><path d=\"M350 150 L350 135\" stroke=\"var(--bad)\" stroke-width=\"2\" fill=\"none\"/><text x=\"300\" y=\"245\" fill=\"var(--bad)\" font-family=\"inherit\" font-size=\"11\">module.network.aws_vpc.this = invalid (no reaching in)</text></svg>"
+    }
+   ],
+   "questions": [
+    {
+     "type": "single",
+     "q": "Which source string is interpreted as a public Terraform Registry module?",
+     "options": [
+      "./modules/vpc",
+      "hashicorp/consul/aws",
+      "git::https://example.com/vpc.git",
+      "app.terraform.io/acme/vpc/aws"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Three slash-separated parts NAMESPACE/NAME/PROVIDER = public registry; the hostname form is a private registry."
+    },
+    {
+     "type": "single",
+     "q": "Which syntax selects a subdirectory inside a downloaded Git repo?",
+     "options": [
+      "::",
+      "?ref=",
+      "//",
+      "#"
+     ],
+     "answer": [
+      2
+     ],
+     "explain": "Double slash followed by the path selects the subdirectory; query params come after."
+    },
+    {
+     "type": "tf",
+     "q": "A local module source may be written as modules/vpc without a leading ./",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Local paths must begin with ./ or ../."
+    },
+    {
+     "type": "multi",
+     "q": "Which are valid module source types? (Select all that apply — choose 3)",
+     "options": [
+      "S3 archive using s3::",
+      "GCS archive using gcs::",
+      "A string built with var.env interpolation",
+      "HTTP archive URL",
+      "A bare relative folder name like modules/vpc"
+     ],
+     "answer": [
+      0,
+      1,
+      3
+     ],
+     "explain": "S3, GCS, HTTP supported; source must be a literal string and local paths need ./ or ../."
+    },
+    {
+     "type": "single",
+     "q": "After editing a module's source argument, what must you do?",
+     "options": [
+      "Nothing; plan reinstalls",
+      "Run terraform init",
+      "Run terraform fmt",
+      "Delete the state"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Init installs modules; required after changing source."
+    }
+   ],
+   "flashcards": [
+    {
+     "front": "Local module source rule",
+     "back": "Must start with ./ or ../"
+    },
+    {
+     "front": "Public registry address",
+     "back": "NAMESPACE/NAME/PROVIDER"
+    },
+    {
+     "front": "Private registry address",
+     "back": "HOSTNAME/NAMESPACE/NAME/PROVIDER (e.g. app.terraform.io/...)"
+    },
+    {
+     "front": "Select subdir in remote source",
+     "back": "// e.g. repo.git//modules/vpc"
+    },
+    {
+     "front": "Pin a Git module",
+     "back": "?ref=branch|tag|SHA"
+    },
+    {
+     "front": "Can source use variables?",
+     "back": "No; literal string (per 1.12 module docs)"
+    }
+   ],
+   "gaps": "Fetched module-block page does not give exact S3/GCS URL forms; the example S3 URL is a typical form, verify. The init page says variables in source/version need const = true; this appears to conflict with the module page's literal-string rule and was not reconciled."
+  },
+  {
+   "id": "5b",
+   "title": "Describe variable scope within modules",
+   "new": false,
+   "docs": [
+    {
+     "title": "Module block reference (v1.12.x)",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/block/module"
+    },
+    {
+     "title": "Manage values in modules",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/values"
+    },
+    {
+     "title": "Build and Use a Local Module (tutorial)",
+     "url": "https://developer.hashicorp.com/terraform/tutorials/modules/module-create"
+    }
+   ],
+   "concept": "<p>Each module is its own <strong>scope</strong>. Input variables, locals and resources declared inside a module are visible only inside it. Information crosses the boundary through exactly two mechanisms:</p>\n<ul><li><strong>Inputs:</strong> the parent sets arguments in the <code>module</code> block; the child declares matching <code>variable</code> blocks and reads <code>var.&lt;name&gt;</code>.</li>\n<li><strong>Outputs:</strong> the child declares <code>output</code> blocks; the parent reads <code>module.&lt;LABEL&gt;.&lt;OUTPUT&gt;</code>.</li></ul>\n<p>A child cannot read the parent's variables, locals or resources, and the parent cannot reference a child's resources directly (<code>module.x.aws_vpc.this</code> is invalid). To expose a resource attribute, the child must define an output for it. Locals (<code>local.&lt;name&gt;</code>) are temporary, module-scoped values.</p>\n<ul><li>A child variable with no <code>default</code> is required; the parent must pass it.</li>\n<li>Variables set via CLI (<code>-var</code>, <code>-var-file</code>, <code>TF_VAR_*</code>) apply to the <em>root</em> module only; they reach children only if the root passes them on.</li>\n<li>Root outputs are printed after apply and readable via <code>terraform output</code>; child outputs are not shown unless the root re-exports them.</li>\n<li>A <code>sensitive = true</code> output redacts CLI display but is still in state.</li>\n<li>Same module may be called several times; each call is an independent instance with its own inputs.</li></ul>\n<div class=\"callout warn\">Provider configurations also cross boundaries: a child inherits default provider configs implicitly, or receives aliased ones via <code>providers</code>.</div>",
+   "terms": [
+    {
+     "term": "Input variable",
+     "def": "Module parameter declared by variable block; set from the parent's module block."
+    },
+    {
+     "term": "Output value",
+     "def": "Module return value; the only way to expose data to the caller."
+    },
+    {
+     "term": "Local value",
+     "def": "Named expression visible only within its own module."
+    },
+    {
+     "term": "module.NAME.OUTPUT",
+     "def": "Syntax for a parent to read a child's output."
+    },
+    {
+     "term": "Module interface",
+     "def": "The set of inputs and outputs, hiding internals."
+    }
+   ],
+   "syntax": "<pre><code class=\"lang-hcl\"># modules/vpc/variables.tf\nvariable \"cidr\" { type = string }\n# modules/vpc/outputs.tf\noutput \"vpc_id\" { value = aws_vpc.this.id }\n\n# root main.tf\nmodule \"network\" {\n  source = \"./modules/vpc\"\n  cidr   = var.vpc_cidr      # root var passed explicitly\n}\nresource \"aws_subnet\" \"a\" { vpc_id = module.network.vpc_id }</code></pre>",
+   "commands": [
+    {
+     "cmd": "terraform output",
+     "desc": "Shows root module outputs only."
+    }
+   ],
+   "tips": [
+    "No implicit variable inheritance: every needed value must be passed as an argument.",
+    "<code>module.net.aws_vpc.this.id</code> is invalid; add an output.",
+    "<code>-var</code>/tfvars feed the root module only.",
+    "Locals are not visible outside their module.",
+    "Child outputs do not appear in <code>terraform output</code> unless root re-outputs them."
+   ],
+   "tables": [
+    {
+     "caption": "Who can see what",
+     "headers": [
+      "Item",
+      "Parent sees child?",
+      "Child sees parent?"
+     ],
+     "rows": [
+      [
+       "Variables",
+       "No",
+       "No (only values passed as inputs)"
+      ],
+      [
+       "Locals",
+       "No",
+       "No"
+      ],
+      [
+       "Resources",
+       "No",
+       "No"
+      ],
+      [
+       "Outputs",
+       "Yes, via module.NAME.OUT",
+       "n/a"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "caption": "Data crosses the module boundary only via inputs and outputs",
+     "svg": "<svg viewBox=\"0 0 640 260\" role=\"img\" aria-label=\"Module data flow: root module passes inputs to child module; child exposes outputs only\"><rect x=\"10\" y=\"20\" width=\"620\" height=\"230\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--line)\"/><text x=\"22\" y=\"40\" fill=\"var(--ink)\" font-family=\"inherit\" font-size=\"13\" font-weight=\"bold\">Root module (working directory)</text><rect x=\"30\" y=\"70\" width=\"150\" height=\"60\" rx=\"6\" fill=\"var(--surface)\" stroke=\"var(--accent)\"/><text x=\"40\" y=\"95\" fill=\"var(--ink)\" font-family=\"inherit\" font-size=\"12\">var.region / locals</text><text x=\"40\" y=\"115\" fill=\"var(--muted)\" font-family=\"inherit\" font-size=\"11\">root values</text><rect x=\"260\" y=\"55\" width=\"190\" height=\"170\" rx=\"6\" fill=\"var(--surface)\" stroke=\"var(--accent)\"/><text x=\"272\" y=\"75\" fill=\"var(--ink)\" font-family=\"inherit\" font-size=\"13\" font-weight=\"bold\">module \"network\" (child)</text><text x=\"272\" y=\"100\" fill=\"var(--ink)\" font-family=\"inherit\" font-size=\"11\">variable \"cidr\"  (input)</text><text x=\"272\" y=\"140\" fill=\"var(--muted)\" font-family=\"inherit\" font-size=\"11\">aws_vpc.this (private)</text><text x=\"272\" y=\"195\" fill=\"var(--ink)\" font-family=\"inherit\" font-size=\"11\">output \"vpc_id\"</text><path d=\"M180 100 L260 100\" stroke=\"var(--ok)\" stroke-width=\"2\" fill=\"none\"/><text x=\"188\" y=\"92\" fill=\"var(--ok)\" font-family=\"inherit\" font-size=\"11\">cidr = ...</text><path d=\"M450 190 L530 190\" stroke=\"var(--ok)\" stroke-width=\"2\" fill=\"none\"/><rect x=\"530\" y=\"160\" width=\"90\" height=\"60\" rx=\"6\" fill=\"var(--surface)\" stroke=\"var(--accent)\"/><text x=\"538\" y=\"185\" fill=\"var(--ink)\" font-family=\"inherit\" font-size=\"11\">module.network</text><text x=\"538\" y=\"200\" fill=\"var(--ink)\" font-family=\"inherit\" font-size=\"11\">.vpc_id</text><path d=\"M350 150 L350 135\" stroke=\"var(--bad)\" stroke-width=\"2\" fill=\"none\"/><text x=\"300\" y=\"245\" fill=\"var(--bad)\" font-family=\"inherit\" font-size=\"11\">module.network.aws_vpc.this = invalid (no reaching in)</text></svg>"
+    }
+   ],
+   "questions": [
+    {
+     "type": "single",
+     "q": "How can a root module use the ID of a resource inside a child module?",
+     "options": [
+      "module.net.aws_vpc.this.id",
+      "Child declares an output; root uses module.net.vpc_id",
+      "Use var.vpc_id automatically",
+      "Read the child's local value"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Outputs are the only exposure mechanism."
+    },
+    {
+     "type": "tf",
+     "q": "A child module automatically inherits variables defined in its parent.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Inputs must be passed explicitly."
+    },
+    {
+     "type": "single",
+     "q": "You pass -var region=eu-west-1 on the CLI. Where is it applied?",
+     "options": [
+      "Every module with a region variable",
+      "Root module variables only",
+      "Only child modules",
+      "Only locals"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "CLI variable values set root variables; pass further via module arguments."
+    },
+    {
+     "type": "multi",
+     "q": "Which statements about module scope are true? (Select all that apply — choose 3)",
+     "options": [
+      "Locals are scoped to their module",
+      "Child outputs are the way to expose data",
+      "Parent can read child locals",
+      "A child variable without default must be set by caller",
+      "Child resources are readable via module.x.resource"
+     ],
+     "answer": [
+      0,
+      1,
+      3
+     ],
+     "explain": "Scope is per module; resources and locals are not exposed."
+    }
+   ],
+   "flashcards": [
+    {
+     "front": "Reference a child output",
+     "back": "module.<LABEL>.<OUTPUT>"
+    },
+    {
+     "front": "Only way to expose child data",
+     "back": "output block"
+    },
+    {
+     "front": "Do -var flags reach child modules?",
+     "back": "No, root only; pass explicitly"
+    },
+    {
+     "front": "Local value scope",
+     "back": "The module where defined"
+    }
+   ],
+   "gaps": "Values page does not cover root vs child or module.NAME.OUTPUT syntax (module/output pages do). Root-only scope of CLI -var is from general Terraform knowledge, not the fetched pages."
+  },
+  {
+   "id": "5c",
+   "title": "Use modules in configuration",
+   "new": false,
+   "docs": [
+    {
+     "title": "Module Composition",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/modules/develop/composition"
+    },
+    {
+     "title": "Output block reference",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/block/output"
+    },
+    {
+     "title": "Manage values in modules",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/values"
+    },
+    {
+     "title": "Module block reference",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/block/module"
+    },
+    {
+     "title": "Use Registry Modules (tutorial)",
+     "url": "https://developer.hashicorp.com/terraform/tutorials/modules/module-use"
+    }
+   ],
+   "concept": "<h4>Calling a module</h4>\n<p>A <code>module \"label\" { source = ... }</code> block plus input arguments. The label is unique within the calling module. Outputs are read as <code>module.label.output</code>.</p>\n<h4>Meta-arguments on module blocks</h4>\n<table><thead><tr><th>Meta-arg</th><th>Purpose</th></tr></thead><tbody>\n<tr><td><code>count</code></td><td>N instances of the module; mutually exclusive with <code>for_each</code>.</td></tr>\n<tr><td><code>for_each</code></td><td>Instance per element of a set of strings or map; mutually exclusive with <code>count</code>.</td></tr>\n<tr><td><code>providers</code></td><td>Map of provider configs passed to the module, e.g. <code>aws.src = aws.usw1</code>.</td></tr>\n<tr><td><code>depends_on</code></td><td>List of references that must finish before module operations.</td></tr></tbody></table>\n<h4>Outputs</h4>\n<p>Output block args: <code>value</code> (required), <code>description</code>, <code>sensitive</code>, <code>ephemeral</code> (1.10+, child modules only), <code>depends_on</code>, <code>precondition</code>. Uses: child-to-parent data, CLI display for root, <code>terraform_remote_state</code> reads of root outputs, automation. Sensitive hides CLI/UI display but is still in state; <code>terraform output -json/-raw</code> prints it.</p>\n<h4>Composition</h4>\n<ul><li>Prefer a flat tree: root wires modules together, e.g. <code>module.network.vpc_id</code> passed into another module.</li>\n<li><strong>Dependency inversion:</strong> modules take IDs as inputs rather than building networks themselves.</li>\n<li><strong>Conditional creation:</strong> accept an object input; the caller decides to create or look up (data source).</li>\n<li><strong>Data-only modules:</strong> only data sources, no resources.</li>\n<li>Multi-cloud: Terraform doesn't abstract vendors itself; use common input/output shapes with provider-specific modules (loses vendor-specific features).</li>\n<li>Use preconditions on outputs for guarantees.</li></ul>\n<h4>Install location</h4>\n<p><code>terraform init</code> / <code>terraform get</code> place downloaded modules under the <code>.terraform</code> subdirectory of the working directory; do not commit it. Re-running init installs newly added modules but does not change already-installed ones.</p>",
+   "terms": [
+    {
+     "term": "Module instance",
+     "def": "One expansion of a module block, via count/for_each or single."
+    },
+    {
+     "term": "Composition",
+     "def": "Combining small modules by passing outputs of one as inputs to another."
+    },
+    {
+     "term": "Dependency inversion",
+     "def": "Module receives its dependencies as inputs instead of creating them."
+    },
+    {
+     "term": "Data-only module",
+     "def": "Module with only data sources, no managed resources."
+    },
+    {
+     "term": "providers meta-arg",
+     "def": "Passes aliased provider configurations into a child."
+    },
+    {
+     "term": "ephemeral output",
+     "def": "1.10+; kept out of state/plan; child modules only."
+    }
+   ],
+   "syntax": "<pre><code class=\"lang-hcl\">module \"web\" {\n  source   = \"./modules/web\"\n  for_each = toset([\"a\", \"b\"])\n  name     = each.key\n  providers = { aws = aws.east }\n  depends_on = [aws_vpc.main]\n}\noutput \"ips\" { value = { for k, m in module.web : k =&gt; m.ip } }</code></pre>",
+   "commands": [
+    {
+     "cmd": "terraform init",
+     "desc": "Installs modules."
+    },
+    {
+     "cmd": "terraform get",
+     "desc": "Downloads/updates modules of the root module only."
+    },
+    {
+     "cmd": "terraform output",
+     "desc": "Show root outputs."
+    }
+   ],
+   "tips": [
+    "count and for_each cannot both appear on one module block.",
+    "With for_each the module reference is a map: <code>module.web[&quot;a&quot;].ip</code>.",
+    "The providers meta-arg is a map, not a list.",
+    "Ephemeral outputs are not allowed in the root module.",
+    "Marking an output sensitive does not keep it out of state."
+   ],
+   "tables": [
+    {
+     "caption": "count vs for_each on modules",
+     "headers": [
+      "",
+      "count",
+      "for_each"
+     ],
+     "rows": [
+      [
+       "Input",
+       "number",
+       "set of strings or map"
+      ],
+      [
+       "Address",
+       "module.x[0]",
+       "module.x[\"key\"]"
+      ],
+      [
+       "Combine",
+       "not with for_each",
+       "not with count"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "caption": "Root wires modules: outputs feed inputs",
+     "svg": "<svg viewBox=\"0 0 640 260\" role=\"img\" aria-label=\"Module data flow: root module passes inputs to child module; child exposes outputs only\"><rect x=\"10\" y=\"20\" width=\"620\" height=\"230\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--line)\"/><text x=\"22\" y=\"40\" fill=\"var(--ink)\" font-family=\"inherit\" font-size=\"13\" font-weight=\"bold\">Root module (working directory)</text><rect x=\"30\" y=\"70\" width=\"150\" height=\"60\" rx=\"6\" fill=\"var(--surface)\" stroke=\"var(--accent)\"/><text x=\"40\" y=\"95\" fill=\"var(--ink)\" font-family=\"inherit\" font-size=\"12\">var.region / locals</text><text x=\"40\" y=\"115\" fill=\"var(--muted)\" font-family=\"inherit\" font-size=\"11\">root values</text><rect x=\"260\" y=\"55\" width=\"190\" height=\"170\" rx=\"6\" fill=\"var(--surface)\" stroke=\"var(--accent)\"/><text x=\"272\" y=\"75\" fill=\"var(--ink)\" font-family=\"inherit\" font-size=\"13\" font-weight=\"bold\">module \"network\" (child)</text><text x=\"272\" y=\"100\" fill=\"var(--ink)\" font-family=\"inherit\" font-size=\"11\">variable \"cidr\"  (input)</text><text x=\"272\" y=\"140\" fill=\"var(--muted)\" font-family=\"inherit\" font-size=\"11\">aws_vpc.this (private)</text><text x=\"272\" y=\"195\" fill=\"var(--ink)\" font-family=\"inherit\" font-size=\"11\">output \"vpc_id\"</text><path d=\"M180 100 L260 100\" stroke=\"var(--ok)\" stroke-width=\"2\" fill=\"none\"/><text x=\"188\" y=\"92\" fill=\"var(--ok)\" font-family=\"inherit\" font-size=\"11\">cidr = ...</text><path d=\"M450 190 L530 190\" stroke=\"var(--ok)\" stroke-width=\"2\" fill=\"none\"/><rect x=\"530\" y=\"160\" width=\"90\" height=\"60\" rx=\"6\" fill=\"var(--surface)\" stroke=\"var(--accent)\"/><text x=\"538\" y=\"185\" fill=\"var(--ink)\" font-family=\"inherit\" font-size=\"11\">module.network</text><text x=\"538\" y=\"200\" fill=\"var(--ink)\" font-family=\"inherit\" font-size=\"11\">.vpc_id</text><path d=\"M350 150 L350 135\" stroke=\"var(--bad)\" stroke-width=\"2\" fill=\"none\"/><text x=\"300\" y=\"245\" fill=\"var(--bad)\" font-family=\"inherit\" font-size=\"11\">module.network.aws_vpc.this = invalid (no reaching in)</text></svg>"
+    }
+   ],
+   "questions": [
+    {
+     "type": "single",
+     "q": "Which pair cannot be used together on a module block?",
+     "options": [
+      "count and providers",
+      "for_each and depends_on",
+      "count and for_each",
+      "providers and depends_on"
+     ],
+     "answer": [
+      2
+     ],
+     "explain": "count and for_each are mutually exclusive."
+    },
+    {
+     "type": "tf",
+     "q": "An output marked ephemeral = true can be declared in the root module.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Ephemeral outputs are for child modules only (1.10+)."
+    },
+    {
+     "type": "single",
+     "q": "How is the providers meta-argument written?",
+     "options": [
+      "A list of provider names",
+      "A map like aws.src = aws.usw1",
+      "A string",
+      "A nested block"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "It is a map assigning provider configs."
+    },
+    {
+     "type": "multi",
+     "q": "Which are valid uses of outputs? (Select all that apply — choose 3)",
+     "options": [
+      "Child exposes attributes to a parent",
+      "Root values shown on CLI",
+      "Another config reads via terraform_remote_state",
+      "Parent reads child locals",
+      "Hiding values from state via sensitive"
+     ],
+     "answer": [
+      0,
+      1,
+      2
+     ],
+     "explain": "Sensitive does not remove from state; locals aren't exposed."
+    },
+    {
+     "type": "single",
+     "q": "Which command installs modules into the working directory?",
+     "options": [
+      "terraform validate",
+      "terraform fmt",
+      "terraform init",
+      "terraform output"
+     ],
+     "answer": [
+      2
+     ],
+     "explain": "Init (and get) download modules."
+    }
+   ],
+   "flashcards": [
+    {
+     "front": "Module meta-arguments",
+     "back": "count, for_each, providers, depends_on"
+    },
+    {
+     "front": "Dependency inversion",
+     "back": "Module takes inputs (IDs) rather than creating its dependencies"
+    },
+    {
+     "front": "Data-only module",
+     "back": "Contains only data sources"
+    },
+    {
+     "front": "sensitive output vs state",
+     "back": "Redacted in CLI, still stored in state"
+    },
+    {
+     "front": "terraform get",
+     "back": "Downloads/updates modules; -update checks for newer"
+    }
+   ],
+   "gaps": "Composition page does not discuss passing providers. Fetched docs do not specifically describe .terraform/modules (only the .terraform directory)."
+  },
+  {
+   "id": "5d",
+   "title": "Manage module versions",
+   "new": false,
+   "docs": [
+    {
+     "title": "Module block: version argument",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/block/module#version"
+    },
+    {
+     "title": "Version constraints",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/expressions/version-constraints"
+    },
+    {
+     "title": "init command",
+     "url": "https://developer.hashicorp.com/terraform/cli/commands/init"
+    },
+    {
+     "title": "Use Registry Modules (tutorial)",
+     "url": "https://developer.hashicorp.com/terraform/tutorials/modules/module-use"
+    }
+   ],
+   "concept": "<p>The <code>version</code> argument takes a constraint string and works <strong>only for registry modules</strong> (public or private such as HCP Terraform). Local paths always share the caller's version; Git/S3/GCS/HTTP use <code>?ref=</code> or a versioned URL instead. Omitted version = latest available.</p>\n<table><thead><tr><th>Operator</th><th>Meaning</th></tr></thead><tbody>\n<tr><td><code>=</code> / none</td><td>exactly that version</td></tr><tr><td><code>!=</code></td><td>exclude version</td></tr>\n<tr><td><code>&gt; &gt;= &lt; &lt;=</code></td><td>comparisons</td></tr>\n<tr><td><code>~&gt;</code></td><td>rightmost component may increase: <code>~&gt; 1.0.4</code> allows 1.0.5, 1.0.10, not 1.1.0; <code>~&gt; 1.1</code> allows 1.2, 1.10, not 2.0</td></tr></tbody></table>\n<p>Combine with commas (all must hold): <code>\"&gt;= 1.2.0, &lt; 2.0.0\"</code>. Pre-release versions match only an exact <code>=</code> version.</p>\n<ul><li>Terraform uses the newest <em>installed</em> version that satisfies the constraint; if none installed, downloads newest matching.</li>\n<li><code>terraform init</code> will not change already-installed modules; <code>terraform init -upgrade</code> updates all modules to the latest source (and providers within constraints).</li>\n<li><code>terraform get -update</code> checks installed modules for newer versions; plain <code>get</code> leaves them.</li>\n<li><code>-get=false</code> on init skips child module install.</li>\n<li>Guidance: pin exact versions for third-party modules; ranges for in-house modules following semver; reusable modules should only state minimum Terraform/provider versions.</li>\n<li>Registry modules use semantic versioning; constraint support arrived in Terraform 0.11.</li></ul>\n<div class=\"callout warn\">The dependency lock file tracks providers, not modules, so module versions are not locked by <code>.terraform.lock.hcl</code>.</div>",
+   "terms": [
+    {
+     "term": "Version constraint",
+     "def": "String limiting acceptable module versions."
+    },
+    {
+     "term": "~> (pessimistic)",
+     "def": "Allows only the rightmost specified component to increase."
+    },
+    {
+     "term": "-upgrade",
+     "def": "init flag to update modules/providers to newest allowed."
+    },
+    {
+     "term": "Semantic versioning",
+     "def": "MAJOR.MINOR.PATCH scheme required for registry modules."
+    }
+   ],
+   "syntax": "<pre><code class=\"lang-hcl\">module \"consul\" {\n  source  = \"hashicorp/consul/aws\"\n  version = \"~&gt; 0.1\"\n}\nmodule \"pinned\" {\n  source  = \"app.terraform.io/acme/vpc/aws\"\n  version = \"&gt;= 1.2.0, &lt; 2.0.0\"\n}\nmodule \"git\" { source = \"git::https://example.com/vpc.git?ref=v2.1.0\" }</code></pre>",
+   "commands": [
+    {
+     "cmd": "terraform init -upgrade",
+     "desc": "Update installed modules (and providers) to newest allowed."
+    },
+    {
+     "cmd": "terraform get -update",
+     "desc": "Check modules for newer versions."
+    },
+    {
+     "cmd": "terraform init -get=false",
+     "desc": "Skip module installation."
+    }
+   ],
+   "tips": [
+    "<code>version</code> does not apply to local-path modules (they share the caller version) or Git sources; use it only with registry sources.",
+    "Without -upgrade, init keeps the installed module even if newer exists.",
+    "<code>~&gt; 1.1</code> allows 1.9 but <code>~&gt; 1.1.0</code> does not.",
+    "Pin Git modules with ?ref=.",
+    "Lock file does not cover modules."
+   ],
+   "tables": [
+    {
+     "caption": "Version control by source type",
+     "headers": [
+      "Source",
+      "How to pin"
+     ],
+     "rows": [
+      [
+       "Registry",
+       "version = constraint"
+      ],
+      [
+       "Local path",
+       "N/A (caller's version)"
+      ],
+      [
+       "Git",
+       "?ref=tag/SHA"
+      ],
+      [
+       "S3/GCS/HTTP",
+       "versioned object/URL"
+      ]
+     ]
+    },
+    {
+     "caption": "Constraint examples",
+     "headers": [
+      "Constraint",
+      "Allows",
+      "Rejects"
+     ],
+     "rows": [
+      [
+       "~> 1.0.4",
+       "1.0.5, 1.0.10",
+       "1.1.0"
+      ],
+      [
+       "~> 1.1",
+       "1.2, 1.10",
+       "2.0"
+      ],
+      [
+       ">= 1.2.0, < 2.0.0",
+       "1.9.9",
+       "2.0.0"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "caption": "Where version applies",
+     "svg": "<svg viewBox=\"0 0 640 150\" role=\"img\" aria-label=\"Which source types accept the version argument\"><rect x=\"10\" y=\"10\" width=\"190\" height=\"60\" rx=\"6\" fill=\"var(--surface)\" stroke=\"var(--ok)\"/><text x=\"20\" y=\"35\" fill=\"var(--ink)\" font-family=\"inherit\" font-size=\"12\">Registry / private registry</text><text x=\"20\" y=\"55\" fill=\"var(--ok)\" font-family=\"inherit\" font-size=\"12\">version = allowed</text><rect x=\"230\" y=\"10\" width=\"190\" height=\"60\" rx=\"6\" fill=\"var(--surface)\" stroke=\"var(--bad)\"/><text x=\"240\" y=\"35\" fill=\"var(--ink)\" font-family=\"inherit\" font-size=\"12\">Local path ./ ../</text><text x=\"240\" y=\"55\" fill=\"var(--bad)\" font-family=\"inherit\" font-size=\"12\">no version (same as caller)</text><rect x=\"440\" y=\"10\" width=\"190\" height=\"60\" rx=\"6\" fill=\"var(--surface)\" stroke=\"var(--bad)\"/><text x=\"450\" y=\"35\" fill=\"var(--ink)\" font-family=\"inherit\" font-size=\"12\">Git / S3 / GCS / HTTP</text><text x=\"450\" y=\"55\" fill=\"var(--bad)\" font-family=\"inherit\" font-size=\"12\">no version; use ?ref=</text><text x=\"10\" y=\"110\" fill=\"var(--muted)\" font-family=\"inherit\" font-size=\"12\">Pin non-registry sources with ?ref=tag/SHA (Git) or a versioned archive URL.</text></svg>"
+    }
+   ],
+   "questions": [
+    {
+     "type": "single",
+     "q": "Which source type accepts the version argument?",
+     "options": [
+      "Local path",
+      "GitHub",
+      "Registry module",
+      "S3 archive"
+     ],
+     "answer": [
+      2
+     ],
+     "explain": "Only registry modules."
+    },
+    {
+     "type": "single",
+     "q": "Which version does ~> 1.1 reject?",
+     "options": [
+      "1.2",
+      "1.10",
+      "1.1.5",
+      "2.0"
+     ],
+     "answer": [
+      3
+     ],
+     "explain": "Only the rightmost component (minor) may increase."
+    },
+    {
+     "type": "tf",
+     "q": "Running terraform init without -upgrade replaces installed modules with newer versions.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Already-installed modules are left unchanged."
+    },
+    {
+     "type": "single",
+     "q": "Which flag updates modules to the latest allowed during init?",
+     "options": [
+      "-reconfigure",
+      "-upgrade",
+      "-get=false",
+      "-migrate-state"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "-upgrade updates modules and providers."
+    },
+    {
+     "type": "multi",
+     "q": "How can you pin module code? (Select all that apply — choose 3)",
+     "options": [
+      "version for registry",
+      "?ref= for Git",
+      "version for a ./ path",
+      "terraform get -update to pin",
+      "exact versioned archive URL"
+     ],
+     "answer": [
+      0,
+      1,
+      4
+     ],
+     "explain": "version is registry only; get -update does the opposite of pinning."
+    }
+   ],
+   "flashcards": [
+    {
+     "front": "version argument applies to",
+     "back": "Registry modules only"
+    },
+    {
+     "front": "~> 1.0.4",
+     "back": "Allows >=1.0.4 <1.1.0"
+    },
+    {
+     "front": "init -upgrade",
+     "back": "Updates modules and providers to newest allowed"
+    },
+    {
+     "front": "terraform get -update",
+     "back": "Checks downloaded modules for newer versions"
+    },
+    {
+     "front": "Omitted version",
+     "back": "Latest available"
+    }
+   ],
+   "gaps": "Lock-file note (providers only, not modules) is general knowledge, not from fetched pages. Module block page does not state whether version accepts variables."
+  }
+ ]
+}

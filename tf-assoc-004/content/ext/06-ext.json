@@ -1,0 +1,1057 @@
+{
+ "subs": {
+  "6a": {
+   "breakdowns": [
+    {
+     "title": "Local backend block + local remote state",
+     "block": 0,
+     "lang": "hcl",
+     "items": [
+      {
+       "part": "terraform {",
+       "does": "Top-level settings block. The backend block must live inside it (never at top level)."
+      },
+      {
+       "part": "backend \"local\" {",
+       "does": "Selects the local backend; the label is the backend type. Only one backend block is allowed per configuration. Omitting the block entirely also gives local (default)."
+      },
+      {
+       "part": "path = \"relative/path/to/terraform.tfstate\"",
+       "does": "Optional. Where the state file is stored; default is terraform.tfstate relative to the root module. Must be a literal (no variables/locals)."
+      },
+      {
+       "part": "}  }",
+       "does": "Close backend and terraform blocks. After changing path, run terraform init to migrate/reconfigure."
+      },
+      {
+       "part": "data \"terraform_remote_state\" \"net\" {",
+       "does": "Built-in data source that reads root-level outputs from another configuration's state. Needs no provider install."
+      },
+      {
+       "part": "backend = \"local\"",
+       "does": "Required argument: which backend type holds the other state."
+      },
+      {
+       "part": "config = {",
+       "does": "Optional object; accepts the same arguments as the equivalent backend block."
+      },
+      {
+       "part": "path = \"${path.module}/../net/terraform.tfstate\"",
+       "does": "Path to the other config's state file. path.module makes it independent of the working directory. Only root-level outputs are readable; reference as data.terraform_remote_state.net.outputs.NAME."
+      }
+     ]
+    }
+   ],
+   "options": [
+    {
+     "title": "Local backend arguments",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "path",
+       "Location of the state file",
+       "Optional; default terraform.tfstate relative to the root module",
+       "Changing it needs terraform init"
+      ],
+      [
+       "workspace_dir",
+       "Directory holding state of non-default workspaces",
+       "Optional; the 1.12 local backend page states no default",
+       "Default workspace uses path; others use workspace_dir"
+      ]
+     ]
+    },
+    {
+     "title": "Backend vs terraform_remote_state: related facts",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "No backend block",
+       "Terraform uses local backend",
+       "State in terraform.tfstate on disk",
+       "Default behavior"
+      ],
+      [
+       "terraform_remote_state.backend",
+       "Backend type to read",
+       "Required",
+       "Config uses same args as backend block"
+      ],
+      [
+       "terraform_remote_state.config",
+       "Backend config",
+       "Optional object",
+       "For local: path"
+      ],
+      [
+       "terraform_remote_state.workspace",
+       "Workspace to read",
+       "Optional",
+       "Only if backend supports workspaces"
+      ],
+      [
+       "terraform_remote_state.defaults",
+       "Fallback outputs",
+       "Optional object",
+       "Used if state empty / output missing"
+      ],
+      [
+       "outputs attribute",
+       "All root-level outputs",
+       "object",
+       "Nested module outputs not exposed; re-export via root output"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "index": 0,
+     "steps": [
+      "terraform backend block -> your configuration declares where state lives (or omits it, meaning local).",
+      "init arrow -> terraform init reads the block, initializes the backend and records it.",
+      ".terraform/ (cached config) -> init stores the backend configuration here (plain text); later commands use it instead of re-reading the block.",
+      "Local backend -> state file terraform.tfstate on disk (path / workspace_dir).",
+      "Remote (s3, gcs...) -> alternative backends keeping a state object off the local disk.",
+      "CLI ops run locally -> plan/apply execute on your machine with a standard (non-HCP) backend.",
+      "lock + read/write state -> each operation locks state, reads it, and writes it back to the chosen backend."
+     ],
+     "legend": "Boxes are artifacts/components; arrows are actions; the init label is the command that wires them."
+    }
+   ],
+   "gaps": "Default value of workspace_dir not stated on the 1.12 local backend page."
+  },
+  "6b": {
+   "breakdowns": [
+    {
+     "title": "S3 backend with native lockfile",
+     "block": 0,
+     "lang": "hcl",
+     "items": [
+      {
+       "part": "backend \"s3\" {",
+       "does": "Remote backend type s3; state stored as an object in S3."
+      },
+      {
+       "part": "bucket = \"my-tf-state\"",
+       "does": "Required. Bucket holding state; must exist already (Terraform does not create it)."
+      },
+      {
+       "part": "key = \"prod/terraform.tfstate\"",
+       "does": "Required. Object path of the state within the bucket."
+      },
+      {
+       "part": "region = \"us-east-1\"",
+       "does": "Required. Region of the bucket (or AWS_REGION / AWS_DEFAULT_REGION env)."
+      },
+      {
+       "part": "use_lockfile = true",
+       "does": "Enables S3-native locking by writing a <key>.tflock object. Default false. Needs s3:GetObject/PutObject/DeleteObject on that .tflock key."
+      },
+      {
+       "part": "# dynamodb_table = \"tf-locks\"",
+       "does": "Deprecated legacy locking: table needs string partition key LockID. Comment shows it is not used; may coexist with use_lockfile during migration."
+      }
+     ]
+    },
+    {
+     "title": "Lock error output",
+     "block": 1,
+     "lang": "out",
+     "items": [
+      {
+       "part": "Error: Error acquiring the state lock",
+       "does": "Another operation holds the lock (or a crashed run left it). Terraform aborts instead of waiting unless -lock-timeout is set."
+      },
+      {
+       "part": "Lock Info:",
+       "does": "Section describing the holder."
+      },
+      {
+       "part": "ID:        f1b2c3d4-...",
+       "does": "Lock ID; this is the argument required by terraform force-unlock LOCK_ID."
+      }
+     ]
+    }
+   ],
+   "options": [
+    {
+     "title": "State locking: flags and commands",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "Automatic locking",
+       "State locked for all operations that could write state; silent and automatic",
+       "If lock fails, Terraform stops",
+       "Docs: no way to opt in/out per backend besides -lock"
+      ],
+      [
+       "-lock=false",
+       "Do not hold the state lock",
+       "Default true; accepted by most commands",
+       "Not recommended; dangerous with concurrent runs"
+      ],
+      [
+       "-lock-timeout=DURATION",
+       "Retry acquiring the lock for this long (e.g. 3s, 10m)",
+       "Default 0s (fail immediately; per init/plan docs)",
+       "Not mentioned on the locking concept page itself"
+      ],
+      [
+       "terraform force-unlock LOCK_ID",
+       "Manually removes a stuck lock",
+       "Needs lock ID",
+       "Does not change infrastructure; only unlock your own lock"
+      ],
+      [
+       "force-unlock -force",
+       "Skip confirmation prompt",
+       "off",
+       "Only option of force-unlock"
+      ],
+      [
+       "Backend support",
+       "Locking is optional per backend",
+       "Local and Consul support; each backend doc says",
+       "Not all backends lock"
+      ],
+      [
+       "Status message",
+       "If lock takes long, Terraform prints a message",
+       "-",
+       "Informational"
+      ]
+     ]
+    },
+    {
+     "title": "S3 backend: all arguments (1.12)",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "region",
+       "Bucket region",
+       "Required; or AWS_REGION/AWS_DEFAULT_REGION",
+       ""
+      ],
+      [
+       "bucket",
+       "State bucket",
+       "Required",
+       ""
+      ],
+      [
+       "key",
+       "State object path",
+       "Required",
+       ""
+      ],
+      [
+       "use_lockfile",
+       "S3 native lock (<key>.tflock)",
+       "bool, default false",
+       "Replaces DynamoDB"
+      ],
+      [
+       "dynamodb_table",
+       "DynamoDB lock table (partition key LockID, String)",
+       "Deprecated",
+       "Needs DescribeTable, GetItem, PutItem, DeleteItem"
+      ],
+      [
+       "dynamodb_endpoint / endpoints.dynamodb",
+       "Custom DynamoDB endpoint",
+       "Deprecated",
+       ""
+      ],
+      [
+       "encrypt",
+       "Server-side encryption of state and lock files",
+       "bool",
+       "Recommended"
+      ],
+      [
+       "kms_key_id",
+       "KMS key ARN for encryption",
+       "ARN",
+       "Needs kms:Encrypt, Decrypt, GenerateDataKey"
+      ],
+      [
+       "sse_customer_key",
+       "Base64 256-bit SSE-C key",
+       "string",
+       "Prefer env AWS_SSE_CUSTOMER_KEY"
+      ],
+      [
+       "acl",
+       "Canned ACL for state and lock files",
+       "string",
+       ""
+      ],
+      [
+       "workspace_key_prefix",
+       "Prefix for non-default workspace state",
+       "Default env:",
+       "Layout: prefix/WORKSPACE/key"
+      ],
+      [
+       "use_path_style",
+       "Path-style S3 URLs",
+       "bool",
+       "force_path_style deprecated"
+      ],
+      [
+       "endpoint / endpoints.s3",
+       "Custom S3 endpoint",
+       "string",
+       "endpoint deprecated"
+      ],
+      [
+       "endpoints.iam / sts / sso",
+       "Custom IAM, STS, SSO endpoints",
+       "string",
+       "iam_endpoint, sts_endpoint deprecated"
+      ],
+      [
+       "access_key / secret_key / token",
+       "Static credentials",
+       "AWS_ACCESS_KEY_ID / SECRET_ACCESS_KEY / SESSION_TOKEN",
+       "Avoid hard-coding"
+      ],
+      [
+       "profile",
+       "Named AWS profile",
+       "AWS_PROFILE",
+       ""
+      ],
+      [
+       "shared_config_files / shared_credentials_files",
+       "Config and credentials file lists",
+       "~/.aws/config, ~/.aws/credentials",
+       "shared_credentials_file deprecated"
+      ],
+      [
+       "assume_role {role_arn, duration, external_id, policy, policy_arns, session_name, source_identity, tags, transitive_tag_keys}",
+       "Assume IAM role",
+       "role_arn required",
+       "Multiple can chain"
+      ],
+      [
+       "assume_role_with_web_identity {role_arn, web_identity_token, web_identity_token_file, duration, policy, policy_arns, session_name}",
+       "OIDC role assumption",
+       "role_arn required; token or token file",
+       ""
+      ],
+      [
+       "allowed_account_ids / forbidden_account_ids",
+       "Restrict accounts",
+       "lists",
+       "Mutually exclusive"
+      ],
+      [
+       "custom_ca_bundle",
+       "Custom CA file",
+       "AWS_CA_BUNDLE",
+       ""
+      ],
+      [
+       "ec2_metadata_service_endpoint / _mode",
+       "IMDS endpoint; IPv4 or IPv6",
+       "",
+       ""
+      ],
+      [
+       "http_proxy / https_proxy / no_proxy",
+       "Proxy settings",
+       "env HTTP(S)_PROXY, NO_PROXY",
+       ""
+      ],
+      [
+       "insecure",
+       "Allow insecure SSL",
+       "default false",
+       ""
+      ],
+      [
+       "max_retries / retry_mode",
+       "Retry count; standard or adaptive",
+       "5 / AWS_RETRY_MODE",
+       ""
+      ],
+      [
+       "sts_region",
+       "Region for STS",
+       "default main region",
+       ""
+      ],
+      [
+       "use_dualstack_endpoint / use_fips_endpoint",
+       "Dualstack / FIPS endpoints",
+       "bool",
+       ""
+      ],
+      [
+       "skip_credentials_validation / skip_region_validation / skip_requesting_account_id / skip_metadata_api_check / skip_s3_checksum",
+       "Skip checks, for S3-compatible APIs",
+       "bool",
+       ""
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "index": 0,
+     "steps": [
+      "User A: apply / User B: plan -> two operators (or CI jobs) using the same backend and state.",
+      "Backend lock -> the lock mechanism (S3 .tflock, DynamoDB, etc.) in the middle column; vertical lines are lifelines over time.",
+      "1 acquire lock -> A starts apply and the backend grants the lock.",
+      "2 try lock -> B starts plan and attempts to acquire the same lock.",
+      "3 error: lock ID, held -> B is rejected with Lock Info (ID, who, operation); it fails unless -lock-timeout makes it retry.",
+      "4 write state, release -> A finishes, writes the new state and releases the lock.",
+      "5 retry: OK -> B reruns and now gets the lock."
+     ],
+     "legend": "Arrows are messages between actors; time flows downward."
+    }
+   ],
+   "gaps": "Which operations count as 'could write state' not enumerated in docs. -lock-timeout is documented on init/plan pages, not the locking page. | Unconfirmed in 1.12 docs: Claim that Local and Consul support locking is not on the locking page (local backend page says it locks using system APIs)"
+  },
+  "6c": {
+   "breakdowns": [
+    {
+     "title": "Partial backend block",
+     "block": 0,
+     "lang": "hcl",
+     "items": [
+      {
+       "part": "backend \"s3\" {}",
+       "does": "Type must be declared; every argument is omitted and supplied at init. Empty block is the minimum for a partial configuration."
+      },
+      {
+       "part": "# partial: rest supplied at init",
+       "does": "Remaining args come from -backend-config; merged result is cached in .terraform in plain text."
+      }
+     ]
+    },
+    {
+     "title": "Init commands for backends",
+     "block": 1,
+     "lang": "sh",
+     "items": [
+      {
+       "part": "terraform init -backend-config=prod.s3.tfbackend",
+       "does": "File of top-level attributes (no wrapping block); suggested name *.backendname.tfbackend."
+      },
+      {
+       "part": "-backend-config=\"bucket=my-tf-state\" -backend-config=\"key=app/terraform.tfstate\"",
+       "does": "KEY=VALUE form, repeated per setting. Later options override earlier and the config; avoid for secrets (shell history)."
+      },
+      {
+       "part": "terraform init -migrate-state",
+       "does": "After a backend change, copy existing state to the new backend (prompts)."
+      },
+      {
+       "part": "terraform init -reconfigure",
+       "does": "Ignore the old backend config and do NOT migrate state."
+      }
+     ]
+    },
+    {
+     "title": "terraform_remote_state with s3",
+     "block": 2,
+     "lang": "hcl",
+     "items": [
+      {
+       "part": "data \"terraform_remote_state\" \"net\"",
+       "does": "Reads another config's state; uses builtin provider."
+      },
+      {
+       "part": "backend = \"s3\"",
+       "does": "Required backend type."
+      },
+      {
+       "part": "config = { bucket, key, region }",
+       "does": "Same args as the s3 backend block, giving the other state's location."
+      },
+      {
+       "part": "# use: data.terraform_remote_state.net.outputs.vpc_id",
+       "does": "Only root-level outputs under .outputs. The other config must declare output vpc_id."
+      }
+     ]
+    }
+   ],
+   "options": [
+    {
+     "title": "Backend block rules",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "Location",
+       "backend block inside terraform block",
+       "",
+       "Not top level"
+      ],
+      [
+       "Count",
+       "One backend block per configuration",
+       "",
+       ""
+      ],
+      [
+       "Type",
+       "Block label; must exist in this Terraform version",
+       "",
+       "No backend plugins"
+      ],
+      [
+       "Default",
+       "No block means local",
+       "",
+       ""
+      ],
+      [
+       "Variables",
+       "Cannot reference variables, locals or data sources",
+       "Literals only",
+       "Hence partial config"
+      ],
+      [
+       "Cannot be referenced elsewhere",
+       "Values in backend block not usable in config",
+       "",
+       ""
+      ],
+      [
+       "cloud block",
+       "Cannot coexist with backend block",
+       "",
+       "HCP Terraform uses cloud block"
+      ],
+      [
+       "Credentials",
+       "Prefer env vars / credential files",
+       "",
+       "-backend-config and hardcoded values land in .terraform/terraform.tfstate and plan files in plain text"
+      ],
+      [
+       "Saved plan",
+       "Applies using backend config captured at plan time",
+       "",
+       "Use env vars for differing creds"
+      ],
+      [
+       "Removing backend",
+       "Delete block, init, accept migration to local",
+       "",
+       ""
+      ],
+      [
+       "Changing backend",
+       "Terraform asks to re-init and offers to migrate state (all workspaces)",
+       "",
+       "Back up state first"
+      ]
+     ]
+    },
+    {
+     "title": "Partial configuration sources",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "-backend-config=PATH",
+       "File with top-level attributes",
+       "*.backendname.tfbackend suggested",
+       ""
+      ],
+      [
+       "-backend-config=\"K=V\"",
+       "Single setting; repeatable",
+       "",
+       "Not for secrets"
+      ],
+      [
+       "Interactive prompt",
+       "Prompts for missing required values",
+       "Not optional ones",
+       "Unless -input=false"
+      ],
+      [
+       "Precedence",
+       "Command line overrides config; later overrides earlier",
+       "",
+       ""
+      ]
+     ]
+    },
+    {
+     "title": "terraform init: all flags (1.12)",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "-backend=false",
+       "Skip backend configuration",
+       "",
+       "Only if already initialized"
+      ],
+      [
+       "-backend-config=...",
+       "Partial backend config",
+       "",
+       ""
+      ],
+      [
+       "-migrate-state",
+       "Copy state to new backend",
+       "",
+       "May prompt"
+      ],
+      [
+       "-force-copy",
+       "Auto-answer yes to migration prompts; implies -migrate-state",
+       "",
+       ""
+      ],
+      [
+       "-reconfigure",
+       "Ignore existing backend config; no migration",
+       "",
+       "Pass this or -migrate-state when backend changed"
+      ],
+      [
+       "-input=true|false",
+       "Prompt for input",
+       "default true",
+       ""
+      ],
+      [
+       "-lock=false",
+       "Disable state locking",
+       "",
+       ""
+      ],
+      [
+       "-lock-timeout=DURATION",
+       "Wait for lock",
+       "default 0s",
+       ""
+      ],
+      [
+       "-no-color",
+       "No color codes",
+       "",
+       ""
+      ],
+      [
+       "-upgrade",
+       "Upgrade modules and providers ignoring lock file",
+       "",
+       ""
+      ],
+      [
+       "-json",
+       "Machine-readable output",
+       "",
+       ""
+      ],
+      [
+       "-from-module=SOURCE",
+       "Copy module into empty dir first",
+       "",
+       ""
+      ],
+      [
+       "-get=false",
+       "Skip child module install",
+       "",
+       ""
+      ],
+      [
+       "-plugin-dir=PATH",
+       "Read providers only from that dir",
+       "",
+       ""
+      ],
+      [
+       "-lockfile=readonly",
+       "Do not change dependency lock file",
+       "Conflicts with -upgrade",
+       ""
+      ],
+      [
+       "-get-plugins=false",
+       "Removed in 0.15",
+       "",
+       "Obsolete"
+      ]
+     ]
+    },
+    {
+     "title": "terraform_remote_state arguments",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "backend",
+       "Backend type",
+       "Required",
+       ""
+      ],
+      [
+       "config",
+       "Backend arguments",
+       "Optional object",
+       "Nested blocks written as object attributes"
+      ],
+      [
+       "workspace",
+       "Workspace to read",
+       "Optional",
+       "If backend supports workspaces"
+      ],
+      [
+       "defaults",
+       "Fallback outputs",
+       "Optional object",
+       ""
+      ],
+      [
+       "outputs",
+       "Exposed attribute",
+       "object of root outputs",
+       "Nested module outputs not available"
+      ],
+      [
+       "Caveat",
+       "Reading outputs implies access to full state",
+       "",
+       "For HCP Terraform use tfe_outputs"
+      ]
+     ]
+    },
+    {
+     "title": "Workspaces (CLI)",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "terraform workspace list / show / new NAME / select NAME / delete NAME",
+       "Manage named states within one backend",
+       "Subcommands per 1.12 overview page",
+       "Default workspace is named default; cannot delete it"
+      ],
+      [
+       "terraform.workspace",
+       "Expression yielding current workspace name",
+       "string",
+       "Use in names/tags"
+      ],
+      [
+       "Subcommand flags (-state, -lock, -lock-timeout, -force, -or-create)",
+       "Per-subcommand flags",
+       "Verified on subcommand pages: new -lock -lock-timeout -state=path; delete -force -lock -lock-timeout; select -or-create",
+       "Overview page did not list them"
+      ],
+      [
+       "s3 workspace_key_prefix / local workspace_dir",
+       "Where non-default workspace states live",
+       "env: / see 6a",
+       "Not same as HCP Terraform workspaces"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [],
+   "gaps": "Workspace subcommand flags and terraform.workspace not on the fetched overview page; verify on subcommand pages. 6c has no diagrams."
+  },
+  "6d": {
+   "breakdowns": [
+    {
+     "title": "moved and removed blocks",
+     "block": 0,
+     "lang": "hcl",
+     "items": [
+      {
+       "part": "moved {",
+       "does": "Declares a refactor so Terraform renames the state binding instead of destroy+create."
+      },
+      {
+       "part": "from = aws_instance.a",
+       "does": "Required. Previous address (resource, module, or inside child modules)."
+      },
+      {
+       "part": "to   = aws_instance.b",
+       "does": "Required. New address. Terraform renames state object from to to before planning; plan shows moved, no destroy."
+      },
+      {
+       "part": "removed {",
+       "does": "Removes a resource from state/config (1.7+)."
+      },
+      {
+       "part": "from = aws_instance.example",
+       "does": "Required. Address of the resource to remove."
+      },
+      {
+       "part": "lifecycle {",
+       "does": "Required block; only supports destroy."
+      },
+      {
+       "part": "destroy = false",
+       "does": "Remove from state only; real instance is kept. Default (true) also destroys the real resource. Keep the resource block deleted from config."
+      }
+     ]
+    },
+    {
+     "title": "Refresh-only commands",
+     "block": 1,
+     "lang": "sh",
+     "items": [
+      {
+       "part": "terraform plan -refresh-only",
+       "does": "Preview how state and root outputs would be updated to match real infrastructure; changes nothing."
+      },
+      {
+       "part": "terraform apply -refresh-only",
+       "does": "Show that plan and, on approval, write only state and outputs. Does not change infra. Replaces terraform refresh. Config is not edited; update it yourself to accept drift."
+      }
+     ]
+    }
+   ],
+   "options": [
+    {
+     "title": "moved block",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "from",
+       "Old address",
+       "Required string",
+       ""
+      ],
+      [
+       "to",
+       "New address",
+       "Required string",
+       ""
+      ],
+      [
+       "Behavior",
+       "State renamed before planning; no destroy",
+       "",
+       "Chains/count/module/cross-type examples not on 1.12 block page; see refactoring guide"
+      ]
+     ]
+    },
+    {
+     "title": "removed block",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "from",
+       "Address to remove",
+       "Required",
+       ""
+      ],
+      [
+       "lifecycle { destroy }",
+       "true: remove from state and destroy; false: state only",
+       "bool; default destroys",
+       "lifecycle block is required"
+      ],
+      [
+       "provisioner \"TYPE\" { when = destroy ... }",
+       "Destroy-time provisioners only",
+       "when required, must be destroy",
+       "local-exec: command, interpreter, working_dir, environment, quiet, on_failure; remote-exec: inline|script|scripts (mutually exclusive)"
+      ],
+      [
+       "connection",
+       "Connection for provisioners",
+       "type, user, password, host (required), port, timeout, private_key, certificate, host_key, bastion_host, proxy_host...",
+       "Use self, not resource address"
+      ]
+     ]
+    },
+    {
+     "title": "Drift handling: plan/apply options",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "-refresh-only",
+       "Update state and root outputs to match remote objects",
+       "Planning mode",
+       "Exclusive with -destroy"
+      ],
+      [
+       "-destroy",
+       "Plan to destroy everything",
+       "Planning mode",
+       ""
+      ],
+      [
+       "-refresh=false",
+       "Skip syncing state before planning",
+       "",
+       "Faster, may miss drift; cannot combine with -refresh-only"
+      ],
+      [
+       "-replace=ADDRESS",
+       "Force replace resource instance",
+       "Repeatable; 0.15.2+",
+       "Not with -destroy"
+      ],
+      [
+       "-target=ADDRESS",
+       "Limit to resource and dependencies",
+       "Repeatable",
+       "Exceptional use"
+      ],
+      [
+       "-lock=false / -lock-timeout=DURATION",
+       "Locking control",
+       "",
+       ""
+      ],
+      [
+       "-out=FILE",
+       "Save plan",
+       "",
+       "Sensitive"
+      ],
+      [
+       "-detailed-exitcode",
+       "0 no changes, 1 error, 2 changes",
+       "",
+       ""
+      ],
+      [
+       "-parallelism=n",
+       "Concurrent ops",
+       "default 10",
+       ""
+      ],
+      [
+       "-var / -var-file / -input=false / -json / -no-color / -compact-warnings / -generate-config-out=PATH (experimental)",
+       "Other plan options",
+       "",
+       ""
+      ]
+     ]
+    },
+    {
+     "title": "Moving or removing state",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "removed + import blocks",
+       "Recommended way to move resources between states",
+       "1.7+",
+       "Apply removed in source, import in destination"
+      ],
+      [
+       "terraform state mv",
+       "Legacy move; -state / -state-out flags",
+       "1.0+",
+       "Remote backends need state pull / push"
+      ],
+      [
+       "terraform state rm",
+       "Drop binding from state without destroying",
+       "",
+       "Detail on separate page (refactor guide links to it)"
+      ],
+      [
+       "terraform state pull / push",
+       "Fetch / overwrite remote state",
+       "push is dangerous",
+       "-force bypasses lineage and serial checks"
+      ],
+      [
+       "Refactor checklist",
+       "Back up state; run plan on both configs: no changes",
+       "",
+       ""
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "index": 0,
+     "steps": [
+      "Config + state in sync -> desired config matches state and real resources.",
+      "manual change arrow -> someone changes infrastructure outside Terraform.",
+      "Real infra drifted -> real objects no longer match state.",
+      "plan/apply|refresh arrow -> a normal plan/apply refreshes state and detects the difference.",
+      "Revert: plan/apply (config wins) -> normal apply changes real infra back to the config.",
+      "Accept: -refresh-only apply, edit config -> write real values into state, then update config to match.",
+      "In sync -> both paths end with config, state and infra aligned."
+     ],
+     "legend": "Warning-colored box marks drift; two branches are alternative resolutions."
+    }
+   ],
+   "gaps": "state rm and workspace details not on fetched pages; module move examples not on moved page."
+  }
+ }
+}

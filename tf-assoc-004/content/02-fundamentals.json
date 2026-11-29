@@ -1,0 +1,1007 @@
+{
+ "objective": 2,
+ "title": "Terraform fundamentals",
+ "subs": [
+  {
+   "id": "2a",
+   "title": "Install and version Terraform providers",
+   "new": false,
+   "docs": [
+    {
+     "title": "Providers",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/providers"
+    },
+    {
+     "title": "Specifying Provider Requirements",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/providers/requirements"
+    },
+    {
+     "title": "Dependency Lock File",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/files/dependency-lock"
+    },
+    {
+     "title": "Provider Block Reference",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/block/provider"
+    },
+    {
+     "title": "Tutorial: Lock and Upgrade Provider Versions",
+     "url": "https://developer.hashicorp.com/terraform/tutorials/configuration-language/provider-versioning"
+    }
+   ],
+   "concept": "<p>Providers are plugins distributed <strong>separately</strong> from Terraform itself, each with its own version number and release cadence. Terraform does not ship with (most) providers; the CLI downloads them on <code>terraform init</code> from a registry (default: the public Terraform Registry), a local/filesystem mirror, or a local cache. HCP Terraform / Terraform Enterprise install providers fresh on every run.</p>\n<h4>Declaring and versioning</h4>\n<p>Each module lists the providers it needs in <code>required_providers</code>, nested inside a <code>terraform</code> block. Each entry has a <strong>local name</strong> (the map key, unique per module) plus an object with <code>source</code> and (optionally) <code>version</code>. This <code>name = { source, version }</code> form came in 0.13.</p>\n<p><strong>Source address</strong> format: <code>[HOSTNAME/]NAMESPACE/TYPE</code>. The hostname defaults to <code>registry.terraform.io</code>. Namespace = publishing organisation, type = platform name. <code>hashicorp/random</code> and <code>registry.terraform.io/hashicorp/random</code> are the same thing. If you omit <code>source</code>, Terraform assumes <code>registry.terraform.io/hashicorp/&lt;local name&gt;</code> (a legacy convenience; always write the source explicitly in modern code). Private/in-house providers can use another hostname you control, e.g. <code>terraform.example.com/examplecorp/ourcloud</code>.</p>\n<p><strong>Version constraints</strong> in <code>version</code>: <code>=</code> (or bare), <code>!=</code>, <code>&gt;</code>, <code>&gt;=</code>, <code>&lt;</code>, <code>&lt;=</code>, and the pessimistic operator <code>~&gt;</code>, which lets only the rightmost specified component grow (<code>~&gt; 3.5.0</code> means &gt;=3.5.0 and &lt;3.6.0; <code>~&gt; 3.5</code> means &gt;=3.5 and &lt;4.0). Docs advice: every module should state a minimum (<code>&gt;=</code>); only <em>root</em> modules should add an upper bound, because reusable modules with maximums cause conflicts for callers. Omitting <code>version</code> accepts any version (discouraged).</p>\n<h4>Dependency lock file</h4>\n<p><code>.terraform.lock.hcl</code> sits in the root module working directory. It is HCL syntax but not a configuration file. Per provider it records <code>version</code> (the exact selection), <code>constraints</code> (informational copy of what was asked), and <code>hashes</code> (checksums for that version). Hash schemes: <code>zh:</code> = SHA256 of the official zip from the registry; <code>h1:</code> = hash of the package <em>contents</em> (works for unpacked dirs/mirrors, the preferred scheme). Terraform verifies installed packages against recorded hashes and errors on mismatch (trust on first use).</p>\n<ul><li>No lock entry: <code>init</code> picks the <em>newest</em> version satisfying constraints and records it.</li>\n<li>Lock entry exists: <code>init</code> reuses that exact version even if newer ones exist.</li>\n<li><code>terraform init -upgrade</code>: ignores locked selections, picks newest matching constraints, updates the file.</li>\n<li>If you change the constraint so the locked version no longer fits, <code>init</code> errors until you run <code>init -upgrade</code>.</li>\n<li><code>terraform providers lock -platform=...</code> pre-fills checksums for other OS/arch combos (useful with mirrors and mixed-OS teams/CI).</li>\n<li>Providers no longer needed by config or state are dropped from the file on <code>init</code> (Terraform 1.0 and earlier left them in).</li>\n<li><strong>Commit the file to version control</strong> so changes are code-reviewed and CI uses identical versions.</li>\n<li>It tracks <strong>providers only</strong>, not module versions.</li></ul>\n<h4>Plugin cache and tiers</h4>\n<p><code>plugin_cache_dir</code> in the CLI config file (<code>~/.terraformrc</code>) caches downloaded providers across working directories to save bandwidth. Registry tiers: Official (HashiCorp-owned), Partner (verified partners), Community (individuals), Archived (no longer maintained). Installed binaries land in <code>.terraform/providers/</code> inside the working directory. Reinitialise after any provider requirement change.</p>\n<div class=\"callout tip\">Terraform Core only needs a provider block to be <em>declared</em> via required_providers for installation; an empty <code>provider</code> block is optional for providers with no required arguments.</div>",
+   "terms": [
+    {
+     "term": "Local name",
+     "def": "Key used inside a module to refer to a provider (e.g. aws); unique per module, mapped to a source address in required_providers."
+    },
+    {
+     "term": "Source address",
+     "def": "[HOSTNAME/]NAMESPACE/TYPE; hostname defaults to registry.terraform.io."
+    },
+    {
+     "term": "Version constraint",
+     "def": "String of operators (=, !=, >, >=, <, <=, ~>) limiting acceptable provider versions."
+    },
+    {
+     "term": "Pessimistic constraint (~>)",
+     "def": "Allows only the rightmost given version component to increase."
+    },
+    {
+     "term": ".terraform.lock.hcl",
+     "def": "Dependency lock file recording selected provider versions and checksums; commit it."
+    },
+    {
+     "term": "zh: / h1: hashes",
+     "def": "zh = SHA256 of registry zip; h1 = hash of package contents (preferred scheme)."
+    },
+    {
+     "term": "plugin_cache_dir",
+     "def": "CLI config setting that shares downloaded providers between working directories."
+    },
+    {
+     "term": "terraform init -upgrade",
+     "def": "Re-resolves providers to newest versions allowed by constraints, rewriting lock file."
+    }
+   ],
+   "syntax": "<p>Pin providers and use them:</p><pre><code class=\"lang-hcl\">terraform {\n  required_version = \"&gt;= 1.12.0\"\n  required_providers {\n    random = {\n      source  = \"hashicorp/random\"\n      version = \"~&gt; 3.6\"       # &gt;=3.6.0, &lt;4.0.0\n    }\n    local = {\n      source  = \"hashicorp/local\"\n      version = \"&gt;= 2.4, &lt; 3.0\"  # comma = AND\n    }\n  }\n}\n\nresource \"random_pet\" \"name\" {}</code></pre><p>Lock file entry (as written by init):</p><pre><code class=\"lang-hcl\">provider \"registry.terraform.io/hashicorp/random\" {\n  version     = \"3.6.3\"\n  constraints = \"~&gt; 3.6\"\n  hashes = [\n    \"h1:...\",\n    \"zh:...\",\n  ]\n}</code></pre><p>Typical sequence:</p><pre><code class=\"lang-sh\">terraform init                 # install + create/read lock file\nterraform init -upgrade        # move to newest allowed versions\nterraform providers lock -platform=linux_amd64 -platform=darwin_arm64 -platform=windows_amd64\nterraform providers            # show providers required by config/state\nterraform version              # shows Terraform and installed provider versions</code></pre><pre><code class=\"lang-out\">Terraform v1.12.2\n+ provider registry.terraform.io/hashicorp/random v3.6.3</code></pre>",
+   "commands": [
+    {
+     "cmd": "terraform init",
+     "desc": "Download providers (and modules), initialise backend, create/consult lock file."
+    },
+    {
+     "cmd": "terraform init -upgrade",
+     "desc": "Ignore locked versions; pick newest matching constraints and update lock file."
+    },
+    {
+     "cmd": "terraform init -lockfile=readonly",
+     "desc": "Do not modify the lock file; fail if it would need changes."
+    },
+    {
+     "cmd": "terraform providers",
+     "desc": "Print provider requirements tree for the configuration."
+    },
+    {
+     "cmd": "terraform providers lock -platform=linux_amd64",
+     "desc": "Pre-populate lock file checksums for the given platforms."
+    },
+    {
+     "cmd": "terraform version",
+     "desc": "Show Terraform version and installed provider versions."
+    }
+   ],
+   "tips": [
+    "Lock file <strong>tracks providers only</strong>. Module versions are not recorded; pin modules with an exact <code>version</code>.",
+    "Changing a <code>version</code> constraint alone does not move you to a new version if the locked one still satisfies it; you need <code>init -upgrade</code> to get the newest.",
+    "<code>~&gt; 1.0</code> allows 1.x up to (not including) 2.0; <code>~&gt; 1.0.4</code> allows only 1.0.x patches &gt;=1.0.4. Classic trap.",
+    "The <code>version</code> argument inside a <code>provider</code> block is deprecated; put constraints in <code>required_providers</code>.",
+    "Upper-bound constraints belong in root modules; reusable modules should declare only a minimum.",
+    "Commit <code>.terraform.lock.hcl</code>; do NOT commit the <code>.terraform/</code> directory.",
+    "Omitting <code>source</code> defaults to <code>hashicorp/&lt;name&gt;</code>; a non-HashiCorp provider with no source will fail to install.",
+    "Providers are versioned independently of Terraform CLI; upgrading Terraform does not upgrade providers."
+   ],
+   "tables": [
+    {
+     "caption": "Version constraint operators",
+     "headers": [
+      "Constraint",
+      "Meaning",
+      "Example match for 2.4.1 base"
+     ],
+     "rows": [
+      [
+       "= 2.4.1 (or 2.4.1)",
+       "exactly that version",
+       "2.4.1 only"
+      ],
+      [
+       "!= 2.4.1",
+       "anything except",
+       "2.4.0, 2.5.0"
+      ],
+      [
+       ">= 2.4",
+       "that or newer",
+       "2.4.0, 3.0.0"
+      ],
+      [
+       "< 3.0",
+       "below",
+       "2.9.9"
+      ],
+      [
+       "~> 2.4",
+       "rightmost (minor) may grow, major fixed",
+       "2.4 to 2.x, not 3.0"
+      ],
+      [
+       "~> 2.4.1",
+       "only patch may grow",
+       "2.4.1 to 2.4.x, not 2.5"
+      ]
+     ]
+    },
+    {
+     "caption": "init behaviours with the lock file",
+     "headers": [
+      "Situation",
+      "Result"
+     ],
+     "rows": [
+      [
+       "No lock entry",
+       "Newest version matching constraints installed and recorded"
+      ],
+      [
+       "Lock entry present",
+       "Locked version reused, even if newer exists"
+      ],
+      [
+       "init -upgrade",
+       "Newest matching constraints, lock file rewritten"
+      ],
+      [
+       "Locked version violates new constraint",
+       "init errors; run init -upgrade"
+      ],
+      [
+       "-lockfile=readonly",
+       "Lock file not changed; errors if mismatch"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "caption": "terraform init: from required_providers to installed plugins and lock file",
+     "svg": "<svg viewBox=\"0 0 720 200\" role=\"img\" aria-label=\"terraform init flow: read required_providers, consult lock file, install, write lock file\"><g font-family=\"inherit\" font-size=\"13\" fill=\"var(--ink)\">\n<rect x=\"5\" y=\"60\" width=\"120\" height=\"60\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--accent)\" stroke-width=\"2\"/><text x=\"65\" y=\"85\" text-anchor=\"middle\">required_providers</text><text x=\"65\" y=\"103\" text-anchor=\"middle\" fill=\"var(--muted)\">+ constraints</text>\n<polygon points=\"215,50 300,90 215,130 130,90\" fill=\"var(--surface)\" stroke=\"var(--warn)\" stroke-width=\"2\"/><text x=\"215\" y=\"86\" text-anchor=\"middle\">entry in</text><text x=\"215\" y=\"102\" text-anchor=\"middle\">lock file?</text>\n<rect x=\"330\" y=\"10\" width=\"170\" height=\"50\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--line)\" stroke-width=\"2\"/><text x=\"415\" y=\"40\" text-anchor=\"middle\">yes: reuse locked version</text>\n<rect x=\"330\" y=\"120\" width=\"170\" height=\"60\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--line)\" stroke-width=\"2\"/><text x=\"415\" y=\"145\" text-anchor=\"middle\">no (or -upgrade): newest</text><text x=\"415\" y=\"162\" text-anchor=\"middle\">matching constraints</text>\n<rect x=\"540\" y=\"60\" width=\"170\" height=\"60\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--ok)\" stroke-width=\"2\"/><text x=\"625\" y=\"85\" text-anchor=\"middle\">install to .terraform/</text><text x=\"625\" y=\"103\" text-anchor=\"middle\">write .terraform.lock.hcl</text>\n<line x1=\"125\" y1=\"90\" x2=\"130\" y2=\"90\" stroke=\"var(--ink)\"/><line x1=\"290\" y1=\"70\" x2=\"330\" y2=\"40\" stroke=\"var(--ink)\" stroke-width=\"2\"/><line x1=\"290\" y1=\"110\" x2=\"330\" y2=\"145\" stroke=\"var(--ink)\" stroke-width=\"2\"/>\n<line x1=\"500\" y1=\"40\" x2=\"570\" y2=\"60\" stroke=\"var(--ink)\" stroke-width=\"2\"/><line x1=\"500\" y1=\"150\" x2=\"570\" y2=\"120\" stroke=\"var(--ink)\" stroke-width=\"2\"/></g></svg>"
+    }
+   ],
+   "questions": [
+    {
+     "type": "single",
+     "q": "A configuration declares <code>version = \"~> 5.1\"</code> for a provider and the lock file pins 5.1.0. Version 5.9.0 and 6.0.0 exist. After a plain <code>terraform init</code>, which version is used?",
+     "options": [
+      "5.9.0",
+      "6.0.0",
+      "5.1.0",
+      "The init fails because a newer version exists"
+     ],
+     "answer": [
+      2
+     ],
+     "explain": "With an existing lock entry that still satisfies the constraint, init reuses it. Only -upgrade would move to 5.9.0 (and never 6.0.0 under ~> 5.1)."
+    },
+    {
+     "type": "single",
+     "q": "Which constraint allows 3.2.0, 3.2.7 but NOT 3.3.0?",
+     "options": [
+      "~> 3.2",
+      "~> 3.2.0",
+      "&gt;= 3.2",
+      "!= 3.3.0"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "~> 3.2.0 only lets the patch component increase. ~> 3.2 would allow 3.3.0 and up to 4.0."
+    },
+    {
+     "type": "multi",
+     "q": "Which statements about <code>.terraform.lock.hcl</code> are true? (Select all that apply — choose 3)",
+     "options": [
+      "It should be committed to version control",
+      "It records remote module versions",
+      "<code>terraform init -upgrade</code> can update it",
+      "It contains checksums for provider packages",
+      "It is written in JSON"
+     ],
+     "answer": [
+      0,
+      2,
+      3
+     ],
+     "explain": "Lock file covers providers only (not modules), is HCL-syntax, and is committed."
+    },
+    {
+     "type": "tf",
+     "q": "In a reusable child module, HashiCorp recommends adding an upper-bound (maximum) provider version constraint.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Reusable modules should declare minimums only; maximum constraints are for root modules."
+    },
+    {
+     "type": "single",
+     "q": "What is the default hostname when a provider source is written as <code>hashicorp/random</code>?",
+     "options": [
+      "github.com",
+      "registry.terraform.io",
+      "releases.hashicorp.com",
+      "app.terraform.io"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Short source addresses default to the public Terraform Registry host."
+    }
+   ],
+   "flashcards": [
+    {
+     "front": "Source address format",
+     "back": "[HOSTNAME/]NAMESPACE/TYPE; hostname defaults to registry.terraform.io."
+    },
+    {
+     "front": "~> 1.2.3 vs ~> 1.2",
+     "back": "~> 1.2.3 allows >=1.2.3 <1.3.0; ~> 1.2 allows >=1.2 <2.0."
+    },
+    {
+     "front": "What does the lock file track?",
+     "back": "Provider versions + checksums only. Not modules. Commit it."
+    },
+    {
+     "front": "Upgrade providers within constraints",
+     "back": "terraform init -upgrade"
+    },
+    {
+     "front": "Where do installed providers live?",
+     "back": ".terraform/providers/ in the working directory (or via plugin_cache_dir cache)."
+    },
+    {
+     "front": "Pre-add checksums for other platforms",
+     "back": "terraform providers lock -platform=OS_ARCH ..."
+    }
+   ],
+   "gaps": "Docs pages fetched rendered as a newer version (1.17.x) than v1.12.x; core behaviour consistent. The fetched pages did not describe -lockfile=readonly (from general knowledge of the init command) nor the full operator list (from the Version Constraints reference, not fetched)."
+  },
+  {
+   "id": "2b",
+   "title": "Describe how Terraform uses providers",
+   "new": false,
+   "docs": [
+    {
+     "title": "Provider Block Reference",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/block/provider"
+    },
+    {
+     "title": "Providers overview",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/providers"
+    },
+    {
+     "title": "Provider Requirements",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/providers/requirements"
+    },
+    {
+     "title": "How Terraform Works With Plugins",
+     "url": "https://developer.hashicorp.com/terraform/plugin/how-terraform-works"
+    },
+    {
+     "title": "Tutorial: Initialize Terraform Configuration",
+     "url": "https://developer.hashicorp.com/terraform/tutorials/cli/init"
+    }
+   ],
+   "concept": "<p>Terraform is split into <strong>Terraform Core</strong> (the <code>terraform</code> CLI, a single Go binary) and <strong>plugins</strong>. Core knows nothing about AWS, Azure or any API. It reads configuration and modules, manages state, builds the resource graph, executes plans, and talks to plugins over <strong>RPC</strong>. Plugins are separate Go executables that Core launches as child processes.</p>\n<h4>What a provider does</h4>\n<ul><li>Initialises the API client libraries it needs.</li><li>Authenticates to the target service.</li><li>Defines the <strong>resource types</strong> and <strong>data sources</strong> (and, in modern providers, <strong>functions</strong>) you can use in configuration.</li><li>Translates Core's create/read/update/delete requests into real API calls.</li></ul>\n<p>Without providers Terraform cannot manage anything. Some providers are purely local utilities (<code>random</code>, <code>local</code>, <code>null</code>, <code>time</code>). Provisioners are a different kind of plugin (built in) that run scripts on a resource after creation/before destruction.</p>\n<h4>How resources find their provider</h4>\n<p>A resource type name starts with the provider's local name followed by an underscore: <code>aws_instance</code> belongs to local name <code>aws</code>; <code>random_pet</code> to <code>random</code>. Terraform uses the default (no alias) configuration of that provider unless the resource sets <code>provider = &lt;name&gt;.&lt;alias&gt;</code>. If the local name does not match the type prefix (compound local names such as <code>hashicorp-http</code>), the resource needs an explicit <code>provider</code> argument.</p>\n<h4>The provider block</h4>\n<p>The <code>provider \"name\" { ... }</code> block configures the plugin: region, endpoint, credentials, default tags, etc. Arguments are provider-specific (see its registry docs). Values may use variables, locals and literals, but <strong>cannot reference computed resource attributes</strong>. Many providers also read credentials from environment variables (e.g. <code>AWS_ACCESS_KEY_ID</code>), keeping secrets out of VCS. If you write no provider block, Terraform assumes an empty default configuration, which fails if the provider has required arguments. For providers needing nothing (e.g. <code>random</code>) the block is optional.</p>\n<h4>Discovery during init</h4>\n<ol><li>Core reads configuration to see which plugins are needed.</li><li>It searches installed locations and may download missing providers.</li><li>It selects a version satisfying constraints: if an acceptable one is already installed it uses the newest <em>installed</em> (even if the registry has newer); if none is installed and it is distributed via the registry it downloads the newest acceptable; if it is not available and not in a registry, init fails.</li><li>It records choices in the lock file.</li></ol>\n<p>Where installed: <code>.terraform/providers/</code> in the working dir. <code>init -upgrade</code> re-checks the registry for newer acceptable versions of those auto-downloaded providers.</p>\n<h4>Provider block placement and children</h4>\n<p>Put <code>provider</code> blocks in the <strong>root module</strong>. Child modules inherit default provider configurations from the parent implicitly; they should not contain their own provider blocks. Children do <em>not</em> inherit <code>required_providers</code> (source/version); each module declares what it needs.</p>\n<div class=\"callout warn\">Provider configuration is also stored in state metadata: state records which provider configuration was last used for each resource, so removing an aliased provider block while its resources still exist breaks operations.</div>",
+   "terms": [
+    {
+     "term": "Terraform Core",
+     "def": "The terraform CLI binary: config parsing, graph, state, planning, plugin management via RPC."
+    },
+    {
+     "term": "Plugin",
+     "def": "Separate executable launched by Core and reached over RPC; providers and provisioners are plugins."
+    },
+    {
+     "term": "Provider",
+     "def": "Plugin that authenticates to and calls an external API; defines resources, data sources, functions."
+    },
+    {
+     "term": "Provider configuration",
+     "def": "A provider block (default, or with alias) holding settings like region or credentials."
+    },
+    {
+     "term": "Default provider configuration",
+     "def": "The provider block without alias; used by resources that do not set the provider meta-argument."
+    },
+    {
+     "term": "Local utility provider",
+     "def": "Provider with no remote API (random, local, null, time)."
+    },
+    {
+     "term": "Provisioner",
+     "def": "Built-in plugin type running commands/scripts on a resource around create/destroy."
+    }
+   ],
+   "syntax": "<p>Provider declared, configured with a variable, and used implicitly:</p><pre><code class=\"lang-hcl\">terraform {\n  required_providers {\n    local = { source = \"hashicorp/local\", version = \"~&gt; 2.5\" }\n    random = { source = \"hashicorp/random\", version = \"~&gt; 3.6\" }\n  }\n}\n\nvariable \"dir\" { default = \"out\" }\n\nprovider \"local\" {}      # optional: no required args\nprovider \"random\" {}     # empty default config is also implied\n\nresource \"random_pet\" \"p\" { length = 2 }        # uses default 'random'\n\nresource \"local_file\" \"f\" {                      # uses default 'local'\n  filename = \"${var.dir}/${random_pet.p.id}.txt\"\n  content  = \"hello\"\n}</code></pre><p>Provider settings from variables (allowed) and env (typical):</p><pre><code class=\"lang-hcl\">variable \"region\" { type = string }\n\nprovider \"aws\" {\n  region = var.region        # OK: variable\n  # access keys come from AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY env vars\n}</code></pre><pre><code class=\"lang-out\">Initializing provider plugins...\n- Finding hashicorp/random versions matching \"~> 3.6\"...\n- Installing hashicorp/random v3.6.3...\n- Installed hashicorp/random v3.6.3 (signed by HashiCorp)\nTerraform has been successfully initialized!</code></pre>",
+   "commands": [
+    {
+     "cmd": "terraform init",
+     "desc": "Finds, selects and installs providers per required_providers and lock file."
+    },
+    {
+     "cmd": "terraform providers",
+     "desc": "Show which modules require which providers."
+    },
+    {
+     "cmd": "terraform providers schema -json",
+     "desc": "Dump resource/data source schemas exposed by installed providers."
+    },
+    {
+     "cmd": "terraform version",
+     "desc": "List installed providers and versions."
+    }
+   ],
+   "tips": [
+    "Core and providers are <strong>separate processes</strong> talking over RPC; Core contains no cloud-specific logic.",
+    "The provider block configures a provider; <code>required_providers</code> tells Terraform which provider to <em>install</em>. Both are different jobs.",
+    "Provider arguments can use variables/locals but not computed resource attributes.",
+    "A resource's provider is inferred from the type prefix before the first underscore (<code>aws_s3_bucket</code> uses <code>aws</code>).",
+    "Without a provider block Terraform assumes an empty config; this only works if the provider has no required arguments.",
+    "If a suitable version is already installed locally, init uses it rather than fetching newer from the registry (unless -upgrade).",
+    "Provisioners and providers are both plugins but different: providers manage resources; provisioners run scripts."
+   ],
+   "tables": [
+    {
+     "caption": "Core vs provider responsibilities",
+     "headers": [
+      "Terraform Core",
+      "Provider plugin"
+     ],
+     "rows": [
+      [
+       "Parse HCL, modules, variables",
+       "Define resource types, data sources, functions"
+      ],
+      [
+       "Build dependency graph, execute plan",
+       "Authenticate to the remote API"
+      ],
+      [
+       "Read/write state",
+       "Implement CRUD calls for each resource"
+      ],
+      [
+       "Discover/launch plugins, RPC",
+       "Initialise API client libraries"
+      ]
+     ]
+    },
+    {
+     "caption": "required_providers vs provider block",
+     "headers": [
+      "Aspect",
+      "required_providers",
+      "provider block"
+     ],
+     "rows": [
+      [
+       "Purpose",
+       "Declares source + version to install",
+       "Configures settings (region, creds)"
+      ],
+      [
+       "Lives in",
+       "terraform { } block",
+       "Top-level block"
+      ],
+      [
+       "Needed for install?",
+       "Yes",
+       "No"
+      ],
+      [
+       "Required to exist?",
+       "Strongly recommended",
+       "Optional if no required args"
+      ],
+      [
+       "Child modules",
+       "Each module declares its own",
+       "Inherited from parent (not declared)"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "caption": "Terraform Core launches provider plugins and speaks RPC; providers call remote APIs",
+     "svg": "<svg viewBox=\"0 0 720 230\" role=\"img\" aria-label=\"Terraform core talks over RPC to provider plugins which call remote APIs\"><g font-family=\"inherit\" font-size=\"13\" fill=\"var(--ink)\">\n<rect x=\"10\" y=\"20\" width=\"150\" height=\"70\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--accent)\" stroke-width=\"2\"/><text x=\"85\" y=\"50\" text-anchor=\"middle\">Terraform Core</text><text x=\"85\" y=\"70\" text-anchor=\"middle\" fill=\"var(--muted)\">terraform CLI binary</text>\n<rect x=\"250\" y=\"10\" width=\"160\" height=\"50\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--line)\" stroke-width=\"2\"/><text x=\"330\" y=\"40\" text-anchor=\"middle\">provider: random</text>\n<rect x=\"250\" y=\"90\" width=\"160\" height=\"50\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--line)\" stroke-width=\"2\"/><text x=\"330\" y=\"120\" text-anchor=\"middle\">provider: aws</text>\n<rect x=\"250\" y=\"170\" width=\"160\" height=\"50\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--line)\" stroke-width=\"2\"/><text x=\"330\" y=\"200\" text-anchor=\"middle\">provider: aws (alias west)</text>\n<rect x=\"540\" y=\"90\" width=\"170\" height=\"50\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--ok)\" stroke-width=\"2\"/><text x=\"625\" y=\"120\" text-anchor=\"middle\">Remote API (AWS)</text>\n<line x1=\"160\" y1=\"45\" x2=\"250\" y2=\"35\" stroke=\"var(--accent)\" stroke-width=\"2\"/><line x1=\"160\" y1=\"60\" x2=\"250\" y2=\"112\" stroke=\"var(--accent)\" stroke-width=\"2\"/><line x1=\"160\" y1=\"80\" x2=\"250\" y2=\"190\" stroke=\"var(--accent)\" stroke-width=\"2\"/>\n<line x1=\"410\" y1=\"115\" x2=\"540\" y2=\"115\" stroke=\"var(--ok)\" stroke-width=\"2\"/><line x1=\"410\" y1=\"195\" x2=\"600\" y2=\"140\" stroke=\"var(--ok)\" stroke-width=\"2\"/>\n<text x=\"150\" y=\"150\" fill=\"var(--muted)\" font-size=\"12\">RPC (separate processes)</text>\n<text x=\"440\" y=\"108\" fill=\"var(--muted)\" font-size=\"12\">API calls</text>\n<text x=\"10\" y=\"120\" fill=\"var(--muted)\" font-size=\"12\">Core: parse config, graph,</text><text x=\"10\" y=\"136\" fill=\"var(--muted)\" font-size=\"12\">state, plan, plugin mgmt</text></g></svg>"
+    }
+   ],
+   "questions": [
+    {
+     "type": "single",
+     "q": "Which component is responsible for authenticating to a cloud API and defining resource types?",
+     "options": [
+      "Terraform Core",
+      "The provider plugin",
+      "The state file",
+      "The lock file"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Providers handle authentication and define resources; Core handles graph, state and planning."
+    },
+    {
+     "type": "single",
+     "q": "How does Terraform Core communicate with provider plugins?",
+     "options": [
+      "Importing them as Go libraries into one process",
+      "RPC between separate processes",
+      "Reading the state file",
+      "Over SSH"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Plugins are separate executables that Core launches and calls over RPC."
+    },
+    {
+     "type": "multi",
+     "q": "Which can be used as an argument value inside a <code>provider</code> block? (Select all that apply — choose 3)",
+     "options": [
+      "Input variable",
+      "Local value",
+      "Literal string",
+      "Computed attribute of a resource",
+      "Output of a not-yet-created resource"
+     ],
+     "answer": [
+      0,
+      1,
+      2
+     ],
+     "explain": "Provider config cannot depend on computed resource attributes."
+    },
+    {
+     "type": "tf",
+     "q": "If a configuration contains no <code>provider \"random\"</code> block but uses <code>random_pet</code>, Terraform fails because the provider is not configured.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "An empty default configuration is assumed; fine for providers without required arguments."
+    },
+    {
+     "type": "single",
+     "q": "A resource <code>google_compute_instance</code> with no <code>provider</code> argument uses which provider configuration?",
+     "options": [
+      "Any provider that has an alias",
+      "The default (non-aliased) configuration of the provider whose local name is <code>google</code>",
+      "The first provider block in the file",
+      "An error is always raised"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Type prefix selects the provider; no meta-argument means the default configuration."
+    }
+   ],
+   "flashcards": [
+    {
+     "front": "Core vs plugin",
+     "back": "Core = terraform binary (config, graph, state, plan). Plugins = separate processes over RPC (providers, provisioners)."
+    },
+    {
+     "front": "Provider responsibilities",
+     "back": "Init API libs, authenticate, define resources/data sources/functions."
+    },
+    {
+     "front": "How is a resource's provider chosen?",
+     "back": "By type prefix (aws_*), default config unless provider = name.alias."
+    },
+    {
+     "front": "Can provider block args use resource attributes?",
+     "back": "Not computed ones. Variables, locals, literals are OK."
+    },
+    {
+     "front": "Where are providers installed?",
+     "back": ".terraform/providers/ (during terraform init)."
+    }
+   ],
+   "gaps": "Fetched doc pages rendered as 1.17.x; behaviours described are long-standing and match 1.12. Functions being provider-defined is from the how-terraform-works page."
+  },
+  {
+   "id": "2c",
+   "title": "Write Terraform configuration using multiple providers",
+   "new": false,
+   "docs": [
+    {
+     "title": "Provider Block Reference",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/block/provider"
+    },
+    {
+     "title": "Provider Requirements",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/providers/requirements"
+    },
+    {
+     "title": "Tutorial: Define Infrastructure with Terraform Resources",
+     "url": "https://developer.hashicorp.com/terraform/tutorials/configuration-language/resource"
+    }
+   ],
+   "concept": "<p>\"Multiple providers\" covers two different situations, and the exam tests both.</p>\n<h4>1. Several different providers</h4>\n<p>List each in <code>required_providers</code> (one entry per local name, each with its own source and version), then use their resources together. Dependencies flow through references, e.g. a <code>random_pet</code> output feeding a <code>local_file</code> filename or an <code>aws_s3_bucket</code> name. All providers are installed by a single <code>terraform init</code>.</p>\n<h4>2. Several configurations of the same provider (alias)</h4>\n<p>Use the <code>alias</code> meta-argument to define extra configurations, e.g. one AWS provider per region or account. The block <strong>without</strong> alias is the <em>default</em>. Others are referenced as <code>&lt;provider&gt;.&lt;alias&gt;</code> (for example <code>aws.west</code>). Resources and data sources opt in with <code>provider = aws.west</code>. Aliases must be unique per provider. If <em>every</em> block for a provider has an alias, Terraform creates an implied empty default; resources without a <code>provider</code> argument use it, and that fails if the provider needs arguments (like <code>region</code>).</p>\n<p>A provider block can have <code>alias</code> or <code>version</code> (deprecated) but not both together. Use <code>required_providers</code> for versions.</p>\n<h4>Modules and providers</h4>\n<ul><li>Define provider blocks in the root module only. Children inherit default configurations implicitly.</li>\n<li>Children do not inherit <code>required_providers</code>; each module declares its own sources/versions.</li>\n<li>To pass a non-default configuration to a child: root uses the module block's <code>providers = { aws = aws.west }</code> map (child-name = parent-config). The child, if it wants to use an alias internally, declares <code>configuration_aliases = [aws.west]</code> inside its required_providers entry.</li>\n<li>A child can then be called twice with different providers maps to deploy the same module in two regions.</li></ul>\n<h4>Provider arguments and expressions</h4>\n<p>Provider settings may use variables and locals. They cannot depend on computed resource attributes. Compound local names (<code>hashicorp-http</code> vs <code>mycorp-http</code>) resolve two providers with the same type name; resources must then use the explicit <code>provider</code> meta-argument.</p>\n<div class=\"callout tip\">Tip: also remember built-in provider <code>terraform.io/builtin/terraform</code> (for <code>terraform_remote_state</code>); it needs no declaration. Do not declare <code>hashicorp/terraform</code>.</div>",
+   "terms": [
+    {
+     "term": "alias",
+     "def": "Provider meta-argument naming an additional configuration of the same provider."
+    },
+    {
+     "term": "provider meta-argument",
+     "def": "On resources/data/modules: provider = aws.west selects a non-default config."
+    },
+    {
+     "term": "providers (module argument)",
+     "def": "Map in a module block passing provider configurations from parent to child."
+    },
+    {
+     "term": "configuration_aliases",
+     "def": "Entry in a child module's required_providers declaring aliased configs it expects to receive."
+    },
+    {
+     "term": "Implied empty default",
+     "def": "Auto-created default config when all blocks for a provider are aliased."
+    },
+    {
+     "term": "Compound local name",
+     "def": "namespace-type style local name used to resolve naming conflicts."
+    }
+   ],
+   "syntax": "<p>Different providers working together (no cloud account needed):</p><pre><code class=\"lang-hcl\">terraform {\n  required_providers {\n    random = { source = \"hashicorp/random\", version = \"~&gt; 3.6\" }\n    local  = { source = \"hashicorp/local\",  version = \"~&gt; 2.5\" }\n    null   = { source = \"hashicorp/null\",   version = \"~&gt; 3.2\" }\n  }\n}\n\nresource \"random_pet\" \"n\" { length = 2 }\n\nresource \"local_file\" \"f\" {\n  filename = \"${path.module}/${random_pet.n.id}.txt\"\n  content  = \"hi\"\n}\n\nresource \"null_resource\" \"after\" {\n  triggers   = { file = local_file.f.filename }\n}</code></pre><p>Same provider, two regions via alias:</p><pre><code class=\"lang-hcl\">terraform {\n  required_providers {\n    aws = { source = \"hashicorp/aws\", version = \"~&gt; 5.0\" }\n  }\n}\n\nprovider \"aws\" {            # default\n  region = \"us-east-1\"\n}\n\nprovider \"aws\" {\n  alias  = \"west\"\n  region = \"us-west-2\"\n}\n\nresource \"aws_s3_bucket\" \"east\" { bucket = \"demo-east-123\" }          # default\n\nresource \"aws_s3_bucket\" \"west\" {\n  provider = aws.west                                                  # alias\n  bucket   = \"demo-west-123\"\n}</code></pre><p>Passing an aliased provider into a module:</p><pre><code class=\"lang-hcl\"># root\nmodule \"app_west\" {\n  source = \"./modules/app\"\n  providers = {\n    aws = aws.west          # child's default 'aws' = root's aws.west\n  }\n}\n\n# modules/app/versions.tf (child with an extra alias it expects)\nterraform {\n  required_providers {\n    aws = {\n      source                = \"hashicorp/aws\"\n      configuration_aliases = [aws.replica]\n    }\n  }\n}</code></pre><p>Resolving a naming conflict:</p><pre><code class=\"lang-hcl\">terraform {\n  required_providers {\n    hashicorp-http = { source = \"hashicorp/http\", version = \"~&gt; 3.0\" }\n    mycorp-http    = { source = \"mycorp/http\",    version = \"~&gt; 1.0\" }\n  }\n}\ndata \"http\" \"x\" {\n  provider = hashicorp-http\n  url      = \"https://example.com\"\n}</code></pre>",
+   "commands": [
+    {
+     "cmd": "terraform init",
+     "desc": "Installs every provider listed (one download per source, regardless of aliases)."
+    },
+    {
+     "cmd": "terraform providers",
+     "desc": "Shows providers required by root and each child module."
+    },
+    {
+     "cmd": "terraform validate",
+     "desc": "Checks provider references/aliases exist."
+    },
+    {
+     "cmd": "terraform state show aws_s3_bucket.west",
+     "desc": "State records which provider config manages a resource."
+    }
+   ],
+   "tips": [
+    "Aliases create extra <em>configurations</em>, not extra downloads; one plugin binary serves all aliases.",
+    "The unaliased block is the default; resources without <code>provider</code> use it. Alias syntax: block <code>alias = \"west\"</code>, reference <code>aws.west</code> (unquoted).",
+    "If all blocks of a provider have aliases, resources lacking <code>provider =</code> hit an empty default config and usually fail.",
+    "Put provider blocks in the root module; do not define them inside reusable child modules.",
+    "Children do not inherit version/source; each module needs its own <code>required_providers</code>.",
+    "Use <code>providers = { ... }</code> on the <em>module block</em>; use <code>provider = ...</code> on resources/data. Singular vs plural trap.",
+    "<code>configuration_aliases</code> goes in the <em>child's</em> required_providers; it declares expectations, it does not create the configuration.",
+    "Do not use <code>version</code> together with <code>alias</code> in one provider block; the <code>version</code> argument is deprecated anyway."
+   ],
+   "tables": [
+    {
+     "caption": "provider vs providers",
+     "headers": [
+      "Name",
+      "Where",
+      "Purpose"
+     ],
+     "rows": [
+      [
+       "alias",
+       "provider block",
+       "Name an extra config of that provider"
+      ],
+      [
+       "provider",
+       "resource / data block",
+       "Pick one config, e.g. aws.west"
+      ],
+      [
+       "providers",
+       "module block",
+       "Map parent configs to child's providers"
+      ],
+      [
+       "configuration_aliases",
+       "child required_providers",
+       "Declare aliased configs the child expects"
+      ]
+     ]
+    },
+    {
+     "caption": "Different providers vs aliased configs",
+     "headers": [
+      "Need",
+      "Mechanism"
+     ],
+     "rows": [
+      [
+       "Use random + local + aws together",
+       "Multiple required_providers entries"
+      ],
+      [
+       "Deploy to two AWS regions",
+       "Two aws provider blocks, one with alias"
+      ],
+      [
+       "Two providers both named http",
+       "Compound local names + provider meta-arg"
+      ],
+      [
+       "Same module in two regions",
+       "Call module twice with different providers maps"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "caption": "Same plugin binary, several configurations selected per resource",
+     "svg": "<svg viewBox=\"0 0 720 200\" role=\"img\" aria-label=\"Resources select default or aliased provider configurations of one aws plugin\"><g font-family=\"inherit\" font-size=\"13\" fill=\"var(--ink)\">\n<rect x=\"10\" y=\"20\" width=\"170\" height=\"45\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--line)\" stroke-width=\"2\"/><text x=\"95\" y=\"48\" text-anchor=\"middle\">aws_s3_bucket.east</text>\n<rect x=\"10\" y=\"120\" width=\"170\" height=\"45\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--line)\" stroke-width=\"2\"/><text x=\"95\" y=\"140\" text-anchor=\"middle\">aws_s3_bucket.west</text><text x=\"95\" y=\"157\" text-anchor=\"middle\" fill=\"var(--muted)\">provider = aws.west</text>\n<rect x=\"270\" y=\"20\" width=\"170\" height=\"45\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--accent)\" stroke-width=\"2\"/><text x=\"355\" y=\"40\" text-anchor=\"middle\">provider \"aws\"</text><text x=\"355\" y=\"57\" text-anchor=\"middle\" fill=\"var(--muted)\">default: us-east-1</text>\n<rect x=\"270\" y=\"120\" width=\"170\" height=\"45\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--accent)\" stroke-width=\"2\"/><text x=\"355\" y=\"140\" text-anchor=\"middle\">provider \"aws\"</text><text x=\"355\" y=\"157\" text-anchor=\"middle\" fill=\"var(--muted)\">alias west: us-west-2</text>\n<rect x=\"540\" y=\"60\" width=\"170\" height=\"70\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--ok)\" stroke-width=\"2\"/><text x=\"625\" y=\"90\" text-anchor=\"middle\">hashicorp/aws plugin</text><text x=\"625\" y=\"110\" text-anchor=\"middle\" fill=\"var(--muted)\">one binary installed</text>\n<line x1=\"180\" y1=\"42\" x2=\"270\" y2=\"42\" stroke=\"var(--ink)\" stroke-width=\"2\"/><line x1=\"180\" y1=\"142\" x2=\"270\" y2=\"142\" stroke=\"var(--ink)\" stroke-width=\"2\"/>\n<line x1=\"440\" y1=\"42\" x2=\"540\" y2=\"85\" stroke=\"var(--ink)\" stroke-width=\"2\"/><line x1=\"440\" y1=\"142\" x2=\"540\" y2=\"108\" stroke=\"var(--ink)\" stroke-width=\"2\"/></g></svg>"
+    }
+   ],
+   "questions": [
+    {
+     "type": "single",
+     "q": "How does a resource use a non-default provider configuration?",
+     "options": [
+      "<code>providers = { aws = aws.west }</code>",
+      "<code>provider = aws.west</code>",
+      "<code>alias = \"west\"</code> inside the resource",
+      "<code>depends_on = [aws.west]</code>"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "On a resource the singular provider meta-argument selects <provider>.<alias>. The plural map belongs on module blocks."
+    },
+    {
+     "type": "single",
+     "q": "A configuration has only <code>provider \"aws\" { alias = \"a\" region = \"us-east-1\" }</code> and an <code>aws_instance</code> without a provider argument. What happens?",
+     "options": [
+      "It uses alias a automatically",
+      "Terraform uses an implied empty default config, failing if required args (like region) are missing",
+      "The resource is ignored",
+      "Terraform picks the alphabetically first alias"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "When all blocks are aliased, an empty default configuration is implied."
+    },
+    {
+     "type": "multi",
+     "q": "Which statements about providers in modules are true? (Select all that apply — choose 3)",
+     "options": [
+      "Provider blocks should normally live in the root module",
+      "Child modules inherit default provider configurations",
+      "Child modules automatically inherit parent required_providers version constraints",
+      "A module block's providers map passes parent configs to the child",
+      "configuration_aliases is set in the root module's provider block"
+     ],
+     "answer": [
+      0,
+      1,
+      3
+     ],
+     "explain": "Children inherit configs but not version/source requirements; configuration_aliases is declared in the child's required_providers."
+    },
+    {
+     "type": "tf",
+     "q": "Using two aliases of the same provider causes Terraform to download the provider plugin twice.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "One plugin binary per source; aliases are just extra configurations."
+    },
+    {
+     "type": "single",
+     "q": "Two required providers share the type name <code>http</code> (hashicorp/http and mycorp/http). What is the recommended way to distinguish them?",
+     "options": [
+      "Rename the registry namespace",
+      "Use compound local names like hashicorp-http and mycorp-http and set the provider meta-argument",
+      "Use alias on both",
+      "Not possible"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Compound local names resolve the conflict; resources then need an explicit provider argument."
+    }
+   ],
+   "flashcards": [
+    {
+     "front": "Syntax to deploy a resource to alias west",
+     "back": "provider = aws.west (in the resource); define with provider \"aws\" { alias = \"west\" ... }"
+    },
+    {
+     "front": "Module block provider passing",
+     "back": "providers = { aws = aws.west } (plural, map, on module block)."
+    },
+    {
+     "front": "configuration_aliases",
+     "back": "In a child module's required_providers; declares aliased configs it expects from the parent."
+    },
+    {
+     "front": "Which provider block is the default?",
+     "back": "The one without alias."
+    },
+    {
+     "front": "Do child modules inherit required_providers?",
+     "back": "No. They inherit configurations, not source/version requirements."
+    }
+   ],
+   "gaps": "Doc statements about legacy restrictions for provider blocks inside modules are from general knowledge and not in the fetched summary; the fetched pages were rendered as 1.17.x."
+  },
+  {
+   "id": "2d",
+   "title": "Explain how Terraform uses and manages state",
+   "new": false,
+   "docs": [
+    {
+     "title": "Purpose of Terraform State",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/state/purpose"
+    },
+    {
+     "title": "Tutorial: Manage Resources in Terraform State",
+     "url": "https://developer.hashicorp.com/terraform/tutorials/state/state-cli"
+    }
+   ],
+   "concept": "<p>State is how Terraform remembers what it manages. By default it is a JSON file named <code>terraform.tfstate</code> in the working directory (local backend). The docs state plainly that state is a <strong>necessary requirement</strong> for Terraform to function; you cannot skip it.</p>\n<h4>Why state exists</h4>\n<ul><li><strong>Mapping to the real world</strong>: links each configuration resource address (<code>aws_instance.foo</code>) to a real object ID. Config alone cannot say which existing object corresponds to a block. Tags on cloud objects were tried early on, but not all resources/providers support tags. Each remote object should be bound to exactly one resource instance (important when importing).</li>\n<li><strong>Metadata</strong>: records dependency information so Terraform can destroy in the right order even after a resource has been deleted from the config; also records which provider configuration (incl. aliases) was last used for each resource.</li>\n<li><strong>Performance</strong>: caches attribute values. By default every plan/apply refreshes all resources (reads real state), which is slow for big estates; teams sometimes use <code>-refresh=false</code> or <code>-target</code> and treat state as the source of truth.</li>\n<li><strong>Syncing</strong>: local file by default; for teams use <strong>remote state</strong> (backends). Backends supporting locking stop concurrent runs from corrupting state.</li></ul>\n<h4>How state fits the workflow</h4>\n<ol><li><code>plan</code> reads configuration (desired) and state (known), refreshes real objects via providers, and diffs them.</li><li><code>apply</code> performs the changes then writes the new values to state.</li><li><code>destroy</code> removes objects and then removes them from state.</li></ol>\n<p><code>terraform plan -refresh-only</code> / <code>apply -refresh-only</code> updates state to match reality without changing infrastructure (drift reconciliation).</p>\n<h4>Handling and safety</h4>\n<ul><li><strong>Sensitive data</strong>: state stores resource attribute values in plain text, including secrets such as passwords, even when marked <code>sensitive</code> (that only hides CLI output). Protect state storage (encryption, access control); never commit state to VCS.</li>\n<li><strong>Never hand-edit</strong> the JSON. Use <code>terraform state</code> subcommands, <code>moved</code>/<code>removed</code> blocks or <code>import</code>.</li>\n<li>State has a <code>serial</code>, <code>lineage</code> and <code>terraform_version</code> field; newer Terraform versions can make state unreadable by older ones.</li>\n<li>Terraform may keep a backup (<code>terraform.tfstate.backup</code>) when using local state and certain commands.</li></ul>\n<div class=\"callout warn\">Losing state does not delete infrastructure, but Terraform then no longer knows about it; the next apply would try to create duplicates unless you re-import.</div>",
+   "terms": [
+    {
+     "term": "State",
+     "def": "Terraform's record mapping config resources to real objects plus attributes and metadata."
+    },
+    {
+     "term": "terraform.tfstate",
+     "def": "Default local state file (JSON) in the working directory."
+    },
+    {
+     "term": "Resource address",
+     "def": "Identifier like aws_instance.foo or module.x.random_pet.y used in state."
+    },
+    {
+     "term": "Refresh",
+     "def": "Reading real infrastructure to update known attribute values before planning."
+    },
+    {
+     "term": "Drift",
+     "def": "Difference between real infrastructure and what state/config say."
+    },
+    {
+     "term": "Backend",
+     "def": "Where state is stored/operated on (local by default, or remote)."
+    },
+    {
+     "term": "State locking",
+     "def": "Backend feature preventing concurrent operations from writing state at once."
+    },
+    {
+     "term": "-refresh-only",
+     "def": "Plan/apply mode that syncs state with reality without proposing config changes."
+    }
+   ],
+   "syntax": "<p>See state created by a local-only configuration:</p><pre><code class=\"lang-hcl\">terraform {\n  required_providers {\n    random = { source = \"hashicorp/random\", version = \"~&gt; 3.6\" }\n  }\n}\nresource \"random_pet\" \"demo\" { length = 2 }\noutput \"pet\" { value = random_pet.demo.id }</code></pre><pre><code class=\"lang-sh\">terraform init && terraform apply -auto-approve\nterraform state list\nterraform state show random_pet.demo\nterraform show                       # human-readable current state\nterraform plan -refresh-only         # detect drift only\nterraform apply -refresh-only        # accept real-world values into state</code></pre><pre><code class=\"lang-out\">random_pet.demo</code></pre><p>Trimmed shape of the state file:</p><pre><code class=\"lang-hcl\">{\n  \"version\": 4,\n  \"terraform_version\": \"1.12.2\",\n  \"serial\": 3,\n  \"lineage\": \"6a4f...\",\n  \"outputs\": { \"pet\": { \"value\": \"wise-owl\", \"type\": \"string\" } },\n  \"resources\": [ { \"mode\": \"managed\", \"type\": \"random_pet\", \"name\": \"demo\",\n    \"provider\": \"provider[\\\"registry.terraform.io/hashicorp/random\\\"]\",\n    \"instances\": [ { \"attributes\": { \"id\": \"wise-owl\", \"length\": 2 } } ] } ]\n}</code></pre>",
+   "commands": [
+    {
+     "cmd": "terraform state list",
+     "desc": "List resource addresses tracked in state."
+    },
+    {
+     "cmd": "terraform state show ADDRESS",
+     "desc": "Show attributes of one resource in state."
+    },
+    {
+     "cmd": "terraform show",
+     "desc": "Human-readable output of current state (or a saved plan)."
+    },
+    {
+     "cmd": "terraform plan -refresh-only",
+     "desc": "Show drift between state and real infrastructure."
+    },
+    {
+     "cmd": "terraform apply -refresh-only",
+     "desc": "Update state to real values without changing infrastructure."
+    },
+    {
+     "cmd": "terraform plan -refresh=false",
+     "desc": "Skip the refresh step and plan from cached state values."
+    }
+   ],
+   "tips": [
+    "State is required; it maps config to real objects and stores metadata (dependencies, provider config), cached attributes, and enables team sync.",
+    "Default is <code>terraform.tfstate</code> locally. Teams should use a remote backend; locking only works on backends that support it.",
+    "State contains secrets in plaintext; <code>sensitive = true</code> does NOT remove values from state, only from CLI output.",
+    "Do not edit the JSON manually; use <code>terraform state</code> subcommands. Do not commit state to Git.",
+    "Deleting state does not destroy real resources; it orphans them. Apply would try to create again.",
+    "Each real object should map to only one resource instance address; double-binding is a classic import mistake.",
+    "<code>-refresh=false</code> and <code>-target</code> are performance workarounds, not recommended routine use.",
+    "Refresh is part of plan/apply by default (there is no separate mandatory step); standalone <code>terraform refresh</code> is deprecated in favour of <code>-refresh-only</code>."
+   ],
+   "tables": [
+    {
+     "caption": "Why Terraform needs state",
+     "headers": [
+      "Reason",
+      "What state provides"
+     ],
+     "rows": [
+      [
+       "Mapping",
+       "Link from aws_instance.foo to real instance ID"
+      ],
+      [
+       "Metadata",
+       "Dependency order for destroy; provider config used per resource"
+      ],
+      [
+       "Performance",
+       "Cached attributes so large estates do not need full lookups every time"
+      ],
+      [
+       "Syncing",
+       "Shared source of truth for teams via remote backend + locking"
+      ]
+     ]
+    },
+    {
+     "caption": "Config vs state vs reality",
+     "headers": [
+      "Source",
+      "Represents",
+      "Changed by"
+     ],
+     "rows": [
+      [
+       "Configuration (.tf)",
+       "Desired",
+       "You"
+      ],
+      [
+       "State",
+       "What Terraform last knew/recorded",
+       "apply, refresh-only, state commands"
+      ],
+      [
+       "Real infrastructure",
+       "Actual",
+       "Anyone: Terraform, console, other tools (causes drift)"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "caption": "State in the plan/apply cycle: config vs state vs refreshed reality",
+     "svg": "<svg viewBox=\"0 0 720 220\" role=\"img\" aria-label=\"Plan compares configuration, state and refreshed real infrastructure; apply updates state\"><g font-family=\"inherit\" font-size=\"13\" fill=\"var(--ink)\">\n<rect x=\"10\" y=\"10\" width=\"150\" height=\"50\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--accent)\" stroke-width=\"2\"/><text x=\"85\" y=\"40\" text-anchor=\"middle\">Configuration (.tf)</text>\n<rect x=\"10\" y=\"150\" width=\"150\" height=\"50\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--line)\" stroke-width=\"2\"/><text x=\"85\" y=\"180\" text-anchor=\"middle\">State (tfstate)</text>\n<rect x=\"270\" y=\"75\" width=\"170\" height=\"60\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--warn)\" stroke-width=\"2\"/><text x=\"355\" y=\"100\" text-anchor=\"middle\">terraform plan</text><text x=\"355\" y=\"118\" text-anchor=\"middle\" fill=\"var(--muted)\">desired vs known</text>\n<rect x=\"550\" y=\"150\" width=\"160\" height=\"50\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--ok)\" stroke-width=\"2\"/><text x=\"630\" y=\"180\" text-anchor=\"middle\">Real infrastructure</text>\n<rect x=\"550\" y=\"10\" width=\"160\" height=\"50\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--line)\" stroke-width=\"2\"/><text x=\"630\" y=\"40\" text-anchor=\"middle\">terraform apply</text>\n<line x1=\"160\" y1=\"35\" x2=\"270\" y2=\"95\" stroke=\"var(--ink)\" stroke-width=\"2\"/><line x1=\"160\" y1=\"175\" x2=\"270\" y2=\"120\" stroke=\"var(--ink)\" stroke-width=\"2\"/>\n<line x1=\"550\" y1=\"170\" x2=\"440\" y2=\"125\" stroke=\"var(--ink)\" stroke-width=\"2\"/><text x=\"470\" y=\"170\" fill=\"var(--muted)\" font-size=\"12\">refresh (read)</text>\n<line x1=\"440\" y1=\"100\" x2=\"550\" y2=\"40\" stroke=\"var(--ink)\" stroke-width=\"2\"/>\n<line x1=\"630\" y1=\"60\" x2=\"630\" y2=\"150\" stroke=\"var(--ok)\" stroke-width=\"2\"/><text x=\"640\" y=\"110\" fill=\"var(--muted)\" font-size=\"12\">create/update/destroy</text>\n<line x1=\"550\" y1=\"45\" x2=\"160\" y2=\"165\" stroke=\"var(--accent)\" stroke-width=\"2\" stroke-dasharray=\"5 4\"/><text x=\"200\" y=\"120\" fill=\"var(--muted)\" font-size=\"12\">apply writes new state</text></g></svg>"
+    }
+   ],
+   "questions": [
+    {
+     "type": "single",
+     "q": "What is the primary reason Terraform keeps state?",
+     "options": [
+      "To store the .tf source code",
+      "To map configuration resources to real-world objects and track metadata",
+      "To cache provider binaries",
+      "To authenticate to cloud providers"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "State maps addresses to real object IDs and records metadata."
+    },
+    {
+     "type": "tf",
+     "q": "Marking an output or variable <code>sensitive = true</code> prevents the value from being stored in the state file.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Sensitive only redacts display; the state still contains the value."
+    },
+    {
+     "type": "multi",
+     "q": "Which are documented purposes/benefits of Terraform state? (Select all that apply — choose 3)",
+     "options": [
+      "Mapping config to real objects",
+      "Tracking dependency metadata for correct destroy order",
+      "Caching attribute values for performance",
+      "Storing provider source code",
+      "Replacing the lock file"
+     ],
+     "answer": [
+      0,
+      1,
+      2
+     ],
+     "explain": "State does mapping, metadata, performance caching and syncing (via remote)."
+    },
+    {
+     "type": "single",
+     "q": "You delete <code>terraform.tfstate</code> but leave the infrastructure running. What does the next <code>terraform apply</code> most likely do?",
+     "options": [
+      "Destroy the running infrastructure",
+      "Nothing, it detects resources via tags",
+      "Try to create new resources because Terraform no longer knows existing ones",
+      "Fail to parse the configuration"
+     ],
+     "answer": [
+      2
+     ],
+     "explain": "Without state Terraform sees nothing managed and plans to create everything again."
+    },
+    {
+     "type": "single",
+     "q": "Which command updates state to match real infrastructure without modifying infrastructure?",
+     "options": [
+      "terraform apply -replace",
+      "terraform apply -refresh-only",
+      "terraform destroy",
+      "terraform init -upgrade"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "-refresh-only reconciles state with reality only."
+    }
+   ],
+   "flashcards": [
+    {
+     "front": "Default state location",
+     "back": "terraform.tfstate (JSON) in the working directory (local backend)."
+    },
+    {
+     "front": "Four reasons for state",
+     "back": "Mapping, metadata, performance, syncing."
+    },
+    {
+     "front": "Is sensitive data stored in state?",
+     "back": "Yes, plain text. sensitive=true only hides CLI output."
+    },
+    {
+     "front": "Detect drift without changing anything",
+     "back": "terraform plan -refresh-only"
+    },
+    {
+     "front": "Safe way to inspect state",
+     "back": "terraform state list / state show / terraform show; never hand-edit."
+    }
+   ],
+   "gaps": "The fetched Purpose-of-State page did not cover sensitive data in state, manual editing, or locking details; those points come from general Terraform knowledge. State file field names (serial, lineage) also from general knowledge."
+  }
+ ]
+}

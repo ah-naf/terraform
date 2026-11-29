@@ -1,0 +1,603 @@
+{
+ "objective": 1,
+ "title": "Infrastructure as Code (IaC) with Terraform",
+ "subs": [
+  {
+   "id": "1a",
+   "title": "Explain what IaC is",
+   "new": false,
+   "docs": [
+    {
+     "title": "Intro to Terraform",
+     "url": "https://developer.hashicorp.com/terraform/intro"
+    },
+    {
+     "title": "Infrastructure as Code (AWS get started tutorial)",
+     "url": "https://developer.hashicorp.com/terraform/tutorials/aws-get-started/infrastructure-as-code"
+    }
+   ],
+   "concept": "<p><strong>Infrastructure as Code (IaC)</strong> means managing infrastructure (compute, storage, networking, DNS, SaaS settings) through machine-readable configuration files rather than a GUI/console or ad-hoc scripts. Files can be versioned, reviewed, reused and shared, which makes changes safer, more consistent and repeatable.</p>\n<p><strong>Terraform</strong> is HashiCorp's IaC tool. You describe resources in human-readable, <em>declarative</em> configuration (HCL, files ending <code>.tf</code>), and Terraform manages their lifecycle: create, update, destroy. It covers low-level components (instances, disks, networks) and high-level ones (DNS records, SaaS features).</p>\n<h4>How Terraform works</h4>\n<ul><li>Terraform Core reads your configuration and the <strong>state</strong>, builds a dependency graph and produces a plan.</li>\n<li><strong>Providers</strong> are plugins that translate resources into API calls for a platform (AWS, Azure, GCP, Kubernetes, GitHub, Datadog...). They are published on the Terraform Registry; thousands exist and you can write your own.</li>\n<li><strong>Resources</strong> are the objects a provider exposes; resources can be grouped into reusable <strong>modules</strong>.</li>\n<li><strong>State</strong> is a file recording the real infrastructure Terraform manages; it is compared with configuration to decide what changes are required.</li></ul>\n<h4>Declarative vs imperative</h4>\n<p>Declarative: you state the desired end state; Terraform works out the steps and ordering (it infers dependencies from references). Imperative (shell scripts, CLI sequences): you list the steps yourself, and re-running may duplicate or fail.</p>\n<h4>Core workflow</h4>\n<p><strong>Write</strong> config, <strong>Plan</strong> (diff of config vs existing infra; what will be created/updated/destroyed), <strong>Apply</strong> (after approval, execute in dependency order). The AWS tutorial frames the project lifecycle as scope, author, initialize, plan, apply.</p>\n<h4>Collaboration</h4>\n<p>Config in version control; remote state backends share state, lock it to avoid concurrent changes. HCP Terraform (free tier up to 5 users per tutorial) adds shared state, VCS integration and proposed changes on commit.</p>",
+   "terms": [
+    {
+     "term": "IaC",
+     "def": "Managing infrastructure via versionable, machine-readable config files instead of manual console work."
+    },
+    {
+     "term": "Declarative",
+     "def": "You specify the desired end state; the tool determines the steps and ordering."
+    },
+    {
+     "term": "HCL",
+     "def": "HashiCorp Configuration Language, used in .tf files."
+    },
+    {
+     "term": "Provider",
+     "def": "Plugin that lets Terraform talk to a platform's API; sourced from the Registry."
+    },
+    {
+     "term": "Resource",
+     "def": "An infrastructure object managed by a provider, declared in a resource block."
+    },
+    {
+     "term": "State",
+     "def": "Record of real infrastructure Terraform manages; compared against config to plan changes."
+    },
+    {
+     "term": "Execution plan",
+     "def": "Preview of the create/update/destroy actions Terraform will take."
+    },
+    {
+     "term": "Module",
+     "def": "Reusable container of configuration for a collection of resources."
+    }
+   ],
+   "syntax": "<p>A minimal declarative definition (you say what, not how):</p>\n<pre><code class=\"lang-hcl\">terraform {\n  required_providers {\n    docker = {\n      source  = \"kreuzwerker/docker\"\n      version = \"~&gt; 3.0\"\n    }\n  }\n}\n\nresource \"docker_image\" \"nginx\" {\n  name = \"nginx:latest\"\n}\n\nresource \"docker_container\" \"web\" {\n  name  = \"web\"\n  image = docker_image.nginx.image_id   # reference creates an implicit dependency\n}</code></pre>\n<pre><code class=\"lang-sh\">terraform init\nterraform plan\nterraform apply</code></pre>\n<pre><code class=\"lang-out\">Plan: 2 to add, 0 to change, 0 to destroy.</code></pre>",
+   "commands": [
+    {
+     "cmd": "terraform init",
+     "desc": "Download providers/modules and prepare the working directory."
+    },
+    {
+     "cmd": "terraform plan",
+     "desc": "Preview changes without applying."
+    },
+    {
+     "cmd": "terraform apply",
+     "desc": "Execute the plan after confirmation."
+    },
+    {
+     "cmd": "terraform destroy",
+     "desc": "Tear down managed infrastructure."
+    }
+   ],
+   "tips": [
+    "IaC is defined by <strong>config files that are versionable/repeatable</strong>; Terraform is one IaC tool, not a synonym for IaC.",
+    "Terraform is <strong>declarative</strong>: you do not write the sequence of API calls.",
+    "Terraform talks to <strong>APIs through providers</strong>; Core itself knows nothing about AWS/Azure.",
+    "State is the source of truth Terraform compares against; it is not just a cache of config.",
+    "Workflow words: write, plan, apply. Plan never changes infrastructure.",
+    "Trap: Terraform is not a configuration-management tool for software inside servers (that is Ansible/Chef territory); it provisions infrastructure. (General knowledge; the intro page frames Terraform as provisioning/managing resources.)"
+   ],
+   "tables": [
+    {
+     "caption": "Declarative vs imperative",
+     "headers": [
+      "Aspect",
+      "Declarative (Terraform)",
+      "Imperative (scripts)"
+     ],
+     "rows": [
+      [
+       "You describe",
+       "Desired end state",
+       "Ordered steps"
+      ],
+      [
+       "Ordering",
+       "Derived from dependencies",
+       "Written by you"
+      ],
+      [
+       "Re-run",
+       "Converges to the same state",
+       "May duplicate or fail"
+      ],
+      [
+       "Preview",
+       "Plan shows the diff",
+       "Usually none"
+      ]
+     ]
+    },
+    {
+     "caption": "Manual console vs IaC",
+     "headers": [
+      "Aspect",
+      "Console/manual",
+      "IaC"
+     ],
+     "rows": [
+      [
+       "Repeatability",
+       "Low",
+       "High"
+      ],
+      [
+       "Review",
+       "None",
+       "Code review via VCS"
+      ],
+      [
+       "History",
+       "Hard to audit",
+       "Git history"
+      ],
+      [
+       "Sharing",
+       "Docs/tribal knowledge",
+       "Modules, registry"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "caption": "How Terraform turns configuration into real resources",
+     "svg": "<svg viewBox=\"0 0 640 200\" role=\"img\" aria-label=\"Config flows through Terraform Core and a provider to an API; state is recorded\" font-family=\"inherit\" font-size=\"14\"><rect x=\"10\" y=\"70\" width=\"120\" height=\"50\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--accent)\" stroke-width=\"2\"/><text x=\"70.0\" y=\"100.0\" text-anchor=\"middle\" fill=\"var(--ink)\">Config (.tf)</text><line x1=\"130\" y1=\"95\" x2=\"170\" y2=\"95\" stroke=\"var(--muted)\" stroke-width=\"2\"/><polygon points=\"170,95 162,90 162,100\" fill=\"var(--muted)\"/><rect x=\"170\" y=\"70\" width=\"120\" height=\"50\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--accent)\" stroke-width=\"2\"/><text x=\"230.0\" y=\"100.0\" text-anchor=\"middle\" fill=\"var(--ink)\">Terraform Core</text><line x1=\"290\" y1=\"95\" x2=\"330\" y2=\"95\" stroke=\"var(--muted)\" stroke-width=\"2\"/><polygon points=\"330,95 322,90 322,100\" fill=\"var(--muted)\"/><rect x=\"330\" y=\"70\" width=\"120\" height=\"50\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--accent)\" stroke-width=\"2\"/><text x=\"390.0\" y=\"100.0\" text-anchor=\"middle\" fill=\"var(--ink)\">Provider plugin</text><line x1=\"450\" y1=\"95\" x2=\"490\" y2=\"95\" stroke=\"var(--muted)\" stroke-width=\"2\"/><polygon points=\"490,95 482,90 482,100\" fill=\"var(--muted)\"/><rect x=\"490\" y=\"70\" width=\"130\" height=\"50\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--accent)\" stroke-width=\"2\"/><text x=\"555.0\" y=\"100.0\" text-anchor=\"middle\" fill=\"var(--ink)\">Remote API</text><rect x=\"170\" y=\"150\" width=\"120\" height=\"40\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--ok)\" stroke-width=\"2\"/><text x=\"230.0\" y=\"175.0\" text-anchor=\"middle\" fill=\"var(--ink)\">State file</text><line x1=\"230\" y1=\"120\" x2=\"230\" y2=\"150\" stroke=\"var(--muted)\" stroke-width=\"2\"/><text x=\"320\" y=\"40\" text-anchor=\"middle\" fill=\"var(--muted)\">desired state (config) vs recorded state, then API calls</text></svg>"
+    }
+   ],
+   "questions": [
+    {
+     "type": "single",
+     "q": "Which statement best describes Infrastructure as Code?",
+     "options": [
+      "Managing infrastructure through versionable, machine-readable configuration files",
+      "Provisioning servers only through a cloud provider's web console",
+      "A tool that installs applications on running servers",
+      "A way to store passwords for infrastructure"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "IaC replaces manual console work with config files that can be versioned, reused and shared."
+    },
+    {
+     "type": "single",
+     "q": "What makes Terraform configuration declarative?",
+     "options": [
+      "You list the API calls in order",
+      "You describe the desired end state and Terraform determines the steps",
+      "It can only create, never delete",
+      "It runs only inside a VM"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Declarative means desired state; Terraform derives ordering via the dependency graph."
+    },
+    {
+     "type": "tf",
+     "q": "Terraform Core contains built-in knowledge of each cloud's API.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Providers (plugins) implement platform API interactions."
+    },
+    {
+     "type": "multi",
+     "q": "Which are parts of how Terraform works? (Select all that apply — choose 3)",
+     "options": [
+      "Providers talking to APIs",
+      "A state file recording managed infrastructure",
+      "An execution plan previewing changes",
+      "A built-in hypervisor",
+      "A mandatory agent on each managed server"
+     ],
+     "answer": [
+      0,
+      1,
+      2
+     ],
+     "explain": "Providers, state and plans are core; no hypervisor or agents are needed."
+    }
+   ],
+   "flashcards": [
+    {
+     "front": "IaC",
+     "back": "Managing infrastructure via versionable config files rather than manual steps."
+    },
+    {
+     "front": "Declarative",
+     "back": "Describe the desired end state; tool works out steps."
+    },
+    {
+     "front": "Provider",
+     "back": "Plugin translating Terraform resources into a platform's API calls."
+    },
+    {
+     "front": "Terraform workflow",
+     "back": "Write, Plan, Apply."
+    },
+    {
+     "front": "State file",
+     "back": "Records the real infrastructure Terraform manages; compared with config to plan."
+    }
+   ],
+   "gaps": "Official review page (associate-review-004) was not fetched; URLs taken from plan.md. The 'not config management' trap is general knowledge, not from the fetched pages."
+  },
+  {
+   "id": "1b",
+   "title": "Describe the advantages of IaC patterns",
+   "new": false,
+   "docs": [
+    {
+     "title": "Intro to Terraform (Why Terraform)",
+     "url": "https://developer.hashicorp.com/terraform/intro#why-terraform"
+    }
+   ],
+   "concept": "<p>The intro page lists five advantages of using Terraform's IaC approach. Know each with its mechanism.</p>\n<ol><li><strong>Manage any infrastructure</strong>: thousands of providers on the Registry cover clouds, SaaS, and anything with an API; you can write your own provider. The page also says Terraform takes an <em>immutable</em> approach to infrastructure, which simplifies upgrades and changes.</li>\n<li><strong>Track your infrastructure</strong>: Terraform shows a plan and asks for approval before any change; the state file is the source of truth of your environment.</li>\n<li><strong>Automate changes</strong>: declarative configuration; Terraform builds a resource graph, so independent resources are created/modified in parallel and dependent ones in the right order.</li>\n<li><strong>Standardize configurations</strong>: reusable modules (public or your own) package best practices and save time.</li>\n<li><strong>Collaborate</strong>: plain files live in version control; HCP Terraform adds a consistent run environment, shared state and secrets, RBAC and a private registry.</li></ol>\n<h4>General IaC benefits (derived from the above)</h4>\n<ul><li><strong>Repeatability/consistency</strong>: same config gives the same result, reducing drift between environments.</li>\n<li><strong>Versioning and audit</strong>: history, diffs, rollback via VCS.</li>\n<li><strong>Review before change</strong>: plan output works like a diff for infrastructure.</li>\n<li><strong>Speed</strong>: automated and parallel provisioning; quickly create/destroy parallel environments (use-cases page).</li>\n<li><strong>Self-service and policy</strong>: shared modules for product teams; policy as code (Sentinel) enforced before apply.</li></ul>",
+   "terms": [
+    {
+     "term": "Resource graph",
+     "def": "Dependency graph Terraform builds; enables ordering and parallelism."
+    },
+    {
+     "term": "Immutable infrastructure",
+     "def": "Approach of replacing resources rather than mutating them in place; intro page cites it as simplifying changes."
+    },
+    {
+     "term": "Source of truth",
+     "def": "The state file records what Terraform believes exists."
+    },
+    {
+     "term": "Module",
+     "def": "Reusable packaged config for standardization."
+    },
+    {
+     "term": "Version control (VCS)",
+     "def": "Where config lives for history, review and collaboration."
+    },
+    {
+     "term": "Policy as code",
+     "def": "Rules (Sentinel) checked automatically before changes apply."
+    },
+    {
+     "term": "HCP Terraform",
+     "def": "HashiCorp's managed service: remote runs, shared state, RBAC, private registry."
+    }
+   ],
+   "syntax": "<p>Parallelism and ordering come from the graph automatically:</p>\n<pre><code class=\"lang-hcl\">resource \"aws_vpc\" \"main\" { cidr_block = \"10.0.0.0/16\" }\n\nresource \"aws_subnet\" \"a\" {\n  vpc_id     = aws_vpc.main.id   # depends on vpc\n  cidr_block = \"10.0.1.0/24\"\n}\nresource \"aws_subnet\" \"b\" {\n  vpc_id     = aws_vpc.main.id   # created in parallel with subnet a\n  cidr_block = \"10.0.2.0/24\"\n}</code></pre>\n<p>Standardization with a module:</p>\n<pre><code class=\"lang-hcl\">module \"network\" {\n  source  = \"terraform-aws-modules/vpc/aws\"\n  version = \"~&gt; 5.0\"\n}</code></pre>",
+   "commands": [
+    {
+     "cmd": "terraform plan -out=tfplan",
+     "desc": "Save a reviewed plan to apply exactly later."
+    },
+    {
+     "cmd": "terraform apply tfplan",
+     "desc": "Apply a saved plan, no re-prompt."
+    }
+   ],
+   "tips": [
+    "Exam wording: <strong>track</strong> = plan + state; <strong>automate</strong> = declarative + graph/parallelism; <strong>standardize</strong> = modules; <strong>collaborate</strong> = VCS + HCP Terraform.",
+    "Parallelism applies to <em>independent</em> resources; dependent resources are ordered.",
+    "The state file is the source of truth for Terraform, but real infra can drift from it.",
+    "Terraform asks for approval before changing; <code>-auto-approve</code> skips it.",
+    "Public modules and providers come from the Registry; HCP Terraform adds a <em>private</em> registry.",
+    "Trap: IaC does not remove the need for state protection; state can hold sensitive data."
+   ],
+   "tables": [
+    {
+     "caption": "Advantage to mechanism",
+     "headers": [
+      "Advantage",
+      "Mechanism"
+     ],
+     "rows": [
+      [
+       "Manage any infrastructure",
+       "Providers (thousands; write your own)"
+      ],
+      [
+       "Track infrastructure",
+       "Plan + approval; state file"
+      ],
+      [
+       "Automate changes",
+       "Declarative config + resource graph, parallel"
+      ],
+      [
+       "Standardize",
+       "Modules"
+      ],
+      [
+       "Collaborate",
+       "VCS; HCP Terraform shared state, RBAC, private registry"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "caption": "The write, plan, apply loop",
+     "svg": "<svg viewBox=\"0 0 480 110\" role=\"img\" aria-label=\"Write, plan, apply loop\" font-family=\"inherit\" font-size=\"14\"><rect x=\"10\" y=\"20\" width=\"120\" height=\"40\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--accent)\" stroke-width=\"2\"/><text x=\"70.0\" y=\"45.0\" text-anchor=\"middle\" fill=\"var(--ink)\">Write</text><line x1=\"130\" y1=\"40\" x2=\"170\" y2=\"40\" stroke=\"var(--muted)\" stroke-width=\"2\"/><polygon points=\"170,40 162,35 162,45\" fill=\"var(--muted)\"/><rect x=\"170\" y=\"20\" width=\"120\" height=\"40\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--accent)\" stroke-width=\"2\"/><text x=\"230.0\" y=\"45.0\" text-anchor=\"middle\" fill=\"var(--ink)\">Plan</text><line x1=\"290\" y1=\"40\" x2=\"330\" y2=\"40\" stroke=\"var(--muted)\" stroke-width=\"2\"/><polygon points=\"330,40 322,35 322,45\" fill=\"var(--muted)\"/><rect x=\"330\" y=\"20\" width=\"120\" height=\"40\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--accent)\" stroke-width=\"2\"/><text x=\"390.0\" y=\"45.0\" text-anchor=\"middle\" fill=\"var(--ink)\">Apply</text><text x=\"70\" y=\"90\" text-anchor=\"middle\" fill=\"var(--muted)\">define resources</text><text x=\"230\" y=\"90\" text-anchor=\"middle\" fill=\"var(--muted)\">preview diff</text><text x=\"390\" y=\"90\" text-anchor=\"middle\" fill=\"var(--muted)\">execute in order</text></svg>"
+    }
+   ],
+   "questions": [
+    {
+     "type": "single",
+     "q": "Terraform creates two independent subnets at the same time. Which feature enables this?",
+     "options": [
+      "Resource graph",
+      "Provider lock file",
+      "Workspaces",
+      "Backend locking"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "The resource graph lets independent resources be handled in parallel."
+    },
+    {
+     "type": "single",
+     "q": "Which IaC advantage is most directly delivered by reusable modules?",
+     "options": [
+      "Standardizing configurations",
+      "Locking state",
+      "Detecting drift",
+      "Encrypting variables"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "Modules package standard configurations."
+    },
+    {
+     "type": "multi",
+     "q": "Which are listed advantages of Terraform's approach? (Select all that apply — choose 3)",
+     "options": [
+      "Plan shown and approval requested before changes",
+      "Reusable modules",
+      "Shared state and RBAC via HCP Terraform",
+      "Automatic rewriting of application source code",
+      "Guaranteed zero downtime for all changes"
+     ],
+     "answer": [
+      0,
+      1,
+      2
+     ],
+     "explain": "Zero downtime and code rewriting are not claimed."
+    },
+    {
+     "type": "tf",
+     "q": "In Terraform, the state file serves as the source of truth for the environment it manages.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "The intro page states this."
+    }
+   ],
+   "flashcards": [
+    {
+     "front": "Five 'Why Terraform' advantages",
+     "back": "Manage any infra, track, automate, standardize, collaborate."
+    },
+    {
+     "front": "Why parallel creation?",
+     "back": "Resource graph identifies independent resources."
+    },
+    {
+     "front": "Standardize via?",
+     "back": "Reusable modules."
+    },
+    {
+     "front": "Track via?",
+     "back": "Plan with approval step, plus state file."
+    },
+    {
+     "front": "HCP Terraform collaboration extras",
+     "back": "Shared state/secrets, RBAC, private registry, consistent run environment."
+    }
+   ],
+   "gaps": "Official review page not fetched. 'General IaC benefits' bullets are synthesis, not verbatim doc claims. Trap about state sensitivity is general knowledge."
+  },
+  {
+   "id": "1c",
+   "title": "Explain how Terraform manages multi-cloud, hybrid cloud, and service-agnostic workflows",
+   "new": false,
+   "docs": [
+    {
+     "title": "Terraform use cases (multi-cloud deployment)",
+     "url": "https://developer.hashicorp.com/terraform/intro/use-cases#multi-cloud-deployment"
+    },
+    {
+     "title": "Intro to Terraform",
+     "url": "https://developer.hashicorp.com/terraform/intro"
+    }
+   ],
+   "concept": "<p>Terraform is <strong>not tied to one vendor</strong>. Because all platform-specific logic lives in <strong>providers</strong>, one configuration language and one workflow (write, plan, apply) can manage AWS, Azure, GCP, Oracle Cloud, Docker, Kubernetes, and SaaS services such as GitHub, Datadog or Cloudflare.</p>\n<h4>Multi-cloud</h4>\n<p>Spreading across clouds can improve fault tolerance, but each provider has its own tools and interfaces. Terraform gives one workflow to manage multiple providers and to handle <strong>cross-cloud dependencies</strong> (e.g. output from one provider's resource feeding a resource of another). The use-cases page's example provisions Kubernetes clusters on Azure and AWS and configures Consul federation between them.</p>\n<h4>Hybrid cloud</h4>\n<p>The use-cases page does not discuss hybrid cloud directly (it mentions on-premises infrastructure only in the Kubernetes context). The reasoning for exam purposes: any on-premises platform with an API and a provider (e.g. vSphere, Kubernetes) is managed exactly like a cloud resource, in the same configuration and workflow as public cloud resources.</p>\n<h4>Service-agnostic workflow</h4>\n<p>The workflow is the same regardless of target: low-level (compute, storage, network) and high-level (DNS records, SaaS features). Teams learn one language/workflow instead of per-vendor tools. Resources of different providers can reference each other, and a single config can mix them.</p>\n<h4>Related use cases listed</h4>\n<ul><li>Application infrastructure deployment, scaling, monitoring (multi-tier ordering)</li><li>Self-service clusters via shared modules (HCP Terraform can integrate with ServiceNow)</li><li>Policy compliance with Sentinel (Terraform Enterprise/HCP Terraform) and cost estimation</li><li>PaaS setup (e.g. Heroku + DNS + CDN), software-defined networking (Consul-Terraform-Sync), Kubernetes, parallel environments, software demos</li></ul>\n<div class=\"callout tip\">Per-provider resource types are not portable: <code>aws_instance</code> is not interchangeable with <code>azurerm_linux_virtual_machine</code>. Terraform standardizes the <em>workflow</em>, not the resource schema.</div>",
+   "terms": [
+    {
+     "term": "Multi-cloud",
+     "def": "Using more than one cloud provider, managed in a single Terraform workflow."
+    },
+    {
+     "term": "Hybrid cloud",
+     "def": "Mix of on-premises and public cloud; managed via providers for each platform."
+    },
+    {
+     "term": "Service-agnostic",
+     "def": "Same workflow regardless of target platform or service type."
+    },
+    {
+     "term": "Cross-cloud dependency",
+     "def": "A resource on one provider depending on another provider's resource attributes."
+    },
+    {
+     "term": "Provider plugin",
+     "def": "Per-platform implementation; where vendor specifics live."
+    },
+    {
+     "term": "Terraform Registry",
+     "def": "registry.terraform.io, public index of providers and modules."
+    },
+    {
+     "term": "Sentinel",
+     "def": "Policy-as-code framework in HCP Terraform / Terraform Enterprise."
+    }
+   ],
+   "syntax": "<p>One configuration, two clouds, with a dependency between them:</p>\n<pre><code class=\"lang-hcl\">terraform {\n  required_providers {\n    aws     = { source = \"hashicorp/aws\",     version = \"~&gt; 5.0\" }\n    azurerm = { source = \"hashicorp/azurerm\", version = \"~&gt; 4.0\" }\n  }\n}\n\nprovider \"aws\"     { region = \"us-east-1\" }\nprovider \"azurerm\" { features {} }\n\nresource \"aws_instance\" \"app\" {\n  ami           = \"ami-12345678\"\n  instance_type = \"t3.micro\"\n}\n\nresource \"azurerm_dns_a_record\" \"app\" {\n  name                = \"app\"\n  zone_name           = \"example.com\"\n  resource_group_name = \"rg-dns\"\n  ttl                 = 300\n  records             = [aws_instance.app.public_ip]   # cross-cloud reference\n}</code></pre>",
+   "commands": [
+    {
+     "cmd": "terraform init",
+     "desc": "Installs every provider the configuration requires, across clouds."
+    },
+    {
+     "cmd": "terraform providers",
+     "desc": "Show providers required by the configuration."
+    }
+   ],
+   "tips": [
+    "Multi-cloud in Terraform = <strong>multiple providers, one workflow</strong>; not one resource type that works everywhere.",
+    "Hybrid/on-prem is handled the same way: provider for that platform (e.g. vSphere, Kubernetes).",
+    "Providers cover any service with an accessible API, including SaaS and DNS, hence 'service-agnostic'.",
+    "Terraform does not make clouds interchangeable; you still write provider-specific resources.",
+    "Sentinel policy and cost estimation are HCP Terraform / Enterprise features, not open-source CLI features.",
+    "Cross-cloud dependencies are handled automatically by the graph through references."
+   ],
+   "tables": [
+    {
+     "caption": "What is standardized vs provider-specific",
+     "headers": [
+      "Same everywhere",
+      "Provider-specific"
+     ],
+     "rows": [
+      [
+       "HCL language, write/plan/apply workflow",
+       "Resource types and arguments (aws_*, azurerm_*)"
+      ],
+      [
+       "State and plan model",
+       "Authentication and API behavior"
+      ],
+      [
+       "Modules, variables, outputs",
+       "Available features and limits"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "caption": "One workflow, many providers (cloud, on-prem, SaaS)",
+     "svg": "<svg viewBox=\"0 0 640 190\" role=\"img\" aria-label=\"One workflow driving many providers across clouds, on-prem and SaaS\" font-family=\"inherit\" font-size=\"14\"><rect x=\"220\" y=\"60\" width=\"200\" height=\"60\" rx=\"10\" fill=\"var(--surface)\" stroke=\"var(--accent)\" stroke-width=\"2\"/><text x=\"320\" y=\"85\" text-anchor=\"middle\" fill=\"var(--ink)\">One Terraform workflow</text><text x=\"320\" y=\"105\" text-anchor=\"middle\" fill=\"var(--muted)\">write / plan / apply</text><rect x=\"10\" y=\"10\" width=\"120\" height=\"40\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--accent)\" stroke-width=\"2\"/><text x=\"70.0\" y=\"35.0\" text-anchor=\"middle\" fill=\"var(--ink)\">AWS provider</text><rect x=\"10\" y=\"75\" width=\"120\" height=\"40\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--accent)\" stroke-width=\"2\"/><text x=\"70.0\" y=\"100.0\" text-anchor=\"middle\" fill=\"var(--ink)\">Azure provider</text><rect x=\"10\" y=\"140\" width=\"120\" height=\"40\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--accent)\" stroke-width=\"2\"/><text x=\"70.0\" y=\"165.0\" text-anchor=\"middle\" fill=\"var(--ink)\">GCP provider</text><rect x=\"510\" y=\"10\" width=\"120\" height=\"40\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--accent)\" stroke-width=\"2\"/><text x=\"570.0\" y=\"35.0\" text-anchor=\"middle\" fill=\"var(--ink)\">Kubernetes</text><rect x=\"510\" y=\"75\" width=\"120\" height=\"40\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--accent)\" stroke-width=\"2\"/><text x=\"570.0\" y=\"100.0\" text-anchor=\"middle\" fill=\"var(--ink)\">On-prem (vSphere)</text><rect x=\"510\" y=\"140\" width=\"120\" height=\"40\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--accent)\" stroke-width=\"2\"/><text x=\"570.0\" y=\"165.0\" text-anchor=\"middle\" fill=\"var(--ink)\">SaaS (GitHub, DNS)</text><line x1=\"130\" y1=\"30\" x2=\"220\" y2=\"80\" stroke=\"var(--muted)\" stroke-width=\"2\"/><polygon points=\"220,80 212,75 212,85\" fill=\"var(--muted)\"/><line x1=\"130\" y1=\"95\" x2=\"220\" y2=\"92\" stroke=\"var(--muted)\" stroke-width=\"2\"/><polygon points=\"220,92 212,87 212,97\" fill=\"var(--muted)\"/><line x1=\"130\" y1=\"160\" x2=\"220\" y2=\"105\" stroke=\"var(--muted)\" stroke-width=\"2\"/><polygon points=\"220,105 212,100 212,110\" fill=\"var(--muted)\"/><line x1=\"420\" y1=\"80\" x2=\"510\" y2=\"30\" stroke=\"var(--muted)\" stroke-width=\"2\"/><polygon points=\"510,30 502,25 502,35\" fill=\"var(--muted)\"/><line x1=\"420\" y1=\"92\" x2=\"510\" y2=\"95\" stroke=\"var(--muted)\" stroke-width=\"2\"/><polygon points=\"510,95 502,90 502,100\" fill=\"var(--muted)\"/><line x1=\"420\" y1=\"105\" x2=\"510\" y2=\"160\" stroke=\"var(--muted)\" stroke-width=\"2\"/><polygon points=\"510,160 502,155 502,165\" fill=\"var(--muted)\"/></svg>"
+    }
+   ],
+   "questions": [
+    {
+     "type": "single",
+     "q": "How does Terraform manage resources across several clouds in one run?",
+     "options": [
+      "Through multiple providers within a single configuration and workflow",
+      "By converting resources to a cloud-neutral type automatically",
+      "By running a separate Terraform binary per cloud",
+      "By requiring all clouds to share one API"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "Providers handle vendor specifics; the workflow is shared."
+    },
+    {
+     "type": "tf",
+     "q": "An aws_instance resource can be deployed unchanged on Azure by switching the provider.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Resource types are provider-specific; Terraform standardizes the workflow."
+    },
+    {
+     "type": "single",
+     "q": "What is meant by a 'cross-cloud dependency' in Terraform?",
+     "options": [
+      "A resource from one provider uses attributes of a resource from another",
+      "Two state files stored in different clouds",
+      "A provider that requires a second Terraform version",
+      "A module pulled from a different Registry"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "Terraform handles ordering across providers via references."
+    },
+    {
+     "type": "multi",
+     "q": "Which can Terraform manage through providers? (Select all that apply — choose 3)",
+     "options": [
+      "Public cloud compute",
+      "Kubernetes resources",
+      "SaaS services such as GitHub or Datadog",
+      "Only AWS resources",
+      "Only resources that lack an API"
+     ],
+     "answer": [
+      0,
+      1,
+      2
+     ],
+     "explain": "Any platform with an accessible API and a provider."
+    },
+    {
+     "type": "single",
+     "q": "Which feature is NOT part of open-source Terraform alone but of HCP Terraform / Enterprise?",
+     "options": [
+      "Sentinel policy enforcement",
+      "HCL syntax",
+      "Provider plugins",
+      "Writing a plan"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "Sentinel is available in Terraform Enterprise and HCP Terraform."
+    }
+   ],
+   "flashcards": [
+    {
+     "front": "Multi-cloud in Terraform",
+     "back": "Multiple providers in one config and one workflow, including cross-cloud dependencies."
+    },
+    {
+     "front": "Service-agnostic",
+     "back": "Same workflow for any service with an API (compute, DNS, SaaS)."
+    },
+    {
+     "front": "Where are vendor specifics?",
+     "back": "In provider plugins, not Terraform Core."
+    },
+    {
+     "front": "Is aws_instance portable to Azure?",
+     "back": "No; resource types are provider-specific."
+    },
+    {
+     "front": "Sentinel",
+     "back": "Policy as code in HCP Terraform / Terraform Enterprise."
+    }
+   ],
+   "gaps": "Official review page not fetched. The use-cases page does not explicitly cover 'hybrid cloud' or 'service-agnostic'; those sections are reasoned from provider/API-based design and the intro page. Version-specific doc URLs (v1.12.x) were not used; unversioned pages fetched."
+  }
+ ]
+}

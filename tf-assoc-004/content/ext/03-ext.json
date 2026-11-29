@@ -1,0 +1,1319 @@
+{
+ "subs": {
+  "3a": {
+   "breakdowns": [
+    {
+     "title": "Typical command sequence",
+     "block": 0,
+     "lang": "sh",
+     "items": [
+      {
+       "part": "terraform init",
+       "does": "Write stage prep: downloads providers/modules, configures backend, writes .terraform.lock.hcl. Run once per working directory and again after changing providers, modules or backend. Plan/apply fail without it."
+      },
+      {
+       "part": "terraform fmt",
+       "does": "Rewrites .tf files to canonical style. Optional but a good habit; changes formatting only, never behavior."
+      },
+      {
+       "part": "terraform validate",
+       "does": "Checks syntax and internal consistency (attribute names, types) without contacting remote APIs. Needs init first."
+      },
+      {
+       "part": "terraform plan -out=tfplan",
+       "does": "Plan stage: computes diff between config, state and real infrastructure and saves it to file tfplan. Nothing is changed. Do not name it *.tf."
+      },
+      {
+       "part": "terraform apply tfplan",
+       "does": "Apply stage: executes exactly the saved plan with no confirmation prompt (passing the plan counts as approval). Fails if state changed since the plan was made (stale plan)."
+      }
+     ]
+    },
+    {
+     "title": "Apply result line",
+     "block": 1,
+     "lang": "out",
+     "items": [
+      {
+       "part": "Apply complete!",
+       "does": "Printed only when apply finished without error; state has been updated."
+      },
+      {
+       "part": "Resources: 1 added, 0 changed, 0 destroyed.",
+       "does": "Summary counts of create / update-in-place / destroy operations actually performed (replacement counts as 1 added + 1 destroyed)."
+      }
+     ]
+    }
+   ],
+   "options": [
+    {
+     "title": "Core workflow stages and variations",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "Write",
+       "Author configuration in version control; run init, fmt, validate; repeat plan to catch mistakes early.",
+       "Individual: own editor + repo. Team: separate branches, merge conflicts resolved via normal merges, runs moved to shared CI. HCP Terraform: cloud block links local config to remote state/variables.",
+       "Init is a one-time per directory prep, not a loop stage."
+      ],
+      [
+       "Plan",
+       "Preview proposed changes without changing anything.",
+       "Individual: review then commit; apply re-shows plan. Team: reviewers read PR plus speculative plan output. HCP: speculative plans auto-run when a PR opens.",
+       "Speculative plan = plan run only to preview changes, not intended to be applied."
+      ],
+      [
+       "Apply",
+       "Provision the planned changes and update state.",
+       "Individual: type yes, push repo. Team: after merge review the concrete plan against shared branch and current state, notify stakeholders. HCP: concrete plan presented for approval, live apply output.",
+       "Concrete plan = the real plan that will be applied after merge."
+      ],
+      [
+       "Destroy",
+       "Deprovision everything managed by the config (terraform destroy / apply -destroy).",
+       "Not one of the three core loop stages; used to clean up.",
+       "Review with plan -destroy first."
+      ],
+      [
+       "Speculative plan",
+       "Plan run to preview changes with no intent to apply.",
+       "Useful in PRs/CI before merge.",
+       "Re-check the final concrete plan; infrastructure may change in between."
+      ],
+      [
+       "Concrete plan",
+       "Plan reviewed against the shared branch and current state prior to apply.",
+       "Post-merge.",
+       "Conditions may have shifted since the speculative plan."
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "index": 0,
+     "steps": [
+      "Write box -&gt; author .tf files in version control, run init (once), fmt, validate.",
+      "Arrow Write to Plan -&gt; once config is written, run terraform plan to compute proposed changes.",
+      "Plan box -&gt; review the diff of what will be created/changed/destroyed; nothing is changed yet.",
+      "Orange dashed arrow Plan back to Write 'plan not as intended: edit again' -&gt; if the plan differs from intent, fix the config and re-plan.",
+      "Arrow Plan to Apply -&gt; when the plan is acceptable, approve it.",
+      "Apply box (green) -&gt; Terraform provisions the infrastructure and updates state.",
+      "Dashed bottom arrow Apply back to Write 'next change: repeat loop' -&gt; every new change restarts the cycle."
+     ],
+     "legend": "Green outline = the stage that changes real infrastructure; accent outline = read-only stages; orange dashed = correction path; grey dashed = next-change loop."
+    }
+   ],
+   "gaps": "Core-workflow page does not mention fmt/validate as stages; they are shown in Write by the existing guide."
+  },
+  "3b": {
+   "breakdowns": [
+    {
+     "title": "init command variants",
+     "block": 0,
+     "lang": "sh",
+     "items": [
+      {
+       "part": "terraform init",
+       "does": "Initialises the working dir: configures backend, installs child modules, installs providers, writes/updates .terraform.lock.hcl. Safe to re-run (idempotent)."
+      },
+      {
+       "part": "terraform init -upgrade",
+       "does": "Upgrades modules to latest allowed source and providers to newest version matching constraints, ignoring existing lock-file selections; lock file is rewritten."
+      },
+      {
+       "part": "terraform init -backend-config=\"bucket=my-state\"",
+       "does": "Partial backend configuration: supplies a key=value setting at init time (dynamic or sensitive values kept out of code). Repeatable."
+      },
+      {
+       "part": "-backend-config=prod.hcl",
+       "does": "Same but reads backend settings from a file."
+      },
+      {
+       "part": "terraform init -reconfigure",
+       "does": "Ignores the existing backend configuration and does NOT migrate state."
+      },
+      {
+       "part": "terraform init -migrate-state",
+       "does": "When the backend changed, copies existing state to the new backend (may prompt for confirmation)."
+      },
+      {
+       "part": "terraform init -backend=false     # e.g. before validate",
+       "does": "Skips backend initialisation, but still installs providers/modules so validate can run offline."
+      },
+      {
+       "part": "terraform init -lockfile=readonly",
+       "does": "Does not change the lock file but still verifies checksums against it; conflicts with -upgrade."
+      },
+      {
+       "part": "terraform init -plugin-dir=./plugins",
+       "does": "Reads provider plugins ONLY from that directory (like a filesystem_mirror); no registry access. One-time override."
+      }
+     ]
+    },
+    {
+     "title": "Init output",
+     "block": 1,
+     "lang": "out",
+     "items": [
+      {
+       "part": "Initializing the backend...",
+       "does": "Backend (state storage) is configured first."
+      },
+      {
+       "part": "Initializing provider plugins...",
+       "does": "Providers resolved next."
+      },
+      {
+       "part": "- Finding hashicorp/aws versions matching \"~&gt; 5.0\"...",
+       "does": "Terraform reads required_providers constraint and looks up the newest matching version (or the one in the lock file)."
+      },
+      {
+       "part": "- Installing hashicorp/aws v5.x.x...",
+       "does": "Downloads the provider binary into .terraform/providers."
+      },
+      {
+       "part": "Terraform has created a lock file .terraform.lock.hcl",
+       "does": "Records selected versions and hashes; commit it to version control."
+      },
+      {
+       "part": "Terraform has been successfully initialized!",
+       "does": "Directory is ready for plan/apply."
+      }
+     ]
+    },
+    {
+     "title": ".terraform.lock.hcl entry",
+     "block": 2,
+     "lang": "hcl",
+     "items": [
+      {
+       "part": "provider \"registry.terraform.io/hashicorp/aws\" {",
+       "does": "One block per provider, keyed by full source address (hostname/namespace/type)."
+      },
+      {
+       "part": "version     = \"5.31.0\"",
+       "does": "Exact version selected; future inits reuse it unless -upgrade."
+      },
+      {
+       "part": "constraints = \"~&gt; 5.0\"",
+       "does": "Copy of the configuration constraint at the time of selection; if config constraint no longer matches the locked version, init errors until -upgrade."
+      },
+      {
+       "part": "hashes = [",
+       "does": "Checksums for verifying the provider package. h1: = hash of unpacked package contents, zh: = hash of the zip distribution package."
+      },
+      {
+       "part": "\"h1:...\", \"zh:...\"",
+       "does": "Entries; init may add more platform hashes. Never hand edit normally."
+      }
+     ]
+    }
+   ],
+   "options": [
+    {
+     "title": "terraform init: all documented options",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "-input=false",
+       "Ask for input if necessary; when false, errors if input would be required.",
+       "default: input enabled (page states none)",
+       "Use false in automation."
+      ],
+      [
+       "-lock=false",
+       "Disable state locking during state operations.",
+       "default: locking on",
+       "Dangerous with concurrent runs."
+      ],
+      [
+       "-lock-timeout=DURATION",
+       "How long to wait to acquire the state lock.",
+       "default 0s (fail immediately)",
+       "e.g. 10s."
+      ],
+      [
+       "-no-color",
+       "Disable color codes in output.",
+       "off",
+       ""
+      ],
+      [
+       "-upgrade",
+       "Upgrade modules and plugins during their install steps. Providers: newest version within constraints, ignoring lock-file selections. Modules: latest source.",
+       "off",
+       "Plain init never changes installed modules or locked providers. Conflicts with -lockfile=readonly."
+      ],
+      [
+       "-json",
+       "Machine-readable JSON UI output.",
+       "off",
+       ""
+      ],
+      [
+       "-from-module=MODULE-SOURCE",
+       "Run init in an empty dir; copies module contents in before other init steps.",
+       "none",
+       "Two uses: check out config from VCS, or copy an example as starting point."
+      ],
+      [
+       "-reconfigure",
+       "Disregard existing backend configuration; prevents migration of existing state.",
+       "off",
+       "Re-init with changed backend requires -reconfigure or -migrate-state."
+      ],
+      [
+       "-migrate-state",
+       "Copy existing state to the new backend; may prompt.",
+       "off",
+       "State is not lost."
+      ],
+      [
+       "-force-copy",
+       "Suppress migration prompts, answering yes; also enables -migrate-state.",
+       "off",
+       ""
+      ],
+      [
+       "-backend=false",
+       "Skip backend configuration.",
+       "backend initialised",
+       "Only if dir was already initialised for the backend; typical before validate."
+      ],
+      [
+       "-backend-config=...",
+       "Partial backend configuration (key=value or file path); repeatable.",
+       "none",
+       "Keeps dynamic/sensitive values out of code."
+      ],
+      [
+       "-get=false",
+       "Skip installing child modules.",
+       "modules installed",
+       "Only if already installed."
+      ],
+      [
+       "-get-plugins=false",
+       "Skip plugin installation. Superseded in 0.13, removed in 0.15.",
+       "n/a",
+       "Do not use; obsolete."
+      ],
+      [
+       "-plugin-dir=PATH",
+       "Read plugins only from this directory as a filesystem_mirror.",
+       "registry",
+       "One-time override."
+      ],
+      [
+       "-lockfile=MODE",
+       "Dependency lock file mode.",
+       "only readonly documented",
+       "readonly: no lock file changes but checksums verified."
+      ],
+      [
+       "-test-directory, -ignore-remote-version",
+       "Not listed on the 1.12 init page.",
+       "Not documented",
+       "See gaps."
+      ]
+     ]
+    },
+    {
+     "title": "Init actions and files",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "Backend initialisation",
+       "Configures where state is stored.",
+       "First step",
+       "-backend=false skips."
+      ],
+      [
+       "Child module installation",
+       "Downloads modules referenced by module blocks into .terraform/modules.",
+       "Second",
+       "-get=false skips; -upgrade refreshes."
+      ],
+      [
+       "Provider installation",
+       "Downloads provider plugins matching constraints.",
+       "Third",
+       "Writes .terraform/providers."
+      ],
+      [
+       ".terraform.lock.hcl",
+       "Dependency lock file recording provider versions and hashes.",
+       "Commit to VCS",
+       "Updated by init/-upgrade."
+      ],
+      [
+       ".terraform/ directory",
+       "Working data: providers, modules, backend config.",
+       "Do not commit",
+       "Local cache."
+      ]
+     ]
+    }
+   ],
+   "diagrams": [],
+   "gaps": "-test-directory and -ignore-remote-version are not listed on the 1.12 init page fetched; init exit codes not documented. h1/zh hash meaning from the dependency-lock docs, not this page."
+  },
+  "3c": {
+   "breakdowns": [
+    {
+     "title": "validate usage",
+     "block": 0,
+     "lang": "sh",
+     "items": [
+      {
+       "part": "terraform init -backend=false",
+       "does": "Installs providers/modules (needed for schema knowledge) without touching a backend, so CI can validate with no credentials."
+      },
+      {
+       "part": "terraform validate",
+       "does": "Checks syntax, attribute names, value types and references; ignores variable values and state; no remote calls."
+      },
+      {
+       "part": "terraform validate -json",
+       "does": "Same checks, output as machine-readable JSON for editors/CI; always disables color."
+      }
+     ]
+    },
+    {
+     "title": "Success output",
+     "block": 1,
+     "lang": "out",
+     "items": [
+      {
+       "part": "Success! The configuration is valid.",
+       "does": "No errors; warnings may still appear. Does not prove the apply will succeed."
+      }
+     ]
+    },
+    {
+     "title": "Error output",
+     "block": 2,
+     "lang": "out",
+     "items": [
+      {
+       "part": "Error: Unsupported argument",
+       "does": "Diagnostic summary: an argument that the resource schema does not define."
+      },
+      {
+       "part": "on main.tf line 4, in resource \"aws_instance\" \"web\":",
+       "does": "File, line and enclosing block of the problem."
+      },
+      {
+       "part": "4:   instanse_type = \"t3.micro\"",
+       "does": "Source snippet with the offending line (typo of instance_type)."
+      },
+      {
+       "part": "An argument named \"instanse_type\" is not expected here.",
+       "does": "Detail text explaining the error."
+      }
+     ]
+    },
+    {
+     "title": "JSON output",
+     "block": 3,
+     "lang": "out",
+     "items": [
+      {
+       "part": "\"format_version\":\"1.0\"",
+       "does": "JSON format version (since 1.1.0)."
+      },
+      {
+       "part": "\"valid\":false",
+       "does": "Boolean overall result."
+      },
+      {
+       "part": "\"error_count\":1",
+       "does": "Number of errors; always 0 when valid is true."
+      },
+      {
+       "part": "\"warning_count\":0",
+       "does": "Warnings do not make config invalid."
+      },
+      {
+       "part": "\"diagnostics\":[...]",
+       "does": "Array of diagnostic objects: severity (error/warning), summary, optional detail, range (filename,start,end), snippet (context, code, start_line, highlight offsets, values)."
+      }
+     ]
+    }
+   ],
+   "options": [
+    {
+     "title": "terraform validate: all options",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "-json",
+       "Machine-readable JSON output.",
+       "off",
+       "Always disables color."
+      ],
+      [
+       "-no-color",
+       "Output without color.",
+       "off",
+       ""
+      ],
+      [
+       "-test-directory",
+       "Not listed on the 1.12 validate page.",
+       "Not documented",
+       ""
+      ]
+     ]
+    },
+    {
+     "title": "What validate does / does not check",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "Checks",
+       "Syntax validity, internal consistency, attribute names and value types.",
+       "",
+       "Independent of variables and state."
+      ],
+      [
+       "Does NOT check",
+       "Remote services (remote state, provider APIs), variable values, target workspace.",
+       "",
+       "terraform plan includes implied validation and run-specific checks."
+      ],
+      [
+       "Prerequisite",
+       "Initialised directory with plugins and modules installed.",
+       "",
+       "Use init -backend=false."
+      ]
+     ]
+    },
+    {
+     "title": "JSON output fields",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "format_version",
+       "string, currently 1.0",
+       "",
+       ""
+      ],
+      [
+       "valid",
+       "boolean",
+       "",
+       ""
+      ],
+      [
+       "error_count",
+       "number",
+       "",
+       ""
+      ],
+      [
+       "warning_count",
+       "number",
+       "",
+       ""
+      ],
+      [
+       "diagnostics",
+       "array of diagnostic objects",
+       "",
+       ""
+      ]
+     ]
+    }
+   ],
+   "diagrams": [],
+   "gaps": "Exit codes are not documented on the 1.12 validate page (commonly 0 valid / 1 invalid, unverified). | Unconfirmed in 1.12 docs: validate exit codes not documented on 1.12 page"
+  },
+  "3d": {
+   "breakdowns": [
+    {
+     "title": "plan command variants",
+     "block": 0,
+     "lang": "sh",
+     "items": [
+      {
+       "part": "terraform plan",
+       "does": "Refreshes state from real objects, compares to config, prints proposed actions; changes nothing (speculative plan)."
+      },
+      {
+       "part": "-out=tfplan",
+       "does": "Saves the plan to a file for terraform apply tfplan. File holds config, values, options, variables; sensitive values in cleartext; avoid .tf suffix."
+      },
+      {
+       "part": "-destroy",
+       "does": "Destroy planning mode: plan to destroy all managed objects. Same as terraform destroy's plan."
+      },
+      {
+       "part": "-refresh-only",
+       "does": "Refresh-only mode: only update state and root outputs to match real infrastructure; no resource changes."
+      },
+      {
+       "part": "-replace=aws_instance.web",
+       "does": "Plan to destroy and recreate that instance; repeatable; not allowed with -destroy. Replaces taint."
+      },
+      {
+       "part": "-target=module.network",
+       "does": "Limit plan to matching object and its dependencies. Exceptional use only."
+      },
+      {
+       "part": "-var-file=prod.tfvars -var 'region=us-east-1'",
+       "does": "Set input variables from file and inline; both repeatable. -var no spaces around =."
+      },
+      {
+       "part": "-detailed-exitcode ; echo $?",
+       "does": "Exit 0 = no changes, 1 = error, 2 = changes present."
+      },
+      {
+       "part": "terraform show tfplan",
+       "does": "Renders a saved plan in human-readable form."
+      }
+     ]
+    },
+    {
+     "title": "plan output",
+     "block": 1,
+     "lang": "out",
+     "items": [
+      {
+       "part": "Terraform will perform the following actions:",
+       "does": "Header listing proposed actions."
+      },
+      {
+       "part": "# aws_instance.web will be created",
+       "does": "Comment line naming resource address and reason."
+      },
+      {
+       "part": "+ resource \"aws_instance\" \"web\" {",
+       "does": "+ = will be created."
+      },
+      {
+       "part": "+ ami = \"ami-0abc\"",
+       "does": "Attribute that will be set."
+      },
+      {
+       "part": "# aws_instance.old must be replaced",
+       "does": "Replacement because a change cannot be done in place."
+      },
+      {
+       "part": "-/+ resource \"aws_instance\" \"old\" {",
+       "does": "-/+ = destroy then create (default replace order)."
+      },
+      {
+       "part": "~ instance_type = \"t2.micro\" -&gt; \"t3.micro\" # forces replacement",
+       "does": "~ = changes in place normally; the forces replacement note means this attribute change requires recreation."
+      },
+      {
+       "part": "Plan: 2 to add, 0 to change, 1 to destroy.",
+       "does": "Summary counts; a replacement counts as one add and one destroy."
+      }
+     ]
+    }
+   ],
+   "options": [
+    {
+     "title": "terraform plan: all options",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "-destroy",
+       "Plan to destroy all existing objects (empty state).",
+       "mode",
+       "Equals terraform destroy; mutually exclusive with -refresh-only."
+      ],
+      [
+       "-refresh-only",
+       "Only update state and outputs to match external changes.",
+       "mode; v0.15.4+",
+       "Cannot be used with -destroy or -refresh=false."
+      ],
+      [
+       "(none)",
+       "Normal mode: apply config changes.",
+       "default",
+       ""
+      ],
+      [
+       "-refresh=false",
+       "Skip syncing state with real objects before planning.",
+       "default refresh on",
+       "Faster but may miss drift."
+      ],
+      [
+       "-replace=ADDRESS",
+       "Replace given resource instance.",
+       "repeatable; v0.15.2+",
+       "Not with -destroy."
+      ],
+      [
+       "-target=ADDRESS",
+       "Limit to matching instance and dependencies.",
+       "repeatable",
+       "Exceptional circumstances only."
+      ],
+      [
+       "-var 'NAME=VALUE'",
+       "Set one root variable.",
+       "repeatable",
+       "No spaces around =."
+      ],
+      [
+       "-var-file=FILENAME",
+       "Set variables from file.",
+       "repeatable",
+       "Auto-loaded: terraform.tfvars, *.auto.tfvars."
+      ],
+      [
+       "-compact-warnings",
+       "Show warnings in summary form unless accompanying errors.",
+       "off",
+       ""
+      ],
+      [
+       "-detailed-exitcode",
+       "Exit codes 0 no changes, 1 error, 2 changes.",
+       "off",
+       "CI drift detection."
+      ],
+      [
+       "-generate-config-out=PATH",
+       "Generate HCL for import blocks lacking config.",
+       "experimental",
+       "PATH must not exist."
+      ],
+      [
+       "-input=false",
+       "Do not prompt for unset variables.",
+       "prompting on",
+       "Automation."
+      ],
+      [
+       "-json",
+       "Machine-readable JSON output.",
+       "off",
+       "Implies -input=false."
+      ],
+      [
+       "-lock=false",
+       "Do not hold state lock.",
+       "locking on",
+       "Dangerous."
+      ],
+      [
+       "-lock-timeout=DURATION",
+       "Retry lock for duration.",
+       "0s",
+       "No effect with -lock=false."
+      ],
+      [
+       "-no-color",
+       "Disable color/formatting.",
+       "off",
+       ""
+      ],
+      [
+       "-out=FILENAME",
+       "Write plan to file.",
+       "none",
+       "Opaque format; cleartext sensitive values."
+      ],
+      [
+       "-parallelism=n",
+       "Limit concurrent operations.",
+       "10",
+       ""
+      ],
+      [
+       "-state",
+       "Legacy, local backend only.",
+       "",
+       "Avoid."
+      ],
+      [
+       "-concise",
+       "Not listed on the 1.12 plan page.",
+       "Not documented",
+       ""
+      ]
+     ]
+    },
+    {
+     "title": "Plan output symbols",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "+",
+       "create",
+       "",
+       "Shown as will be created."
+      ],
+      [
+       "-",
+       "destroy",
+       "",
+       ""
+      ],
+      [
+       "~",
+       "update in place",
+       "",
+       ""
+      ],
+      [
+       "-/+",
+       "destroy and then create (replace)",
+       "",
+       "Default order."
+      ],
+      [
+       "+/-",
+       "create then destroy (create_before_destroy replacement)",
+       "",
+       ""
+      ],
+      [
+       "&lt;=",
+       "read (data source read during apply)",
+       "",
+       ""
+      ],
+      [
+       "-&gt; (inside ~ line)",
+       "old value to new value",
+       "",
+       ""
+      ],
+      [
+       "(known after apply)",
+       "value unknown until apply",
+       "",
+       ""
+      ],
+      [
+       "# forces replacement",
+       "attribute change requires recreate",
+       "",
+       ""
+      ]
+     ]
+    },
+    {
+     "title": "Plan exit codes (-detailed-exitcode)",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "0",
+       "Succeeded, empty diff",
+       "",
+       ""
+      ],
+      [
+       "1",
+       "Error",
+       "",
+       ""
+      ],
+      [
+       "2",
+       "Succeeded, non-empty diff",
+       "",
+       ""
+      ],
+      [
+       "without flag",
+       "0 success, 1 error",
+       "",
+       "(unverified on page)"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "index": 0,
+     "steps": [
+      "provider aws -&gt; provider is configured first because every resource depends on it.",
+      "Arrows from provider to aws_vpc.main and aws_s3_bucket.b -&gt; both resources depend on the provider only, so they are independent and are processed in parallel.",
+      "aws_vpc.main -&gt; aws_subnet.a -&gt; subnet references the VPC id, so it waits for the VPC.",
+      "aws_subnet.a -&gt; aws_instance -&gt; instance references the subnet, so it is last.",
+      "Caption -&gt; Terraform walks the dependency graph with up to 10 concurrent operations (-parallelism); destroy walks the graph in reverse."
+     ],
+     "legend": "Arrows point from dependency to dependent; green outline = final resource; accent = resources; grey = provider."
+    }
+   ],
+   "gaps": "Plan symbols (<=, +/-, known after apply, forces replacement) are not defined on the 1.12 plan command page; taken from plan output conventions (unverified there). -concise not on page. | Unconfirmed in 1.12 docs: Plan symbols <=, +/-, -/+ and (known after apply) are not defined on the 1.12 plan page (they are real plan output conventions); plan exit codes without -detailed-exitcode not documented"
+  },
+  "3e": {
+   "breakdowns": [
+    {
+     "title": "apply command variants",
+     "block": 0,
+     "lang": "sh",
+     "items": [
+      {
+       "part": "terraform apply",
+       "does": "No plan file: creates a fresh plan, shows it, asks for yes, then applies."
+      },
+      {
+       "part": "terraform apply -auto-approve",
+       "does": "Skips the prompt. Use only where nothing changes outside Terraform."
+      },
+      {
+       "part": "terraform apply tfplan",
+       "does": "Applies saved plan with no prompt; planning modes/options (-destroy, -refresh-only, -var) cannot be given; -auto-approve ignored."
+      },
+      {
+       "part": "terraform apply -replace=aws_instance.web",
+       "does": "Plans replacement of that instance then applies."
+      },
+      {
+       "part": "terraform apply -refresh-only",
+       "does": "Plan-and-approve of state/output refresh only; no infrastructure changes."
+      },
+      {
+       "part": "terraform apply -var-file=prod.tfvars -parallelism=5",
+       "does": "Variables from file; limit concurrent operations to 5 (default 10)."
+      }
+     ]
+    },
+    {
+     "title": "apply interactive output",
+     "block": 1,
+     "lang": "out",
+     "items": [
+      {
+       "part": "Plan: 1 to add, 0 to change, 0 to destroy.",
+       "does": "Summary of the plan about to be applied."
+      },
+      {
+       "part": "Do you want to perform these actions?",
+       "does": "Approval prompt."
+      },
+      {
+       "part": "Only 'yes' will be accepted to approve.",
+       "does": "Anything else cancels."
+      },
+      {
+       "part": "Enter a value: yes",
+       "does": "User approval."
+      },
+      {
+       "part": "aws_instance.web: Creating...",
+       "does": "Operation started."
+      },
+      {
+       "part": "Creation complete after 32s [id=i-0abc]",
+       "does": "Resource created; id recorded in state."
+      },
+      {
+       "part": "Apply complete! Resources: 1 added, 0 changed, 0 destroyed.",
+       "does": "Final result."
+      }
+     ]
+    }
+   ],
+   "options": [
+    {
+     "title": "terraform apply: all options",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "[plan file]",
+       "Apply a saved plan, no prompt.",
+       "argument",
+       "No extra planning options allowed."
+      ],
+      [
+       "-auto-approve",
+       "Skip interactive approval.",
+       "off",
+       "Ignored with saved plan."
+      ],
+      [
+       "-compact-warnings",
+       "Compact warnings.",
+       "off",
+       ""
+      ],
+      [
+       "-input=false",
+       "Disable prompts incl. approval.",
+       "",
+       "Fails without -auto-approve or plan file."
+      ],
+      [
+       "-json",
+       "JSON output.",
+       "off",
+       "Implies -input=false; needs -auto-approve or plan file."
+      ],
+      [
+       "-lock=false",
+       "No state lock.",
+       "locking on",
+       "Dangerous."
+      ],
+      [
+       "-lock-timeout=DURATION",
+       "Retry lock.",
+       "0s",
+       ""
+      ],
+      [
+       "-no-color",
+       "No formatting.",
+       "off",
+       ""
+      ],
+      [
+       "-parallelism=n",
+       "Concurrent operations.",
+       "10",
+       ""
+      ],
+      [
+       "-replace=resource",
+       "Replace instance.",
+       "repeatable",
+       "Planning option."
+      ],
+      [
+       "-destroy, -refresh-only, -refresh=false, -target, -var, -var-file",
+       "Planning modes/options from plan.",
+       "",
+       "Only without saved plan."
+      ],
+      [
+       "-state, -state-out, -backup",
+       "Legacy, local backend only.",
+       "",
+       ""
+      ]
+     ]
+    },
+    {
+     "title": "Config vs saved plan",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "No plan file",
+       "Plan, prompt, apply; all planning options allowed.",
+       "",
+       ""
+      ],
+      [
+       "Saved plan",
+       "Applies saved actions, no prompt; options fixed in file.",
+       "",
+       "terraform show to inspect."
+      ]
+     ]
+    }
+   ],
+   "diagrams": [],
+   "gaps": "Apply exit codes not documented; whether -replace is rejected with a saved plan is not stated explicitly (general rule says no planning options)."
+  },
+  "3f": {
+   "breakdowns": [
+    {
+     "title": "destroy command variants",
+     "block": 0,
+     "lang": "sh",
+     "items": [
+      {
+       "part": "terraform plan -destroy",
+       "does": "Speculative preview of destroy; deletes nothing."
+      },
+      {
+       "part": "terraform destroy",
+       "does": "Alias for apply -destroy: plans destroying all managed objects, prompts, executes."
+      },
+      {
+       "part": "terraform destroy -auto-approve",
+       "does": "No prompt."
+      },
+      {
+       "part": "terraform apply -destroy",
+       "does": "Same as terraform destroy (v0.15.2+)."
+      },
+      {
+       "part": "terraform destroy -target aws_instance.example",
+       "does": "Destroys that resource and its dependencies only."
+      }
+     ]
+    },
+    {
+     "title": "destroy output",
+     "block": 1,
+     "lang": "out",
+     "items": [
+      {
+       "part": "Plan: 0 to add, 0 to change, 3 to destroy.",
+       "does": "Plan summary."
+      },
+      {
+       "part": "Do you really want to destroy all resources?",
+       "does": "Confirmation prompt."
+      },
+      {
+       "part": "Enter a value: yes",
+       "does": "Only yes confirms."
+      },
+      {
+       "part": "aws_instance.web: Destroying... [id=i-0abc]",
+       "does": "Deleting real object."
+      },
+      {
+       "part": "Destroy complete! Resources: 3 destroyed.",
+       "does": "Done; state emptied for them."
+      }
+     ]
+    }
+   ],
+   "options": [
+    {
+     "title": "terraform destroy",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "Usage",
+       "terraform destroy [options]",
+       "",
+       "No plan file argument."
+      ],
+      [
+       "Equivalence",
+       "Alias of terraform apply -destroy",
+       "",
+       "Accepts most apply options (-auto-approve, -target, -var, -var-file, -lock, -parallelism, ...)."
+      ],
+      [
+       "Preview",
+       "terraform plan -destroy",
+       "",
+       "Speculative."
+      ],
+      [
+       "-target ADDRESS",
+       "Destroy only that resource and dependencies.",
+       "",
+       "Exceptional use."
+      ],
+      [
+       "-destroy on apply",
+       "v0.15.2+",
+       "",
+       "Earlier versions need terraform destroy."
+      ],
+      [
+       "Reverse order",
+       "Destroys dependents before dependencies.",
+       "",
+       "From graph walk."
+      ]
+     ]
+    }
+   ],
+   "diagrams": [],
+   "gaps": "Destroy page lists no full option table; apply options assumed to apply (page says it accepts most)."
+  },
+  "3g": {
+   "breakdowns": [
+    {
+     "title": "fmt command variants",
+     "block": 0,
+     "lang": "sh",
+     "items": [
+      {
+       "part": "terraform fmt",
+       "does": "Rewrites files in current dir only, prints names of changed files."
+      },
+      {
+       "part": "terraform fmt -recursive",
+       "does": "Also processes subdirectories."
+      },
+      {
+       "part": "terraform fmt -check -recursive    # CI gate",
+       "does": "Does not write; lists unformatted files; exit 0 if formatted, non-zero otherwise."
+      },
+      {
+       "part": "terraform fmt -diff -write=false",
+       "does": "Show diffs only, don't overwrite."
+      },
+      {
+       "part": "cat main.tf | terraform fmt -",
+       "does": "Reads stdin (-), prints formatted result to stdout; write is implied false."
+      }
+     ]
+    },
+    {
+     "title": "fmt output",
+     "block": 1,
+     "lang": "out",
+     "items": [
+      {
+       "part": "main.tf",
+       "does": "Lists files that were (or needed to be) reformatted."
+      },
+      {
+       "part": "modules/net/main.tf",
+       "does": "Subdirectory file, shown with -recursive."
+      }
+     ]
+    }
+   ],
+   "options": [
+    {
+     "title": "terraform fmt: all options",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "-list=false",
+       "Do not list files with formatting inconsistencies.",
+       "listing on",
+       ""
+      ],
+      [
+       "-write=false",
+       "Do not overwrite files.",
+       "write on",
+       "Implied by -check or stdin."
+      ],
+      [
+       "-diff",
+       "Display diffs of changes.",
+       "off",
+       ""
+      ],
+      [
+       "-check",
+       "Check if formatted; non-zero exit if not and list files.",
+       "off",
+       "CI gate; no writes."
+      ],
+      [
+       "-no-color",
+       "No color.",
+       "",
+       ""
+      ],
+      [
+       "-recursive",
+       "Process subdirectories.",
+       "current dir only",
+       ""
+      ],
+      [
+       "-",
+       "Read stdin.",
+       "",
+       "Output to stdout."
+      ],
+      [
+       "TARGET",
+       "Directory or file; none = current dir.",
+       "",
+       ""
+      ]
+     ]
+    },
+    {
+     "title": "fmt behavior",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "Opinionated",
+       "Subset of style conventions; no customization.",
+       "",
+       "Run after upgrades."
+      ],
+      [
+       "Exit codes",
+       "0 formatted with -check; otherwise non-zero.",
+       "",
+       ""
+      ]
+     ]
+    }
+   ],
+   "diagrams": [],
+   "gaps": "File extensions processed (.tf, .tfvars, .tftest.hcl) not named on 1.12 fmt page."
+  }
+ }
+}

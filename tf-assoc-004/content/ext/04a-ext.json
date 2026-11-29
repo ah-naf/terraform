@@ -1,0 +1,1032 @@
+{
+ "subs": {
+  "4a": {
+   "breakdowns": [
+    {
+     "title": "Data source feeding a managed resource",
+     "block": 0,
+     "lang": "hcl",
+     "items": [
+      {
+       "part": "data \"aws_ami\" \"web\" {",
+       "does": "Data block: type \"aws_ami\" (provider prefix aws = hashicorp/aws) + local name \"web\". Read-only lookup; Terraform never creates/changes/destroys it. Address: data.aws_ami.web."
+      },
+      {
+       "part": "most_recent = true",
+       "does": "Provider-defined argument: if several AMIs match, return the newest. Without it multiple matches cause an error."
+      },
+      {
+       "part": "owners = [\"amazon\"]",
+       "does": "Provider-defined query filter limiting AMIs to those owned by Amazon."
+      },
+      {
+       "part": "filter { name = ... values = [...] }",
+       "does": "Nested block (provider-defined) narrowing the search. name = \"name\" matches the AMI name attribute; values is a list with wildcard pattern."
+      },
+      {
+       "part": "lifecycle { postcondition { ... } }",
+       "does": "Data blocks support lifecycle with only precondition/postcondition (no create_before_destroy etc.). Postcondition is checked after the data is read."
+      },
+      {
+       "part": "condition = self.architecture == \"x86_64\"",
+       "does": "Must evaluate to true. self refers to the data object itself and is only allowed inside postcondition (and provisioner/connection)."
+      },
+      {
+       "part": "error_message = \"AMI must be x86_64.\"",
+       "does": "Message shown if condition is false; plan/apply fails."
+      },
+      {
+       "part": "resource \"aws_instance\" \"web\" {",
+       "does": "Resource block: managed object; Terraform creates, updates, destroys it and records it in state. Address aws_instance.web. Same local name \"web\" as the data block is fine: different block types have separate namespaces."
+      },
+      {
+       "part": "ami = data.aws_ami.web.id",
+       "does": "Reference data.<TYPE>.<NAME>.<ATTR>. Creates an implicit dependency: lookup happens before the instance. Data source with all-known args is read during plan; if args depend on unknown values, the read is deferred to apply."
+      },
+      {
+       "part": "instance_type = \"t3.micro\"",
+       "does": "Required argument of aws_instance; changing it usually updates in place or replaces, per provider."
+      }
+     ]
+    }
+   ],
+   "options": [
+    {
+     "title": "Resource block: syntax and arguments",
+     "headers": [
+      "Argument",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "resource \"TYPE\" \"NAME\" {}",
+       "Two labels: type (provider prefix + resource name) and local name",
+       "Type+name pair must be unique within a module",
+       "Address TYPE.NAME; local name is not the cloud name"
+      ],
+      [
+       "provider-defined arguments",
+       "Configure the real object",
+       "Per provider schema; required vs optional",
+       "Required ones must be set or validate fails"
+      ],
+      [
+       "count",
+       "Create N instances indexed 0..N-1",
+       "Whole number; may not be used with for_each",
+       "Address aws_x.y[0]; refer with count.index; value must be known at plan"
+      ],
+      [
+       "for_each",
+       "One instance per map key / set element",
+       "Map or set of strings; not with count",
+       "Address aws_x.y[\"key\"]; each.key / each.value; keys must be known at plan, cannot be sensitive"
+      ],
+      [
+       "provider",
+       "Select a non-default provider configuration",
+       "provider = aws.alias (unquoted reference)",
+       "Needed for aliased/multi-region providers"
+      ],
+      [
+       "depends_on",
+       "Explicit dependency for hidden dependencies",
+       "List of references to resources/modules (no expressions)",
+       "Use only when no reference exists"
+      ],
+      [
+       "lifecycle",
+       "Customize create/update/destroy behavior",
+       "Nested block, see lifecycle table",
+       "Literal values only (no variables) for most args"
+      ],
+      [
+       "provisioner / connection",
+       "Run scripts on creation/destruction",
+       "Nested blocks; when = create|destroy, on_failure = continue|fail",
+       "Last resort per HashiCorp; connection configures ssh/winrm"
+      ],
+      [
+       "timeouts",
+       "Per-operation time limits",
+       "Nested block; keys create/update/delete defined by provider (e.g. \"30m\")",
+       "Not a core meta-argument; only if provider schema supports it"
+      ],
+      [
+       "Nested blocks (e.g. ingress {})",
+       "Provider-defined repeatable config blocks",
+       "Can be generated with dynamic blocks",
+       "Not arguments: use block syntax, no ="
+      ]
+     ]
+    },
+    {
+     "title": "lifecycle arguments (resource)",
+     "headers": [
+      "Argument",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "create_before_destroy",
+       "Create replacement first, then destroy old object",
+       "bool; default false",
+       "Fails if names must be unique; propagates to dependencies"
+      ],
+      [
+       "prevent_destroy",
+       "Error on any plan that would destroy the resource",
+       "bool; default false",
+       "Also makes terraform destroy error; deleting the block from config bypasses it"
+      ],
+      [
+       "ignore_changes",
+       "Ignore drift/changes on listed attributes",
+       "List of attribute refs, or the keyword all",
+       "Not applied on create; literal references only"
+      ],
+      [
+       "replace_triggered_by",
+       "Replace this resource when referenced resource/attribute changes",
+       "List of resource or attribute references (1.2+)",
+       "Only references to resources; count/for_each instance refs allowed"
+      ],
+      [
+       "precondition",
+       "Check assumptions before the resource is evaluated",
+       "Nested block: condition, error_message (1.2+)",
+       "Failing blocks plan/apply"
+      ],
+      [
+       "postcondition",
+       "Check guarantees after the resource is created/read",
+       "Nested block: condition, error_message; may use self (1.2+)",
+       "Failing blocks apply"
+      ]
+     ]
+    },
+    {
+     "title": "Data block: syntax and arguments",
+     "headers": [
+      "Argument",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "data \"TYPE\" \"NAME\" {}",
+       "Read-only query of existing info",
+       "Address data.TYPE.NAME",
+       "Never creates or destroys infrastructure"
+      ],
+      [
+       "provider-defined arguments",
+       "Query/search constraints",
+       "Per provider schema",
+       "Result attributes read like resource attributes"
+      ],
+      [
+       "count / for_each",
+       "Multiple data instances",
+       "Same rules as resources",
+       "Addresses data.T.N[0] / [\"k\"]"
+      ],
+      [
+       "provider",
+       "Select provider configuration",
+       "provider = aws.alias",
+       "Same as resources"
+      ],
+      [
+       "depends_on",
+       "Defer read until dependencies are applied",
+       "List of references",
+       "Read is deferred to apply when depends_on has pending changes; data results are then unknown during plan"
+      ],
+      [
+       "lifecycle",
+       "precondition / postcondition only",
+       "Nested block",
+       "No create_before_destroy/prevent_destroy/ignore_changes for data"
+      ],
+      [
+       "timeouts",
+       "Provider-specific read timeout",
+       "Where supported",
+       "Provider-defined"
+      ]
+     ]
+    },
+    {
+     "title": "Resource vs data behavior",
+     "headers": [
+      "Aspect",
+      "Resource",
+      "Data source",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "Purpose",
+       "Manage lifecycle (CRUD)",
+       "Read existing info",
+       "data = read-only"
+      ],
+      [
+       "Address prefix",
+       "TYPE.NAME",
+       "data.TYPE.NAME",
+       "Missing data. prefix is a common mistake"
+      ],
+      [
+       "Stored in state",
+       "Yes",
+       "Yes (as data mode)",
+       "Refreshed each plan"
+      ],
+      [
+       "When read",
+       "Created/updated on apply",
+       "At plan if args known; deferred to apply if args unknown or depends_on pending",
+       "Unknown values show (known after apply)"
+      ],
+      [
+       "terraform destroy",
+       "Destroyed",
+       "Nothing to destroy",
+       "Removed from state only"
+      ],
+      [
+       "Supports lifecycle meta args",
+       "All",
+       "Only pre/postcondition",
+       ""
+      ]
+     ]
+    }
+   ],
+   "diagrams": [],
+   "gaps": "Doc pages not fetched live in this run; content written from Terraform 1.12 docs knowledge. Provisioner/timeouts details are provider/feature-specific. prevent_destroy cell wording should be re-checked: it blocks plans that destroy the resource, including terraform destroy."
+  },
+  "4b": {
+   "breakdowns": [
+    {
+     "title": "Cross-resource references and splat",
+     "block": 0,
+     "lang": "hcl",
+     "items": [
+      {
+       "part": "resource \"aws_vpc\" \"main\" { cidr_block = \"10.0.0.0/16\" }",
+       "does": "Single-line block (allowed only for one argument). Defines VPC main; cidr_block is a plain literal string."
+      },
+      {
+       "part": "count = 2",
+       "does": "Meta-argument: two subnet instances, aws_subnet.s[0] and aws_subnet.s[1]. Resource becomes a list when referenced."
+      },
+      {
+       "part": "vpc_id = aws_vpc.main.id",
+       "does": "Reference TYPE.NAME.ATTRIBUTE. id is a computed attribute known after apply. Creates an implicit dependency: VPC is created first and destroyed last."
+      },
+      {
+       "part": "cidrsubnet(aws_vpc.main.cidr_block, 8, count.index)",
+       "does": "Built-in function: adds 8 bits to the /16 prefix (gives /24) and uses netnum = count.index, so subnet 0 is 10.0.0.0/24, subnet 1 is 10.0.1.0/24. count.index is the 0-based instance index (only valid in a block using count)."
+      },
+      {
+       "part": "output \"subnet_ids\" { value = aws_subnet.s[*].id }",
+       "does": "Splat expression: [*] collects .id from every instance into a list of IDs. Equivalent to [for x in aws_subnet.s : x.id]. Works on lists/count; for for_each resources (maps) use values() or a for expression."
+      }
+     ]
+    },
+    {
+     "title": "Resource addresses in CLI",
+     "block": 1,
+     "lang": "sh",
+     "items": [
+      {
+       "part": "terraform state show 'aws_instance.web[3]'",
+       "does": "Address with index: the 4th instance created by count. Quote it so the shell does not expand [] globbing."
+      },
+      {
+       "part": "terraform plan -target='module.app[\"blue\"].aws_instance.web[\"a\"]'",
+       "does": "Full address: module.app instance keyed \"blue\" (module for_each), then resource instance keyed \"a\" (resource for_each). Prefix module.NAME[...] repeats per nesting level. -target limits plan to that object plus its dependencies; exceptional use only."
+      }
+     ]
+    }
+   ],
+   "options": [
+    {
+     "title": "Reference forms (expressions)",
+     "headers": [
+      "Form",
+      "What it refers to",
+      "Example",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "TYPE.NAME",
+       "Managed resource object (or list/map of instances)",
+       "aws_instance.web.id",
+       "No prefix for resources"
+      ],
+      [
+       "TYPE.NAME[N]",
+       "count instance",
+       "aws_instance.web[0].id",
+       "0-based"
+      ],
+      [
+       "TYPE.NAME[\"KEY\"]",
+       "for_each instance",
+       "aws_instance.web[\"a\"].id",
+       "Key from map key / set element"
+      ],
+      [
+       "data.TYPE.NAME",
+       "Data source",
+       "data.aws_ami.web.id",
+       "data. prefix required"
+      ],
+      [
+       "var.NAME",
+       "Input variable",
+       "var.region",
+       "Not variable."
+      ],
+      [
+       "local.NAME",
+       "Local value",
+       "local.name_prefix",
+       "Singular local, not locals."
+      ],
+      [
+       "module.NAME.OUTPUT",
+       "Child module output",
+       "module.vpc.vpc_id",
+       "Only declared outputs visible"
+      ],
+      [
+       "module.NAME[KEY]",
+       "Module with count/for_each",
+       "module.app[\"blue\"].url",
+       ""
+      ],
+      [
+       "each.key / each.value",
+       "Current for_each instance",
+       "each.value.name",
+       "Only inside blocks using for_each"
+      ],
+      [
+       "count.index",
+       "Current count index",
+       "count.index",
+       "Only inside blocks using count"
+      ],
+      [
+       "self",
+       "The object itself",
+       "self.public_ip",
+       "Only in provisioner, connection and postcondition blocks of the same object"
+      ],
+      [
+       "path.module",
+       "Directory of the current module",
+       "path.module",
+       "Use for module-relative files"
+      ],
+      [
+       "path.root",
+       "Directory of the root module",
+       "path.root",
+       ""
+      ],
+      [
+       "path.cwd",
+       "Directory where terraform was run",
+       "path.cwd",
+       "Usually same as root unless -chdir; deprecated-style use is discouraged"
+      ],
+      [
+       "terraform.workspace",
+       "Current workspace name",
+       "terraform.workspace",
+       "Default workspace is \"default\""
+      ],
+      [
+       "Splat [*]",
+       "Collect attribute from all list elements",
+       "aws_subnet.s[*].id",
+       "Legacy .* also exists; [*] on single value yields list of one"
+      ],
+      [
+       "Index [N] / [\"k\"]",
+       "Element of list/tuple or map/object",
+       "var.list[0]",
+       "Out of range is an error"
+      ],
+      [
+       "Attribute .attr",
+       "Object/resource attribute",
+       "aws_vpc.main.cidr_block",
+       ""
+      ],
+      [
+       "Named values summary",
+       "Only those above exist; no global variables",
+       "",
+       ""
+      ]
+     ]
+    },
+    {
+     "title": "Resource address forms (CLI)",
+     "headers": [
+      "Form",
+      "Meaning",
+      "Example",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "TYPE.NAME",
+       "Resource, all instances",
+       "aws_instance.web",
+       "Targets all instances if count/for_each"
+      ],
+      [
+       "TYPE.NAME[N]",
+       "count instance N",
+       "aws_instance.web[0]",
+       "Quote in shell"
+      ],
+      [
+       "TYPE.NAME[\"KEY\"]",
+       "for_each instance",
+       "aws_instance.web[\"a\"]",
+       "Escape quotes per shell"
+      ],
+      [
+       "data.TYPE.NAME",
+       "Data resource",
+       "data.aws_ami.web",
+       ""
+      ],
+      [
+       "module.NAME.TYPE.NAME",
+       "Resource in child module",
+       "module.app.aws_instance.web",
+       ""
+      ],
+      [
+       "module.NAME[N|\"K\"].TYPE.NAME",
+       "Module instance with count/for_each",
+       "module.app[\"blue\"].aws_instance.web",
+       ""
+      ],
+      [
+       "module.A.module.B.TYPE.NAME",
+       "Nested modules",
+       "",
+       ""
+      ],
+      [
+       "Used by",
+       "state show/mv/rm, -target, -replace, import, taint",
+       "",
+       ""
+      ]
+     ]
+    }
+   ],
+   "diagrams": [],
+   "gaps": "Doc pages not fetched live; written from Terraform 1.12 knowledge. Remove unverified row terraform.applying if not needed. self is permitted in provisioner, connection and condition blocks."
+  },
+  "4c": {
+   "breakdowns": [
+    {
+     "title": "variable, locals, output",
+     "block": 0,
+     "lang": "hcl",
+     "items": [
+      {
+       "part": "variable \"instance_type\" {",
+       "does": "Declares input variable var.instance_type; root module values come from CLI/files/env, child modules from module arguments."
+      },
+      {
+       "part": "type = string",
+       "does": "Type constraint; supplied value converted if possible, else error. Omitted = any."
+      },
+      {
+       "part": "description = \"EC2 instance type\"",
+       "does": "Documentation; shown in prompts and registry docs."
+      },
+      {
+       "part": "default = \"t3.micro\"",
+       "does": "Makes variable optional. Without default Terraform prompts (or errors with -input=false)."
+      },
+      {
+       "part": "nullable = false",
+       "does": "Null cannot be passed; null falls back to default. Default true."
+      },
+      {
+       "part": "validation { ... }",
+       "does": "Custom rule; multiple allowed. Condition may reference only this variable (1.9+: other values too)."
+      },
+      {
+       "part": "condition = can(regex(\"^t3\\\\.\", var.instance_type))",
+       "does": "regex errors on no match; can() turns the error into false. Escaped backslash because HCL string."
+      },
+      {
+       "part": "error_message = \"Use a t3 instance type.\"",
+       "does": "Shown when condition is false; should end with period or question mark."
+      },
+      {
+       "part": "locals { name_prefix = \"${var.project}-${terraform.workspace}\" }",
+       "does": "Named expression for reuse; interpolation builds a string; terraform.workspace is the current workspace. Not settable from outside; referenced as local.name_prefix."
+      },
+      {
+       "part": "output \"web_ip\" {",
+       "does": "Exposes a value after apply, printed by CLI and readable via terraform output; child module outputs are the only way to pass values up."
+      },
+      {
+       "part": "value = aws_instance.web.public_ip",
+       "does": "Required. Expression evaluated after apply; creates dependency."
+      },
+      {
+       "part": "description = \"Public IP of the web server\"",
+       "does": "Optional documentation."
+      }
+     ]
+    },
+    {
+     "title": "Setting values and reading outputs",
+     "block": 1,
+     "lang": "sh",
+     "items": [
+      {
+       "part": "-var 'instance_type=t3.small'",
+       "does": "Command-line value; highest precedence among user sources. Repeatable."
+      },
+      {
+       "part": "-var-file=prod.tfvars",
+       "does": "Load values from a file explicitly; later -var/-var-file win by order."
+      },
+      {
+       "part": "export TF_VAR_instance_type=t3.small",
+       "does": "Env var TF_VAR_<name>; lowest precedence of the manual sources. Name case-sensitive."
+      },
+      {
+       "part": "terraform output -raw web_ip",
+       "does": "Prints raw string value without quotes/newline; only for string/number/bool."
+      },
+      {
+       "part": "terraform output -json",
+       "does": "All outputs as JSON; sensitive values shown in plain text."
+      }
+     ]
+    }
+   ],
+   "options": [
+    {
+     "title": "variable block arguments",
+     "headers": [
+      "Argument",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "type",
+       "Type constraint",
+       "Any type expression; default any",
+       "Converts values when possible"
+      ],
+      [
+       "default",
+       "Default value; makes var optional",
+       "Must match type; literal only",
+       "No expressions or references to other vars"
+      ],
+      [
+       "description",
+       "Documentation string",
+       "string",
+       "Optional"
+      ],
+      [
+       "validation",
+       "Custom condition rules",
+       "Blocks with condition and error_message; repeatable",
+       "Evaluated on input; can() helps"
+      ],
+      [
+       "sensitive",
+       "Redact value in CLI output",
+       "bool; default false",
+       "Still stored in state in plain text"
+      ],
+      [
+       "nullable",
+       "Whether null is allowed",
+       "bool; default true",
+       "false means null uses default"
+      ],
+      [
+       "ephemeral",
+       "Value not persisted to plan/state (1.10+)",
+       "bool; default false",
+       "Only usable in ephemeral contexts; label as 1.10+"
+      ]
+     ]
+    },
+    {
+     "title": "Ways to set variable values (precedence, low to high)",
+     "headers": [
+      "Source",
+      "How",
+      "Order",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "Default value",
+       "default in block",
+       "1 (lowest)",
+       ""
+      ],
+      [
+       "Environment variable",
+       "TF_VAR_name",
+       "2",
+       "Complex types as HCL/JSON string"
+      ],
+      [
+       "terraform.tfvars",
+       "Auto-loaded",
+       "3",
+       ""
+      ],
+      [
+       "terraform.tfvars.json",
+       "Auto-loaded",
+       "4",
+       ""
+      ],
+      [
+       "*.auto.tfvars / *.auto.tfvars.json",
+       "Auto-loaded in lexical order",
+       "5",
+       ""
+      ],
+      [
+       "-var and -var-file",
+       "CLI, in order given",
+       "6 (highest)",
+       "Later flags override earlier"
+      ],
+      [
+       "Prompt",
+       "Interactive if value still missing",
+       "fallback",
+       "Disabled by -input=false"
+      ],
+      [
+       "HCP Terraform workspace variables",
+       "Variables set in workspace",
+       "6 (same level as -var/-var-file)",
+       ""
+      ]
+     ]
+    },
+    {
+     "title": "output block arguments",
+     "headers": [
+      "Argument",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "value",
+       "Expression to export",
+       "Required",
+       "Any type"
+      ],
+      [
+       "description",
+       "Documentation",
+       "string",
+       ""
+      ],
+      [
+       "sensitive",
+       "Redact from CLI output",
+       "bool; default false",
+       "Still in state; output -json shows it"
+      ],
+      [
+       "depends_on",
+       "Explicit dependencies",
+       "list of refs",
+       "Rarely needed"
+      ],
+      [
+       "precondition",
+       "Check before evaluating",
+       "block with condition, error_message (1.2+)",
+       ""
+      ],
+      [
+       "ephemeral",
+       "Not stored in state (1.10+)",
+       "bool",
+       "Child modules only (not root); value must come from an ephemeral context"
+      ]
+     ]
+    },
+    {
+     "title": "locals",
+     "headers": [
+      "Item",
+      "What it does",
+      "Syntax",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "locals {}",
+       "Declares named values",
+       "locals { a = 1 }",
+       "Block is plural, reference is local.a"
+      ],
+      [
+       "Expressions",
+       "May reference vars, resources, other locals",
+       "local.b = local.a + 1",
+       "No circular references"
+      ],
+      [
+       "Scope",
+       "Module-local only",
+       "",
+       "Not visible to child modules or outputs of others"
+      ],
+      [
+       "Use",
+       "Avoid repeating expressions",
+       "",
+       "Do not overuse"
+      ]
+     ]
+    },
+    {
+     "title": "terraform output flags",
+     "headers": [
+      "Flag",
+      "What it does",
+      "Values",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "NAME",
+       "Show one output",
+       "name",
+       "Without name shows all"
+      ],
+      [
+       "-raw",
+       "Raw string",
+       "string/number/bool only",
+       "Good for scripts"
+      ],
+      [
+       "-json",
+       "JSON output",
+       "",
+       "Shows sensitive values"
+      ],
+      [
+       "-no-color",
+       "No colors",
+       "",
+       ""
+      ],
+      [
+       "-state=path",
+       "State file path",
+       "",
+       "Local backend only (legacy)"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [],
+   "gaps": "Doc pages not fetched live; ephemeral (1.10+) details, output deprecated and cross-variable validation (1.9+) are from memory; verify before relying on them. | Unconfirmed in 1.12 docs: Validation condition may reference other variables since 1.9: not stated on the 1.12 variable block or variables pages (claim is believed correct, left as is)"
+  },
+  "4d": {
+   "breakdowns": [
+    {
+     "title": "Complex type constraints",
+     "block": 0,
+     "lang": "hcl",
+     "items": [
+      {
+       "part": "type = list(object({",
+       "does": "Ordered sequence of identical element type; element type is an object. Index with [0]."
+      },
+      {
+       "part": "name = string",
+       "does": "Required attribute of the object; missing raises an error."
+      },
+      {
+       "part": "acl = optional(string, \"private\")",
+       "does": "optional(type, default): may be omitted; default used when absent or null. Without second arg, omitted becomes null."
+      },
+      {
+       "part": "website = optional(object({ index = optional(string, \"index.html\") }))",
+       "does": "Optional nested object; null if omitted. Inner defaults apply only if the object is supplied."
+      },
+      {
+       "part": "variable \"zones\" { type = tuple([string, number, bool]) }",
+       "does": "Fixed-length sequence where each position has its own type; wrong length or type errors."
+      },
+      {
+       "part": "variable \"tags\" { type = map(string) }",
+       "does": "Keys are strings; all values same type string; unknown keys allowed."
+      },
+      {
+       "part": "variable \"ids\" { type = set(string) }",
+       "does": "Unordered unique values; no indexes. Duplicates removed."
+      }
+     ]
+    }
+   ],
+   "options": [
+    {
+     "title": "Type constraints",
+     "headers": [
+      "Type",
+      "What it is",
+      "Example",
+      "Conversion note"
+     ],
+     "rows": [
+      [
+       "string",
+       "Unicode text",
+       "\"hi\"",
+       "number/bool convert to string (\"1\", \"true\")"
+      ],
+      [
+       "number",
+       "Numeric",
+       "15",
+       "\"15\" converts to 15"
+      ],
+      [
+       "bool",
+       "true/false",
+       "true",
+       "\"true\"/\"false\" convert"
+      ],
+      [
+       "list(T)",
+       "Ordered, same type",
+       "list(string)",
+       "tuple/set convert to list; sets sorted"
+      ],
+      [
+       "set(T)",
+       "Unordered unique",
+       "set(string)",
+       "list converts to set; order lost"
+      ],
+      [
+       "map(T)",
+       "Key string, values same type",
+       "map(number)",
+       "object converts to map if attrs share a type"
+      ],
+      [
+       "object({a=T,...})",
+       "Named attributes with own types",
+       "object({n=string,p=number})",
+       "Extra attributes dropped on conversion; missing required error"
+      ],
+      [
+       "tuple([T,...])",
+       "Fixed-length, per-position types",
+       "tuple([string,number])",
+       "list converts if length and types match"
+      ],
+      [
+       "any",
+       "Unknown type, inferred",
+       "any",
+       "Placeholder resolved to one concrete type"
+      ],
+      [
+       "optional(T)",
+       "Object attribute may be omitted (null)",
+       "optional(string)",
+       "Only inside object()"
+      ],
+      [
+       "optional(T, default)",
+       "Omitted/null becomes default",
+       "optional(string,\"x\")",
+       "Default must convert to T"
+      ],
+      [
+       "null",
+       "Absence of value",
+       "null",
+       "Unset arg; default applies"
+      ]
+     ]
+    },
+    {
+     "title": "Collection vs structural",
+     "headers": [
+      "Kind",
+      "Types",
+      "Rule",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "Collection",
+       "list, set, map",
+       "All elements same type",
+       "Type is parameterized: list(string)"
+      ],
+      [
+       "Structural",
+       "object, tuple",
+       "Elements may differ",
+       "Schema fixed by constraint"
+      ],
+      [
+       "Primitive",
+       "string, number, bool",
+       "Single value",
+       ""
+      ],
+      [
+       "Conversion",
+       "Implicit when possible",
+       "If not convertible: error",
+       "Terraform converts, e.g. number 5 -> \"5\""
+      ]
+     ]
+    },
+    {
+     "title": "Accessing values",
+     "headers": [
+      "Value",
+      "Syntax",
+      "Example",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "list/tuple",
+       "[index]",
+       "var.l[0]",
+       "0-based"
+      ],
+      [
+       "map/object",
+       ".key or [\"key\"]",
+       "var.m[\"k\"]",
+       "Use [] for odd keys"
+      ],
+      [
+       "set",
+       "Convert with tolist",
+       "tolist(var.s)[0]",
+       "Cannot index sets"
+      ],
+      [
+       "All elements",
+       "for / splat",
+       "[for b in var.buckets : b.name]",
+       ""
+      ]
+     ]
+    }
+   ],
+   "diagrams": [],
+   "gaps": "Doc pages not fetched live; written from Terraform 1.12 knowledge."
+  }
+ }
+}

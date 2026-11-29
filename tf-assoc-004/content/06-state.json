@@ -1,0 +1,933 @@
+{
+ "objective": 6,
+ "title": "Terraform state management",
+ "subs": [
+  {
+   "id": "6a",
+   "title": "Describe the local backend",
+   "new": false,
+   "docs": [
+    {
+     "title": "Backend block configuration",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/backend"
+    },
+    {
+     "title": "Backend type: local",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/backend/local"
+    },
+    {
+     "title": "Init tutorial",
+     "url": "https://developer.hashicorp.com/terraform/tutorials/cli/init"
+    }
+   ],
+   "concept": "<p>A <strong>backend</strong> decides where state is stored and where operations run. With no backend configured Terraform uses <code>local</code>: state is a JSON file (<code>terraform.tfstate</code>) on disk in the root module directory. The local backend is classed as <em>enhanced</em>, locks state through system (OS) APIs, and runs operations on your machine.</p>\n<h4>Local backend arguments</h4>\n<ul><li><code>path</code> (optional): state file path; default <code>terraform.tfstate</code> relative to the root module.</li><li><code>workspace_dir</code> (optional): where non-default workspace states go (default value not given on the doc page).</li></ul>\n<h4>Legacy CLI options (local or no backend only)</h4>\n<ul><li><code>-state=FILE</code> overrides the file read; <code>-state-out=FILE</code> overrides the file written (if only <code>-state</code> is given, that file is overwritten); <code>-backup=FILE</code> overrides the backup name; <code>-backup=-</code> disables backups.</li><li>Docs discourage them for new systems; use a shared remote backend. They have no effect with other backend types. Using all three makes the workspace name stop affecting filenames.</li></ul>\n<h4>Related facts</h4>\n<ul><li>State is JSON; do not hand-edit it, use <code>terraform state</code> commands. For tooling use <code>terraform show -json</code> or <code>terraform output -json</code> instead of parsing the file.</li><li><code>terraform init</code> creates the local <code>.terraform/</code> directory (caches backend config; may contain credentials; keep out of Git).</li><li>Another config can read local state via <code>data \"terraform_remote_state\"</code> with <code>backend = \"local\"</code>.</li></ul>\n<div class=\"callout warn\">State can hold secrets in plain text. A local state file is unencrypted, unshared and unversioned by Terraform: fine for learning, poor for teams.</div>",
+   "terms": [
+    {
+     "term": "Backend",
+     "def": "Mechanism that stores state and (optionally) provides locking; configured in the terraform block."
+    },
+    {
+     "term": "local backend",
+     "def": "Default; state in terraform.tfstate on disk, OS-API locking, operations run locally."
+    },
+    {
+     "term": "Enhanced backend",
+     "def": "Doc classification for local: it can also perform operations, not only store state."
+    },
+    {
+     "term": ".terraform/",
+     "def": "Directory created by init holding cached backend config and providers; do not commit."
+    },
+    {
+     "term": "terraform.tfstate",
+     "def": "Default state file (JSON snapshot mapping config to real objects)."
+    },
+    {
+     "term": "-backup=-",
+     "def": "Legacy local-backend option value that disables backup file creation."
+    }
+   ],
+   "syntax": "<pre><code class=\"lang-hcl\">terraform {\n  backend \"local\" {\n    path = \"relative/path/to/terraform.tfstate\"\n  }\n}\n\ndata \"terraform_remote_state\" \"net\" {\n  backend = \"local\"\n  config = {\n    path = \"${path.module}/../net/terraform.tfstate\"\n  }\n}</code></pre>",
+   "commands": [
+    {
+     "cmd": "terraform init",
+     "desc": "Initialize backend (local if none declared) and create .terraform/."
+    },
+    {
+     "cmd": "terraform state pull",
+     "desc": "Print current state JSON to stdout; also the recommended backup step."
+    },
+    {
+     "cmd": "terraform show -json",
+     "desc": "Machine-readable state/plan; preferred over parsing the file."
+    },
+    {
+     "cmd": "terraform plan -state=other.tfstate",
+     "desc": "Legacy local-only override of the state file read."
+    }
+   ],
+   "tips": [
+    "No backend block = local backend. Default file <code>terraform.tfstate</code> in the root module directory.",
+    "State holds sensitive values in plain text even if marked <code>sensitive</code> in config; protect the file.",
+    "Legacy <code>-state/-state-out/-backup</code> only work with local or no backend.",
+    "Never commit <code>terraform.tfstate</code> or <code>.terraform/</code> to Git.",
+    "Backup file naming (<code>terraform.tfstate.backup</code>) is not described on the fetched v1.12 pages; widely known but verify in your lab."
+   ],
+   "tables": [
+    {
+     "caption": "Local vs remote backend",
+     "headers": [
+      "Aspect",
+      "local",
+      "remote (e.g. s3)"
+     ],
+     "rows": [
+      [
+       "State location",
+       "File on disk",
+       "Remote storage service"
+      ],
+      [
+       "Locking",
+       "OS system APIs",
+       "Backend-dependent (s3: use_lockfile)"
+      ],
+      [
+       "Team sharing",
+       "No (single machine)",
+       "Yes"
+      ],
+      [
+       "Default",
+       "Yes (no block)",
+       "No, must declare backend block"
+      ],
+      [
+       "Disk persistence",
+       "Always",
+       "Not persisted locally except on unrecoverable write error"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "caption": "State and backend flow: init reads the backend block; state lives in the chosen backend; operations lock, read, write.",
+     "svg": "<svg viewBox=\"0 0 640 200\" role=\"img\" aria-label=\"State and backend flow\" font-family=\"inherit\" font-size=\"13\"><defs><marker id=\"a\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0,0L10,5L0,10z\" fill=\"var(--accent)\"/></marker></defs><rect x=\"10\" y=\"70\" width=\"110\" height=\"50\" rx=\"6\" fill=\"var(--surface)\" stroke=\"var(--line)\"/><text x=\"65.0\" y=\"91.0\" text-anchor=\"middle\" fill=\"var(--ink)\">terraform.</text><text x=\"65.0\" y=\"107.0\" text-anchor=\"middle\" fill=\"var(--ink)\">backend block</text><line x1=\"120\" y1=\"95\" x2=\"170\" y2=\"95\" stroke=\"var(--accent)\" stroke-width=\"2\" marker-end=\"url(#a)\"/><text x=\"145.0\" y=\"89.0\" text-anchor=\"middle\" fill=\"var(--muted)\" font-size=\"11\">init</text><rect x=\"170\" y=\"70\" width=\"120\" height=\"50\" rx=\"6\" fill=\"var(--surface)\" stroke=\"var(--line)\"/><text x=\"230.0\" y=\"91.0\" text-anchor=\"middle\" fill=\"var(--ink)\">.terraform/</text><text x=\"230.0\" y=\"107.0\" text-anchor=\"middle\" fill=\"var(--ink)\">(cached config)</text><rect x=\"350\" y=\"10\" width=\"130\" height=\"50\" rx=\"6\" fill=\"var(--surface)\" stroke=\"var(--line)\"/><text x=\"415.0\" y=\"31.0\" text-anchor=\"middle\" fill=\"var(--ink)\">Local backend</text><text x=\"415.0\" y=\"47.0\" text-anchor=\"middle\" fill=\"var(--ink)\">terraform.tfstate</text><rect x=\"350\" y=\"130\" width=\"130\" height=\"50\" rx=\"6\" fill=\"var(--surface)\" stroke=\"var(--line)\"/><text x=\"415.0\" y=\"151.0\" text-anchor=\"middle\" fill=\"var(--ink)\">Remote (s3, gcs...)</text><text x=\"415.0\" y=\"167.0\" text-anchor=\"middle\" fill=\"var(--ink)\">state object</text><line x1=\"290\" y1=\"85\" x2=\"350\" y2=\"40\" stroke=\"var(--accent)\" stroke-width=\"2\" marker-end=\"url(#a)\"/><line x1=\"290\" y1=\"105\" x2=\"350\" y2=\"155\" stroke=\"var(--accent)\" stroke-width=\"2\" marker-end=\"url(#a)\"/><rect x=\"520\" y=\"10\" width=\"110\" height=\"50\" rx=\"6\" fill=\"var(--surface)\" stroke=\"var(--line)\"/><text x=\"575.0\" y=\"31.0\" text-anchor=\"middle\" fill=\"var(--ink)\">CLI ops run</text><text x=\"575.0\" y=\"47.0\" text-anchor=\"middle\" fill=\"var(--ink)\">locally</text><rect x=\"520\" y=\"130\" width=\"110\" height=\"50\" rx=\"6\" fill=\"var(--surface)\" stroke=\"var(--line)\"/><text x=\"575.0\" y=\"151.0\" text-anchor=\"middle\" fill=\"var(--ink)\">lock + read/</text><text x=\"575.0\" y=\"167.0\" text-anchor=\"middle\" fill=\"var(--ink)\">write state</text><line x1=\"480\" y1=\"35\" x2=\"520\" y2=\"35\" stroke=\"var(--accent)\" stroke-width=\"2\" marker-end=\"url(#a)\"/><line x1=\"480\" y1=\"155\" x2=\"520\" y2=\"155\" stroke=\"var(--accent)\" stroke-width=\"2\" marker-end=\"url(#a)\"/></svg>"
+    }
+   ],
+   "questions": [
+    {
+     "type": "single",
+     "q": "A configuration has no backend block. Where is state stored after apply?",
+     "options": [
+      "HCP Terraform",
+      "terraform.tfstate in the root module directory",
+      "In .terraform/ only",
+      "In memory only"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Unconfigured means the local backend with terraform.tfstate in the root module directory."
+    },
+    {
+     "type": "tf",
+     "q": "The -state, -state-out and -backup CLI options work with any backend type.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "They are legacy options available only for local or no backend; no effect with others."
+    },
+    {
+     "type": "single",
+     "q": "How does the local backend lock state?",
+     "options": [
+      "DynamoDB table",
+      "Consul session",
+      "System APIs",
+      "It cannot lock"
+     ],
+     "answer": [
+      2
+     ],
+     "explain": "Local locking uses OS system APIs."
+    },
+    {
+     "type": "multi",
+     "q": "Which are arguments of the local backend? (Select all that apply — choose 2)",
+     "options": [
+      "path",
+      "workspace_dir",
+      "bucket",
+      "lock_table",
+      "key"
+     ],
+     "answer": [
+      0,
+      1
+     ],
+     "explain": "local takes path and workspace_dir; bucket/key are s3, lock_table is not a backend argument."
+    },
+    {
+     "type": "single",
+     "q": "Why should .terraform/ not be committed?",
+     "options": [
+      "It is huge",
+      "It may contain backend credentials",
+      "It holds the state lineage only",
+      "Git cannot store it"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Backend config is stored in plain text there and may include credentials."
+    }
+   ],
+   "flashcards": [
+    {
+     "front": "Default backend?",
+     "back": "local: terraform.tfstate in root module dir, OS-API locking."
+    },
+    {
+     "front": "local backend args",
+     "back": "path (default terraform.tfstate), workspace_dir."
+    },
+    {
+     "front": "-backup=-",
+     "back": "Legacy local option: disable backup file."
+    },
+    {
+     "front": "Preferred way to read state in tooling",
+     "back": "terraform show -json / terraform output -json, not parsing the file."
+    }
+   ],
+   "gaps": "Fetched pages do not give the default workspace_dir, the backup filename scheme (terraform.tfstate.backup), or terraform.tfstate.d; those are not asserted as doc facts."
+  },
+  {
+   "id": "6b",
+   "title": "Describe state locking",
+   "new": false,
+   "docs": [
+    {
+     "title": "Backends, state storage and locking",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/state/backends"
+    },
+    {
+     "title": "State locking",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/state/locking"
+    },
+    {
+     "title": "Backend type: s3",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/backend/s3"
+    }
+   ],
+   "concept": "<p><strong>Locking</strong> stops two runs from writing the same state at once. Terraform locks state automatically, silently, for every operation that could write state. If the lock cannot be acquired Terraform stops (it prints a status message only if acquiring takes unusually long). Not all backends support locking; each backend's page states whether it does. Locking is optional in the backend contract.</p>\n<h4>Flags and commands</h4>\n<ul><li><code>-lock=false</code> disables locking for most commands; docs advise against it.</li><li><code>terraform force-unlock LOCK_ID</code> releases a stuck lock when automatic unlock failed. The lock ID (printed in the error) acts as a nonce so the right lock is released. Only release your own lock: releasing someone else's allows multiple writers.</li><li><code>-lock-timeout</code> is not mentioned on the v1.12 locking page (gap).</li></ul>\n<h4>S3 locking (1.12 docs)</h4>\n<ul><li><code>use_lockfile = true</code> (default <code>false</code>): S3-native locking via a <code>&lt;key&gt;.tflock</code> object. Needs GetObject/PutObject/DeleteObject on that key.</li><li><code>dynamodb_table</code>: DynamoDB locking, <strong>deprecated</strong>, to be removed in a future minor version. Table needs partition key <code>LockID</code> (String); needs DescribeTable/GetItem/PutItem/DeleteItem.</li><li>To migrate, you can set both mechanisms at once.</li></ul>\n<h4>State storage side effects</h4>\n<ul><li>With a non-local backend state is not kept on disk, except if a write to the backend fails: Terraform then saves it locally and you must push it manually.</li><li><code>terraform state pull</code> prints remote state; <code>state push</code> overwrites it (dangerous). Push is blocked when lineage differs or the destination serial is higher; <code>-force</code> bypasses both.</li></ul>",
+   "terms": [
+    {
+     "term": "State lock",
+     "def": "Mutex on state held during operations that may write it."
+    },
+    {
+     "term": "Lock ID",
+     "def": "Unique ID printed on lock failure; required by force-unlock."
+    },
+    {
+     "term": "use_lockfile",
+     "def": "S3 backend arg enabling native S3 locking (.tflock object); default false."
+    },
+    {
+     "term": "dynamodb_table",
+     "def": "S3 backend arg for DynamoDB locking; deprecated in 1.12 docs."
+    },
+    {
+     "term": "Lineage",
+     "def": "Unique ID assigned when state is created; mismatch blocks push."
+    },
+    {
+     "term": "Serial",
+     "def": "Monotonically increasing state version; higher destination serial blocks push."
+    }
+   ],
+   "syntax": "<pre><code class=\"lang-hcl\">terraform {\n  backend \"s3\" {\n    bucket       = \"my-tf-state\"\n    key          = \"prod/terraform.tfstate\"\n    region       = \"us-east-1\"\n    use_lockfile = true      # S3-native lock (1.12 docs)\n    # dynamodb_table = \"tf-locks\"   # deprecated\n  }\n}</code></pre>\n<pre><code class=\"lang-out\">Error: Error acquiring the state lock\nLock Info:\n  ID:        f1b2c3d4-...</code></pre>",
+   "commands": [
+    {
+     "cmd": "terraform force-unlock LOCK_ID",
+     "desc": "Manually release a stuck lock; use only for your own lock."
+    },
+    {
+     "cmd": "terraform plan -lock=false",
+     "desc": "Skip locking (discouraged)."
+    },
+    {
+     "cmd": "terraform state push -force",
+     "desc": "Overwrite remote state bypassing lineage/serial checks; back up first with state pull."
+    }
+   ],
+   "tips": [
+    "Locking is automatic and silent; a failure stops the run.",
+    "<code>force-unlock</code> needs the lock ID; never use it on another user's active lock.",
+    "In 1.12 docs S3 <code>use_lockfile</code> is the native method and <code>dynamodb_table</code> is deprecated.",
+    "Not every backend supports locking; read the backend's page.",
+    "<code>-lock=false</code> is possible but discouraged.",
+    "Local backend locks with OS APIs; Consul with Consul APIs."
+   ],
+   "tables": [
+    {
+     "caption": "S3 locking options (1.12 docs)",
+     "headers": [
+      "Option",
+      "Mechanism",
+      "Status"
+     ],
+     "rows": [
+      [
+       "use_lockfile = true",
+       "S3 object &lt;key&gt;.tflock",
+       "Current, default false"
+      ],
+      [
+       "dynamodb_table",
+       "DynamoDB item, key LockID",
+       "Deprecated; removal in future minor"
+      ],
+      [
+       "Both set",
+       "Both locks taken",
+       "Allowed for migration"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "caption": "Lock sequence: B is rejected while A holds the lock, then succeeds after release.",
+     "svg": "<svg viewBox=\"0 0 640 230\" role=\"img\" aria-label=\"Lock sequence\" font-family=\"inherit\" font-size=\"13\"><defs><marker id=\"a\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0,0L10,5L0,10z\" fill=\"var(--accent)\"/></marker></defs><rect x=\"20\" y=\"10\" width=\"140\" height=\"36\" rx=\"6\" fill=\"var(--surface)\" stroke=\"var(--line)\"/><text x=\"90.0\" y=\"32.0\" text-anchor=\"middle\" fill=\"var(--ink)\">User A: apply</text><rect x=\"250\" y=\"10\" width=\"140\" height=\"36\" rx=\"6\" fill=\"var(--surface)\" stroke=\"var(--line)\"/><text x=\"320.0\" y=\"32.0\" text-anchor=\"middle\" fill=\"var(--ink)\">Backend lock</text><rect x=\"480\" y=\"10\" width=\"140\" height=\"36\" rx=\"6\" fill=\"var(--surface)\" stroke=\"var(--line)\"/><text x=\"550.0\" y=\"32.0\" text-anchor=\"middle\" fill=\"var(--ink)\">User B: plan</text><line x1=\"90\" y1=\"46\" x2=\"90\" y2=\"220\" stroke=\"var(--line)\"/><line x1=\"320\" y1=\"46\" x2=\"320\" y2=\"220\" stroke=\"var(--line)\"/><line x1=\"550\" y1=\"46\" x2=\"550\" y2=\"220\" stroke=\"var(--line)\"/><line x1=\"90\" y1=\"75\" x2=\"320\" y2=\"75\" stroke=\"var(--accent)\" stroke-width=\"2\" marker-end=\"url(#a)\"/><text x=\"205.0\" y=\"69.0\" text-anchor=\"middle\" fill=\"var(--muted)\" font-size=\"11\">1 acquire lock</text><line x1=\"550\" y1=\"110\" x2=\"320\" y2=\"110\" stroke=\"var(--accent)\" stroke-width=\"2\" marker-end=\"url(#a)\"/><text x=\"435.0\" y=\"104.0\" text-anchor=\"middle\" fill=\"var(--muted)\" font-size=\"11\">2 try lock</text><line x1=\"320\" y1=\"135\" x2=\"550\" y2=\"135\" stroke=\"var(--accent)\" stroke-width=\"2\" marker-end=\"url(#a)\"/><text x=\"435.0\" y=\"129.0\" text-anchor=\"middle\" fill=\"var(--muted)\" font-size=\"11\">3 error: lock ID, held</text><line x1=\"90\" y1=\"170\" x2=\"320\" y2=\"170\" stroke=\"var(--accent)\" stroke-width=\"2\" marker-end=\"url(#a)\"/><text x=\"205.0\" y=\"164.0\" text-anchor=\"middle\" fill=\"var(--muted)\" font-size=\"11\">4 write state, release</text><line x1=\"550\" y1=\"200\" x2=\"320\" y2=\"200\" stroke=\"var(--accent)\" stroke-width=\"2\" marker-end=\"url(#a)\"/><text x=\"435.0\" y=\"194.0\" text-anchor=\"middle\" fill=\"var(--muted)\" font-size=\"11\">5 retry: OK</text></svg>"
+    }
+   ],
+   "questions": [
+    {
+     "type": "single",
+     "q": "What does force-unlock require?",
+     "options": [
+      "The state serial",
+      "The lock ID",
+      "The workspace name",
+      "A saved plan"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "The lock ID printed on failure is required as a nonce."
+    },
+    {
+     "type": "tf",
+     "q": "Terraform prints a message each time it acquires a state lock.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Locking is automatic and silent; a message appears only if it takes long."
+    },
+    {
+     "type": "single",
+     "q": "Per 1.12 docs, which S3 argument enables native locking?",
+     "options": [
+      "dynamodb_table",
+      "use_lockfile",
+      "encrypt",
+      "lock_enabled"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "use_lockfile (default false) enables native S3 locking."
+    },
+    {
+     "type": "multi",
+     "q": "Which statements about locking are correct? (Select all that apply — choose 3)",
+     "options": [
+      "It happens for operations that could write state",
+      "-lock=false can disable it for most commands",
+      "All backends support it",
+      "Lock failure stops the operation",
+      "dynamodb_table is the recommended new method in 1.12"
+     ],
+     "answer": [
+      0,
+      1,
+      3
+     ],
+     "explain": "Not all backends lock; dynamodb_table is deprecated."
+    },
+    {
+     "type": "single",
+     "q": "A teammate's apply crashed and left a lock you know is dead. Best action?",
+     "options": [
+      "Delete the state file",
+      "terraform force-unlock with the lock ID",
+      "Use state push -force",
+      "Re-run with -lock=false forever"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "force-unlock with the ID releases it; confirm the owner is not running."
+    }
+   ],
+   "flashcards": [
+    {
+     "front": "Release a stuck lock",
+     "back": "terraform force-unlock LOCK_ID (own lock only)."
+    },
+    {
+     "front": "Disable locking",
+     "back": "-lock=false (discouraged)."
+    },
+    {
+     "front": "S3 native lock arg",
+     "back": "use_lockfile = true (.tflock object); DynamoDB deprecated."
+    },
+    {
+     "front": "DynamoDB lock table key",
+     "back": "LockID, type String."
+    },
+    {
+     "front": "state push blocked when",
+     "back": "Lineage differs or destination serial is higher (-force bypasses)."
+    }
+   ],
+   "gaps": "-lock-timeout not covered on the fetched locking page; not asserted. Per-backend lock support list not given in docs."
+  },
+  {
+   "id": "6c",
+   "title": "Configure remote state using the backend block",
+   "new": false,
+   "docs": [
+    {
+     "title": "Backend block configuration",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/backend"
+    },
+    {
+     "title": "Backends and state storage",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/state/backends"
+    },
+    {
+     "title": "init command",
+     "url": "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/init"
+    },
+    {
+     "title": "terraform_remote_state",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/state/remote-state-data"
+    },
+    {
+     "title": "CLI workspaces",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/state/workspaces"
+    },
+    {
+     "title": "Backend type: s3",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/backend/s3"
+    }
+   ],
+   "concept": "<h4>Backend block rules</h4>\n<ul><li>Lives inside the top-level <code>terraform</code> block; the label is the backend type.</li><li><strong>One</strong> backend block per configuration.</li><li>Cannot reference named values (variables, locals, data sources): no expressions, so values are literal.</li><li>Values in it cannot be referenced elsewhere.</li><li>Cannot coexist with a <code>cloud</code> block (HCP Terraform).</li><li>Backends are built in; they cannot be added as plugins. Built-in types listed: local, remote, azurerm, consul, cos, gcs, http, kubernetes, oci, oss, pg, s3.</li><li>Any backend change requires <code>terraform init</code> again.</li></ul>\n<h4>Partial configuration</h4>\n<p>Leave arguments out (minimum <code>backend \"s3\" {}</code>) and supply them at init: <code>-backend-config=FILE</code> (top-level attributes only, suggested name <code>*.backendname.tfbackend</code>), <code>-backend-config=\"KEY=VALUE\"</code> (avoid for secrets: shell history), or interactive prompt for required values. Command-line values override the file configuration; later options override earlier ones.</p>\n<h4>Changing backends</h4>\n<ul><li>After editing, plain <code>init</code> does not switch: you must pass <code>-migrate-state</code> (copy state to the new backend, may prompt per workspace) or <code>-reconfigure</code> (ignore old config, do <strong>not</strong> migrate).</li><li><code>-force-copy</code> auto-answers yes to migration prompts and implies <code>-migrate-state</code>.</li><li>Removing the block and re-initializing offers migration back to local.</li><li>Back up <code>terraform.tfstate</code> first.</li></ul>\n<h4>Secrets</h4>\n<p>Backend config is written in <strong>plain text</strong> to <code>.terraform/terraform.tfstate</code> and into every saved plan (the plan applies its stored backend config). Prefer environment variables / standard credential files for credentials.</p>\n<h4>Workspaces (CLI)</h4>\n<p>Each workspace is a separate state in the same backend; <code>default</code> always exists and cannot be deleted. <code>terraform.workspace</code> gives the current name. Supported by AzureRM, Consul, COS, GCS, Kubernetes, local, OSS, Postgres, remote, S3. Docs warn workspaces are not for system decomposition (separate credentials/access). S3: non-default workspace state path is <code>&lt;workspace_key_prefix&gt;/&lt;workspace&gt;/&lt;key&gt;</code>, prefix default <code>env:</code>. CLI workspaces differ from HCP Terraform workspaces.</p>\n<h4>terraform_remote_state</h4>\n<p>Data source that reads another config's state; <code>config</code> mirrors backend args. Exposes only <strong>root-level outputs</strong> (<code>outputs</code> attribute); nested module outputs need a root passthrough output. Readers effectively need access to the whole state, which may hold secrets; on HCP Terraform prefer <code>tfe_outputs</code>. Alternative: publish shared values to SSM, DNS, S3 etc.</p>",
+   "terms": [
+    {
+     "term": "Partial configuration",
+     "def": "Backend block with some args omitted, filled by -backend-config or prompts at init."
+    },
+    {
+     "term": ".tfbackend file",
+     "def": "Suggested name for a -backend-config file of top-level attributes."
+    },
+    {
+     "term": "-migrate-state",
+     "def": "init flag: copy existing state to the newly configured backend."
+    },
+    {
+     "term": "-reconfigure",
+     "def": "init flag: ignore existing backend config, no state migration."
+    },
+    {
+     "term": "workspace_key_prefix",
+     "def": "s3 arg, default env:, path prefix for non-default workspace states."
+    },
+    {
+     "term": "terraform_remote_state",
+     "def": "Data source exposing another config's root outputs."
+    },
+    {
+     "term": "terraform.workspace",
+     "def": "Expression giving current CLI workspace name."
+    }
+   ],
+   "syntax": "<pre><code class=\"lang-hcl\">terraform {\n  backend \"s3\" {}   # partial: rest supplied at init\n}</code></pre>\n<pre><code class=\"lang-sh\">terraform init -backend-config=prod.s3.tfbackend\nterraform init -backend-config=\"bucket=my-tf-state\" -backend-config=\"key=app/terraform.tfstate\"\nterraform init -migrate-state      # after changing backend\nterraform init -reconfigure        # switch without copying state</code></pre>\n<pre><code class=\"lang-hcl\">data \"terraform_remote_state\" \"net\" {\n  backend = \"s3\"\n  config = {\n    bucket = \"my-tf-state\"\n    key    = \"net/terraform.tfstate\"\n    region = \"us-east-1\"\n  }\n}\n# use: data.terraform_remote_state.net.outputs.vpc_id</code></pre>",
+   "commands": [
+    {
+     "cmd": "terraform init -backend-config=FILE",
+     "desc": "Supply partial backend config from a file."
+    },
+    {
+     "cmd": "terraform init -migrate-state",
+     "desc": "Copy state to the new backend."
+    },
+    {
+     "cmd": "terraform init -reconfigure",
+     "desc": "Use new backend config, ignore old, no migration."
+    },
+    {
+     "cmd": "terraform init -force-copy",
+     "desc": "Migrate without prompts (implies -migrate-state)."
+    },
+    {
+     "cmd": "terraform workspace new|select|list|show|delete NAME",
+     "desc": "Manage CLI workspaces (subcommand set not on fetched page; widely documented)."
+    },
+    {
+     "cmd": "terraform state pull",
+     "desc": "Print remote state."
+    }
+   ],
+   "tips": [
+    "Backend block: no variables, locals or expressions; only one; not with <code>cloud</code>.",
+    "Use <code>-backend-config</code> files or env vars for credentials; config is still stored plaintext in <code>.terraform/</code>.",
+    "<code>-migrate-state</code> copies; <code>-reconfigure</code> does not.",
+    "Changed the backend and plain <code>init</code> fails: you must pick one of the two flags.",
+    "<code>terraform_remote_state</code> reads root outputs only.",
+    "<code>default</code> workspace cannot be deleted.",
+    "Remote backends keep state off disk; a failed write leaves a local copy you must push."
+   ],
+   "tables": [
+    {
+     "caption": "backend block vs cloud block",
+     "headers": [
+      "Aspect",
+      "backend",
+      "cloud"
+     ],
+     "rows": [
+      [
+       "Target",
+       "Built-in backend types (s3, gcs, ...)",
+       "HCP Terraform / Terraform Enterprise"
+      ],
+      [
+       "Together?",
+       "No: cannot coexist with cloud",
+       "No"
+      ],
+      [
+       "Count",
+       "One per config",
+       "One"
+      ],
+      [
+       "Values",
+       "Literal only, no variables",
+       "See 8d"
+      ]
+     ]
+    },
+    {
+     "caption": "-migrate-state vs -reconfigure",
+     "headers": [
+      "Flag",
+      "Existing state",
+      "Old config"
+     ],
+     "rows": [
+      [
+       "-migrate-state",
+       "Copied to new backend",
+       "Replaced"
+      ],
+      [
+       "-reconfigure",
+       "Not migrated",
+       "Ignored"
+      ],
+      [
+       "-force-copy",
+       "Copied, no prompts",
+       "Replaced"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [],
+   "questions": [
+    {
+     "type": "single",
+     "q": "Which is allowed in a backend block?",
+     "options": [
+      "A variable reference",
+      "A local value",
+      "A literal string",
+      "A data source attribute"
+     ],
+     "answer": [
+      2
+     ],
+     "explain": "Backend blocks cannot reference named values; use literals or partial config."
+    },
+    {
+     "type": "single",
+     "q": "You changed the backend from local to s3 and want existing state copied. Which command?",
+     "options": [
+      "terraform init -reconfigure",
+      "terraform init -migrate-state",
+      "terraform refresh",
+      "terraform apply"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "-migrate-state copies state; -reconfigure does not."
+    },
+    {
+     "type": "tf",
+     "q": "A configuration may contain a backend block and a cloud block together.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "They cannot coexist."
+    },
+    {
+     "type": "multi",
+     "q": "Valid ways to supply a partial backend config at init. (Select all that apply — choose 3)",
+     "options": [
+      "-backend-config=FILE",
+      "-backend-config=\"key=value\"",
+      "Interactive prompt for required values",
+      "var-file with TF_VAR_ prefix",
+      "Referencing var.bucket in the block"
+     ],
+     "answer": [
+      0,
+      1,
+      2
+     ],
+     "explain": "Variables cannot be used in backend blocks."
+    },
+    {
+     "type": "single",
+     "q": "What does terraform_remote_state expose from another state?",
+     "options": [
+      "All resources",
+      "Root-module outputs",
+      "Provider config",
+      "Only sensitive outputs"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Only the root-level outputs object."
+    }
+   ],
+   "flashcards": [
+    {
+     "front": "Backend block restrictions",
+     "back": "One per config, no variables/expressions, not with cloud block."
+    },
+    {
+     "front": "-migrate-state vs -reconfigure",
+     "back": "Copy state to new backend vs ignore old config without copying."
+    },
+    {
+     "front": "Partial config",
+     "back": "Omit args; give via -backend-config file/key=value or prompt."
+    },
+    {
+     "front": "s3 workspace path",
+     "back": "<workspace_key_prefix>/<workspace>/<key>; prefix default env:"
+    },
+    {
+     "front": "terraform_remote_state limit",
+     "back": "Root outputs only; needs access to whole state; HCP: use tfe_outputs."
+    },
+    {
+     "front": "Where is backend config stored in plaintext?",
+     "back": ".terraform/terraform.tfstate and saved plans."
+    }
+   ],
+   "gaps": "Workspace CLI subcommand list and terraform.tfstate.d were not on the fetched workspaces page; subcommand row is general knowledge, flagged in the table."
+  },
+  {
+   "id": "6d",
+   "title": "Manage resource drift and Terraform state",
+   "new": false,
+   "docs": [
+    {
+     "title": "State",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/state"
+    },
+    {
+     "title": "State refactoring",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/state/refactor"
+    },
+    {
+     "title": "Block: moved",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/block/moved"
+    },
+    {
+     "title": "Block: removed",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/block/removed"
+    },
+    {
+     "title": "HCP: refresh-only mode",
+     "url": "https://developer.hashicorp.com/terraform/cloud-docs/workspaces/run/modes-and-options#refresh-only-mode"
+    },
+    {
+     "title": "Tutorial: resource drift",
+     "url": "https://developer.hashicorp.com/terraform/tutorials/state/resource-drift"
+    },
+    {
+     "title": "Tutorial: refresh",
+     "url": "https://developer.hashicorp.com/terraform/tutorials/state/refresh"
+    }
+   ],
+   "concept": "<h4>Drift and refresh</h4>\n<p><strong>Drift</strong> = real infrastructure changed outside Terraform, so state no longer matches reality. Plain <code>plan</code>/<code>apply</code> refresh state in memory first, then propose changes. If you do nothing special, config wins: Terraform reverts the manual change (possibly destroying/recreating).</p>\n<ul><li><code>terraform plan -refresh-only</code>: shows drift, proposes state updates only, no infra change (0.15.4+).</li><li><code>terraform apply -refresh-only</code>: after confirmation, writes the detected values to state (and outputs); no infra change.</li><li><code>terraform refresh</code> is <strong>deprecated</strong> (still works): it overwrote state without review and is not supported with HCP Terraform; use <code>-refresh-only</code>.</li><li>Caution: a refresh-only plan after a provider/region mistake can show objects as deleted; applying would drop them from state.</li></ul>\n<p><strong>Handle drift:</strong> revert = normal plan/apply; accept = refresh-only apply, then update config (and <code>import</code> new objects). Drift detection scheduling in HCP Terraform needs Standard edition (per tutorial).</p>\n<h4>State facts</h4>\n<ul><li>State maps config instances to real objects; JSON; edit via <code>terraform state</code> only. Manual add/remove (<code>import</code>, <code>state rm</code>) makes you responsible for the one-to-one mapping.</li><li>Secrecy: state can contain sensitive values; remote state from HCP Terraform is encrypted and versioned. Treat state and plans as secrets.</li></ul>\n<h4>Refactoring: moved vs removed</h4>\n<p><code>moved { from, to }</code>: before planning, Terraform renames the state object at <code>from</code> to <code>to</code>, avoiding destroy/recreate. Works for resources, modules, resources in child modules. <code>removed { from, lifecycle { destroy = false } }</code>: drop from state but leave the real object (default <code>destroy = true</code> destroys it). Refactor guide recommends <code>removed</code> + <code>import</code> blocks (1.7+) for moving resources between configs; legacy option is <code>terraform state mv</code> (with pull/push on remote).</p>\n<div class=\"callout tip\">Always run <code>plan</code> after a refactor: expect no infrastructure changes.</div>",
+   "terms": [
+    {
+     "term": "Drift",
+     "def": "Out-of-band change that makes state differ from real infrastructure."
+    },
+    {
+     "term": "Refresh-only mode",
+     "def": "Plan/apply that only syncs state to reality, never changes infra."
+    },
+    {
+     "term": "moved block",
+     "def": "Declares an address rename so state is relocated, not destroyed."
+    },
+    {
+     "term": "removed block",
+     "def": "Removes a resource from state; lifecycle destroy controls real object fate."
+    },
+    {
+     "term": "import block",
+     "def": "Config-driven import of an existing object into state (id, to)."
+    },
+    {
+     "term": "state mv / rm",
+     "def": "CLI commands relocating or deleting state bindings (legacy refactor)."
+    }
+   ],
+   "syntax": "<pre><code class=\"lang-hcl\">moved {\n  from = aws_instance.a\n  to   = aws_instance.b\n}\n\nremoved {\n  from = aws_instance.example\n  lifecycle {\n    destroy = false   # keep the real instance\n  }\n}</code></pre>\n<pre><code class=\"lang-sh\">terraform plan -refresh-only\nterraform apply -refresh-only</code></pre>",
+   "commands": [
+    {
+     "cmd": "terraform plan -refresh-only",
+     "desc": "Show drift without proposing infra changes."
+    },
+    {
+     "cmd": "terraform apply -refresh-only",
+     "desc": "Accept drift into state, after yes."
+    },
+    {
+     "cmd": "terraform refresh",
+     "desc": "Deprecated; overwrites state without review."
+    },
+    {
+     "cmd": "terraform state pull",
+     "desc": "Back up state before refactoring."
+    },
+    {
+     "cmd": "terraform state mv SRC DEST",
+     "desc": "Legacy rename/move of state entries (1.0+)."
+    }
+   ],
+   "tips": [
+    "<code>terraform refresh</code> is deprecated; answer <code>-refresh-only</code>.",
+    "Refresh-only changes state only, never real resources.",
+    "<code>removed</code> with <code>destroy = false</code> stops managing without deleting; default would destroy.",
+    "<code>moved</code> prevents destroy/recreate when renaming.",
+    "Plain apply = revert drift; refresh-only apply = accept drift.",
+    "<code>removed</code>/<code>import</code> blocks need 1.7+ per refactor page.",
+    "Remember: <code>from</code> in <code>removed</code> is a resource address, not a name."
+   ],
+   "tables": [
+    {
+     "caption": "moved vs removed",
+     "headers": [
+      "Aspect",
+      "moved",
+      "removed"
+     ],
+     "rows": [
+      [
+       "Purpose",
+       "Rename/relocate address",
+       "Stop managing / remove from state"
+      ],
+      [
+       "Arguments",
+       "from, to",
+       "from, lifecycle { destroy }"
+      ],
+      [
+       "Real object",
+       "Kept, same object",
+       "Kept if destroy=false; destroyed if true (default)"
+      ],
+      [
+       "Typical use",
+       "Rename resource, move into module",
+       "Hand off to other config/tool"
+      ],
+      [
+       "Pairs with",
+       "-",
+       "import block in destination config"
+      ]
+     ]
+    },
+    {
+     "caption": "Drift handling",
+     "headers": [
+      "Goal",
+      "Command",
+      "Effect"
+     ],
+     "rows": [
+      [
+       "See drift",
+       "plan -refresh-only",
+       "Report only"
+      ],
+      [
+       "Accept drift",
+       "apply -refresh-only",
+       "State updated, infra untouched"
+      ],
+      [
+       "Revert drift",
+       "plan / apply",
+       "Infra changed to match config"
+      ],
+      [
+       "Old way",
+       "terraform refresh",
+       "Deprecated, no review"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "caption": "Drift cycle: manual change creates drift; revert via apply or accept via refresh-only then update config.",
+     "svg": "<svg viewBox=\"0 0 640 200\" role=\"img\" aria-label=\"Drift cycle\" font-family=\"inherit\" font-size=\"13\"><defs><marker id=\"a\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0,0L10,5L0,10z\" fill=\"var(--accent)\"/></marker></defs><rect x=\"20\" y=\"70\" width=\"120\" height=\"50\" rx=\"6\" fill=\"var(--surface)\" stroke=\"var(--line)\"/><text x=\"80.0\" y=\"91.0\" text-anchor=\"middle\" fill=\"var(--ink)\">Config + state</text><text x=\"80.0\" y=\"107.0\" text-anchor=\"middle\" fill=\"var(--ink)\">in sync</text><line x1=\"140\" y1=\"95\" x2=\"190\" y2=\"95\" stroke=\"var(--accent)\" stroke-width=\"2\" marker-end=\"url(#a)\"/><text x=\"165.0\" y=\"89.0\" text-anchor=\"middle\" fill=\"var(--muted)\" font-size=\"11\">manual change</text><rect x=\"190\" y=\"70\" width=\"130\" height=\"50\" rx=\"6\" fill=\"var(--surface)\" stroke=\"var(--warn)\"/><text x=\"255.0\" y=\"91.0\" text-anchor=\"middle\" fill=\"var(--ink)\">Real infra</text><text x=\"255.0\" y=\"107.0\" text-anchor=\"middle\" fill=\"var(--ink)\">drifted</text><line x1=\"320\" y1=\"95\" x2=\"370\" y2=\"95\" stroke=\"var(--accent)\" stroke-width=\"2\" marker-end=\"url(#a)\"/><text x=\"345.0\" y=\"89.0\" text-anchor=\"middle\" fill=\"var(--muted)\" font-size=\"11\">plan/apply|refresh</text><rect x=\"370\" y=\"20\" width=\"130\" height=\"50\" rx=\"6\" fill=\"var(--surface)\" stroke=\"var(--line)\"/><text x=\"435.0\" y=\"41.0\" text-anchor=\"middle\" fill=\"var(--ink)\">Revert: plan/apply</text><text x=\"435.0\" y=\"57.0\" text-anchor=\"middle\" fill=\"var(--ink)\">(config wins)</text><rect x=\"370\" y=\"130\" width=\"130\" height=\"50\" rx=\"6\" fill=\"var(--surface)\" stroke=\"var(--line)\"/><text x=\"435.0\" y=\"151.0\" text-anchor=\"middle\" fill=\"var(--ink)\">Accept: -refresh-only</text><text x=\"435.0\" y=\"167.0\" text-anchor=\"middle\" fill=\"var(--ink)\">apply, edit config</text><line x1=\"320\" y1=\"85\" x2=\"370\" y2=\"50\" stroke=\"var(--accent)\" stroke-width=\"2\" marker-end=\"url(#a)\"/><line x1=\"320\" y1=\"105\" x2=\"370\" y2=\"155\" stroke=\"var(--accent)\" stroke-width=\"2\" marker-end=\"url(#a)\"/><line x1=\"500\" y1=\"45\" x2=\"560\" y2=\"85\" stroke=\"var(--accent)\" stroke-width=\"2\" marker-end=\"url(#a)\"/><line x1=\"500\" y1=\"155\" x2=\"560\" y2=\"115\" stroke=\"var(--accent)\" stroke-width=\"2\" marker-end=\"url(#a)\"/><rect x=\"540\" y=\"80\" width=\"90\" height=\"40\" rx=\"6\" fill=\"var(--surface)\" stroke=\"var(--ok)\"/><text x=\"585.0\" y=\"104.0\" text-anchor=\"middle\" fill=\"var(--ink)\">In sync</text></svg>"
+    }
+   ],
+   "questions": [
+    {
+     "type": "single",
+     "q": "Which command shows drift without proposing infrastructure changes?",
+     "options": [
+      "terraform plan -refresh-only",
+      "terraform refresh",
+      "terraform plan -destroy",
+      "terraform validate"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "plan -refresh-only is the safe way."
+    },
+    {
+     "type": "single",
+     "q": "You renamed aws_instance.a to aws_instance.b in config and want no replacement. Use:",
+     "options": [
+      "removed block",
+      "moved block",
+      "terraform taint",
+      "-replace"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "A moved block relocates the state object."
+    },
+    {
+     "type": "tf",
+     "q": "terraform apply -refresh-only can modify real resources to match the configuration.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "It only updates state and outputs."
+    },
+    {
+     "type": "single",
+     "q": "A removed block has lifecycle { destroy = false }. Result on apply?",
+     "options": [
+      "Resource destroyed",
+      "Removed from state, real object stays",
+      "Error: lifecycle not allowed",
+      "Resource tainted"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "destroy=false keeps the real object."
+    },
+    {
+     "type": "multi",
+     "q": "Which are true of terraform refresh? (Select all that apply — choose 3)",
+     "options": [
+      "Deprecated",
+      "Overwrites state without review",
+      "Replaced by -refresh-only",
+      "Supported with HCP Terraform",
+      "Changes real infrastructure"
+     ],
+     "answer": [
+      0,
+      1,
+      2
+     ],
+     "explain": "It is not supported with HCP Terraform and changes only state."
+    }
+   ],
+   "flashcards": [
+    {
+     "front": "Drift",
+     "back": "Real infra changed outside Terraform; state out of sync."
+    },
+    {
+     "front": "Accept drift",
+     "back": "apply -refresh-only, then update config."
+    },
+    {
+     "front": "Revert drift",
+     "back": "Normal plan/apply."
+    },
+    {
+     "front": "moved block",
+     "back": "from/to address rename; no destroy/recreate."
+    },
+    {
+     "front": "removed block",
+     "back": "from + lifecycle{destroy}; false keeps real resource."
+    },
+    {
+     "front": "terraform refresh",
+     "back": "Deprecated; use -refresh-only."
+    }
+   ],
+   "gaps": "Version introducing moved and removed blocks not stated on the fetched block pages. HCP refresh-only mode URL (cloud-docs modes-and-options) was not fetched. -refresh=false and -replace not covered on fetched pages."
+  }
+ ]
+}

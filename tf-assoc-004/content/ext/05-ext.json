@@ -1,0 +1,779 @@
+{
+ "subs": {
+  "5a": {
+   "breakdowns": [
+    {
+     "title": "Every module source type",
+     "block": 0,
+     "lang": "hcl",
+     "items": [
+      {
+       "part": "module \"local\" { source = \"./modules/vpc\" }",
+       "does": "Label \"local\" is the module name used in module.local.*. Local path (must start ./ or ../): read in place, never downloaded, no version argument; changes apply immediately."
+      },
+      {
+       "part": "source = \"hashicorp/consul/aws\"",
+       "does": "Public registry address NAMESPACE/NAME/PROVIDER. Downloaded by terraform init into .terraform/modules."
+      },
+      {
+       "part": "version = \"~> 0.1\"",
+       "does": "Constraint on registry versions only: allows 0.x with x>=1 but not 1.0. Omitted = latest available. Invalid on non-registry sources."
+      },
+      {
+       "part": "source = \"app.terraform.io/example_corp/vpc/aws\"",
+       "does": "Private registry in HCP Terraform: hostname prefix then org/name/provider. Requires authentication token."
+      },
+      {
+       "part": "version = \"1.2.3\"",
+       "does": "Exact pin: only 1.2.3 is acceptable."
+      },
+      {
+       "part": "source = \"github.com/acme/terraform-aws-net\"",
+       "does": "GitHub shorthand: cloned via git with local credentials. No version argument; use ?ref= to pin."
+      },
+      {
+       "part": "source = \"git::https://example.com/net.git//modules/vpc?ref=v1.2.0\"",
+       "does": "git:: forces Git; // selects the modules/vpc subfolder of the repo; ?ref= (after the subdirectory) picks tag v1.2.0. Omit ref and the default branch HEAD is used."
+      },
+      {
+       "part": "source = \"s3::https://s3.amazonaws.com/bucket/net.zip\"",
+       "does": "s3:: prefix: archive in S3 fetched with AWS default credential chain."
+      },
+      {
+       "part": "source = \"https://example.com/net.zip\"",
+       "does": "Plain HTTP(S): .zip extension recognized as archive and downloaded directly; unknown extensions need ?archive=."
+      }
+     ]
+    }
+   ],
+   "options": [
+    {
+     "title": "All module source types and exact syntax",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "Local path",
+       "Directory on disk",
+       "<code>./modules/vpc</code>, <code>../shared/vpc</code>",
+       "Must start with <code>./</code> or <code>../</code>; no download, no <code>version</code>; absolute paths work but are discouraged"
+      ],
+      [
+       "Public registry",
+       "<code>&lt;NAMESPACE&gt;/&lt;NAME&gt;/&lt;PROVIDER&gt;</code>",
+       "<code>hashicorp/consul/aws</code>",
+       "Only source type that accepts <code>version</code>"
+      ],
+      [
+       "HCP Terraform private registry",
+       "Prefix <code>app.terraform.io/</code>",
+       "<code>app.terraform.io/example_corp/vpc/aws</code>",
+       "Needs credentials (terraform login / token)"
+      ],
+      [
+       "Terraform Enterprise private registry",
+       "Prefix <code>&lt;HOSTNAME&gt;/</code>",
+       "<code>tfe.example.com/org/vpc/aws</code>",
+       "Same 3-part address after the host"
+      ],
+      [
+       "HCP/TFE generic hostname",
+       "Prefix <code>localterraform.com/</code>",
+       "<code>localterraform.com/org/vpc/aws</code>",
+       "Resolves to the current HCP Terraform/TFE host"
+      ],
+      [
+       "GitHub (HTTPS)",
+       "<code>github.com/&lt;ORG&gt;/&lt;MODULE-FOLDER&gt;</code>",
+       "<code>github.com/hashicorp/example</code>",
+       "Shorthand; uses git clone with your local Git credentials"
+      ],
+      [
+       "GitHub (SSH)",
+       "<code>git@github.com:&lt;ORG&gt;/&lt;MODULE-FOLDER&gt;.git</code>",
+       "<code>git@github.com:hashicorp/example.git</code> (SSH form)",
+       "Uses SSH keys"
+      ],
+      [
+       "Generic Git",
+       "<code>git::</code> prefix + Git URL",
+       "<code>git::https://example.com/vpc.git</code>, <code>git::ssh://git@example.com/vpc.git</code>",
+       "ssh:// form recommended; protocols: ssh, http, https, ftp, ftps, git"
+      ],
+      [
+       "Git ref",
+       "<code>?ref=</code> query param",
+       "<code>git::https://example.com/vpc.git?ref=v1.2.0</code>",
+       "Branch, tag, or full/short SHA-1; default = HEAD default branch. This is how to pin Git modules"
+      ],
+      [
+       "Git depth",
+       "<code>?depth=</code> shallow clone",
+       "default 1 when set",
+       "With depth, ref goes to <code>--branch</code> so raw commit IDs do not work. Supported for GitHub, Git, Bitbucket"
+      ],
+      [
+       "Bitbucket",
+       "<code>bitbucket.org/&lt;PATH&gt;</code>",
+       "<code>bitbucket.org/acme/net</code>",
+       "Behaves like other Git sources"
+      ],
+      [
+       "Mercurial",
+       "<code>hg::</code> prefix; <code>#revision</code>",
+       "<code>hg::http://example.com/vpc.hg#v1</code>",
+       "Uses hg clone"
+      ],
+      [
+       "HTTP/HTTPS URL",
+       "GET with <code>terraform-get=1</code>; reads <code>X-Terraform-Get</code> header or meta tag",
+       "<code>https://example.com/net.zip</code>",
+       "Archive extensions (.zip .tar.gz .tgz .tar.bz2 .tbz2 .tar.xz .txz .bz2 .gz .xz) downloaded directly; otherwise add <code>?archive=zip</code>; creds from .netrc"
+      ],
+      [
+       "S3 bucket",
+       "<code>s3::</code> prefix + object URL of archive",
+       "<code>s3::https://s3-eu-west-1.amazonaws.com/bucket/net.zip</code>",
+       "us-east-1 uses <code>s3.amazonaws.com</code>; AWS default credential chain; query params <code>aws_profile</code>, <code>aws_access_key_id</code>, <code>aws_access_key_secret</code>, <code>aws_access_token</code>"
+      ],
+      [
+       "GCS bucket",
+       "<code>gcs::</code> prefix + GCS URL",
+       "<code>gcs::https://www.googleapis.com/storage/v1/bucket/net.zip</code>",
+       "Creds: GOOGLE_OAUTH_ACCESS_TOKEN, GOOGLE_APPLICATION_CREDENTIALS, default GCE creds, gcloud ADC"
+      ],
+      [
+       "Subdirectory",
+       "<code>//</code> before the subdir path; query params after it",
+       "<code>git::https://example.com/net.git//modules/vpc?ref=v1.2.0</code>",
+       "Double slash separates repo/archive from the folder inside"
+      ]
+     ]
+    },
+    {
+     "title": "Source-related rules and commands",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "source must be literal",
+       "No variables, templates or expressions in <code>source</code>",
+       "string literal",
+       "Cannot do <code>source = var.x</code>"
+      ],
+      [
+       "Same source, many blocks",
+       "Allowed if each module label is unique",
+       "",
+       "Each block instantiates separately"
+      ],
+      [
+       "terraform init",
+       "Downloads modules (and providers); records in <code>.terraform/modules/modules.json</code>",
+       "Re-run after changing source/version",
+       "Does not upgrade already-installed registry versions unless -upgrade"
+      ],
+      [
+       "terraform get",
+       "Downloads/updates modules only",
+       "<code>-update</code>, <code>-no-color</code>",
+       "Modules stored in .terraform (do not commit)"
+      ],
+      [
+       "terraform init -get=false",
+       "Skip module download",
+       "default true",
+       "Applies to init"
+      ],
+      [
+       "terraform init -upgrade",
+       "Re-resolve modules and providers to newest allowed by constraints",
+       "",
+       "Local paths are not copied; re-read each run"
+      ],
+      [
+       "Registry address parts",
+       "NAMESPACE / NAME / PROVIDER",
+       "e.g. terraform-aws-modules/vpc/aws",
+       "Three segments; repo is terraform-PROVIDER-NAME"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "index": 0,
+     "steps": [
+      "Outer box 'Root module (working directory)' -> the configuration where you run terraform; its module blocks call children.",
+      "Left box 'var.region / locals' -> root values; these exist only in the root until passed explicitly.",
+      "Green arrow 'cidr = ...' -> an argument in the module block supplying the child input variable; this is how data enters (the source decides where the child code comes from).",
+      "Middle box module \"network\" (child) -> code fetched from the source (local path, registry, Git, etc.) at init; contains variable \"cidr\" (input), aws_vpc.this (private resource) and output \"vpc_id\".",
+      "Green arrow right -> the output leaves the child.",
+      "Right box module.network.vpc_id -> how the root references the output.",
+      "Red line / bottom text -> module.network.aws_vpc.this is invalid: child resources are encapsulated and cannot be referenced directly."
+     ],
+     "legend": "Green = allowed data flow; red = forbidden access."
+    }
+   ],
+   "gaps": "Exact SSH GitHub example string and exact GCS URL form are not shown on fetched 1.12 pages; flagged (unverified). Registry hostname rules from registry/modules/use not re-fetched. | Unconfirmed in 1.12 docs: Mercurial hg::, HTTP archive extension list/?archive=, S3 query params and us-east-1 host, GCS URL/credentials, Bitbucket, localterraform.com, git:: protocol list, ?depth= with raw SHA, .netrc: not present on the 1.12 pages fetched (modules/sources, block/module, registry/modules/use). | Unconfirmed in 1.12 docs: modules.json under .terraform/modules not mentioned in init docs."
+  },
+  "5b": {
+   "breakdowns": [
+    {
+     "title": "Variable scope across module boundary",
+     "block": 0,
+     "lang": "hcl",
+     "items": [
+      {
+       "part": "# modules/vpc/variables.tf",
+       "does": "Child module file: declares its inputs. Child files are a separate namespace."
+      },
+      {
+       "part": "variable \"cidr\" { type = string }",
+       "does": "Input variable local to the child; no default so it is required. Caller must set cidr in the module block or init/plan errors. Only visible inside this module."
+      },
+      {
+       "part": "# modules/vpc/outputs.tf",
+       "does": "Child outputs file."
+      },
+      {
+       "part": "output \"vpc_id\" { value = aws_vpc.this.id }",
+       "does": "Exposes an attribute of a private resource. Only way parents read child data."
+      },
+      {
+       "part": "# root main.tf",
+       "does": "Root module (working directory)."
+      },
+      {
+       "part": "module \"network\" {",
+       "does": "Calls the child; label \"network\" becomes module.network."
+      },
+      {
+       "part": "source = \"./modules/vpc\"",
+       "does": "Local path to child."
+      },
+      {
+       "part": "cidr   = var.vpc_cidr",
+       "does": "Passes root variable explicitly. Child cannot see var.vpc_cidr or root locals automatically."
+      },
+      {
+       "part": "resource \"aws_subnet\" \"a\" { vpc_id = module.network.vpc_id }",
+       "does": "Reads the output as module.NAME.OUTPUT. Also creates implicit dependency on the module."
+      }
+     ]
+    }
+   ],
+   "options": [
+    {
+     "title": "Scope rules",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "Root module",
+       "The working directory; its input variables set via -var, tfvars, TF_VAR_*",
+       "",
+       "Only the root takes CLI/env/tfvars values"
+      ],
+      [
+       "Child module",
+       "Called by a module block; own variables, locals, resources",
+       "",
+       "Values do not leak between modules"
+      ],
+      [
+       "Input variable",
+       "Module-local; set by caller as module block argument (named after variable)",
+       "required if no default",
+       "Child cannot read parent vars"
+      ],
+      [
+       "Output value",
+       "Module's only exported data",
+       "<code>module.NAME.OUTPUT</code>",
+       "Cannot reference child resources directly"
+      ],
+      [
+       "Local value",
+       "Visible only in the module that declares it",
+       "",
+       "Not exportable except via output"
+      ],
+      [
+       "Resources",
+       "Private to module",
+       "",
+       "<code>module.x.aws_vpc.this</code> is invalid"
+      ],
+      [
+       "With count",
+       "<code>module.NAME[0].OUTPUT</code>",
+       "list",
+       "Index numeric"
+      ],
+      [
+       "With for_each",
+       "<code>module.NAME[\"key\"].OUTPUT</code>; <code>module.NAME</code> is a map",
+       "map",
+       "Use for expression to collect"
+      ],
+      [
+       "Variable arguments",
+       "type, default, description, validation, sensitive, nullable, ephemeral (1.10+)",
+       "",
+       "Same arguments as root variables"
+      ],
+      [
+       "Output arguments",
+       "value, description, sensitive, depends_on, precondition, ephemeral (1.10+)",
+       "",
+       "sensitive outputs redacted in CLI"
+      ],
+      [
+       "Provider scope",
+       "Child inherits default provider configs from parent implicitly",
+       "aliased: use providers map",
+       "Child modules should not define provider blocks (legacy)"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "index": 0,
+     "steps": [
+      "Outer root box -> root module, holding var.region / locals.",
+      "var.region / locals box -> values private to root.",
+      "Green arrow 'cidr = ...' -> explicit passing into child variable \"cidr\"; the only inbound route.",
+      "Child box -> own scope: variable cidr, private aws_vpc.this, output vpc_id.",
+      "Green arrow to module.network.vpc_id -> only outbound route, via output.",
+      "Red text -> reaching into child resources is invalid."
+     ],
+     "legend": "Green=allowed, red=blocked."
+    }
+   ],
+   "gaps": "ephemeral variable/output (1.10+) not verified in fetched pages; sensitive/nullable behaviors from variable docs not re-fetched."
+  },
+  "5c": {
+   "breakdowns": [
+    {
+     "title": "Module with for_each, providers, depends_on",
+     "block": 0,
+     "lang": "hcl",
+     "items": [
+      {
+       "part": "module \"web\" {",
+       "does": "Instantiate the child; address module.web."
+      },
+      {
+       "part": "source   = \"./modules/web\"",
+       "does": "Local child module."
+      },
+      {
+       "part": "for_each = toset([\"a\", \"b\"])",
+       "does": "Creates one instance per set element (keys \"a\",\"b\"); mutually exclusive with count. Keys must be known at plan time."
+      },
+      {
+       "part": "name     = each.key",
+       "does": "Passes the instance key into child variable name; each.value also available (same as key for a set)."
+      },
+      {
+       "part": "providers = { aws = aws.east }",
+       "does": "Left side is the provider name inside the child; right side is the parent's aliased configuration aws.east. Without it the child uses the default (unaliased) aws config."
+      },
+      {
+       "part": "depends_on = [aws_vpc.main]",
+       "does": "Explicit dependency: all operations on aws_vpc.main complete before the module is touched. Needed for hidden dependencies."
+      },
+      {
+       "part": "output \"ips\" { value = { for k, m in module.web : k => m.ip } }",
+       "does": "module.web is a map of instances (due to for_each); for expression builds key=>ip map. With count it would be a list."
+      }
+     ]
+    }
+   ],
+   "options": [
+    {
+     "title": "module block arguments and meta-arguments",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "source",
+       "Where module code lives",
+       "string literal, required",
+       "No expressions"
+      ],
+      [
+       "version",
+       "Constraint for registry modules",
+       "string, default latest",
+       "Registry only"
+      ],
+      [
+       "count",
+       "N instances",
+       "number",
+       "<code>count.index</code>; exclusive with for_each"
+      ],
+      [
+       "for_each",
+       "Instance per map entry / set element",
+       "map or set of strings",
+       "<code>each.key</code>, <code>each.value</code>"
+      ],
+      [
+       "providers",
+       "Pass provider configs to child",
+       "<code>{ child_name = parent.alias }</code>",
+       "Needed for aliased providers"
+      ],
+      [
+       "depends_on",
+       "Explicit dependency list",
+       "list of references",
+       "Whole-module dependency"
+      ],
+      [
+       "input variables",
+       "Any other argument = child variable",
+       "per child's variables",
+       "Required vars must be set"
+      ],
+      [
+       "lifecycle / provisioner",
+       "Not supported on module blocks in 1.12 (documented meta-arguments are only count, for_each, providers, depends_on)",
+       "",
+       "(unverified)"
+      ]
+     ]
+    },
+    {
+     "title": "Referencing outputs and provider inheritance",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "Single",
+       "<code>module.NAME.OUTPUT</code>",
+       "",
+       "Implicit dependency created"
+      ],
+      [
+       "count",
+       "<code>module.NAME[0].OUTPUT</code>; <code>module.NAME[*].OUTPUT</code> splat",
+       "list",
+       ""
+      ],
+      [
+       "for_each",
+       "<code>module.NAME[\"a\"].OUTPUT</code>; for expression over <code>module.NAME</code>",
+       "map",
+       ""
+      ],
+      [
+       "Implicit inheritance",
+       "Child uses same-named default provider from parent",
+       "",
+       "No providers argument needed"
+      ],
+      [
+       "Explicit providers map",
+       "<code>providers = { aws = aws.east }</code> or <code>aws.src = aws.usw1</code>",
+       "",
+       "Map keys are child names"
+      ],
+      [
+       "configuration_aliases",
+       "In child required_providers: <code>aws = { source=..., configuration_aliases = [aws.src, aws.dst] }</code>",
+       "",
+       "Declares extra aliased configs child expects; caller must pass via providers"
+      ],
+      [
+       "Provider blocks in child",
+       "Discouraged; makes module incompatible with count/for_each/depends_on removal",
+       "",
+       "Legacy modules only"
+      ]
+     ]
+    },
+    {
+     "title": "Standard module structure and composition",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "main.tf",
+       "Primary entrypoint: resources",
+       "",
+       "Required in standard structure"
+      ],
+      [
+       "variables.tf",
+       "Input variable declarations",
+       "",
+       "With descriptions"
+      ],
+      [
+       "outputs.tf",
+       "Output declarations",
+       "",
+       "With descriptions"
+      ],
+      [
+       "README.md, LICENSE",
+       "Docs and license",
+       "",
+       "Needed for public registry"
+      ],
+      [
+       "modules/",
+       "Nested modules",
+       "",
+       "Optional"
+      ],
+      [
+       "examples/",
+       "Example usages",
+       "",
+       "Optional"
+      ],
+      [
+       "Repo name",
+       "terraform-PROVIDER-NAME",
+       "",
+       "Required for registry publishing"
+      ],
+      [
+       "Composition",
+       "Root wires: output of one module feeds input of another",
+       "",
+       "Prefer flat/shallow module tree; pass data in, not look up"
+      ],
+      [
+       "Encapsulation",
+       "Dependency inversion: accept resources/IDs as inputs",
+       "",
+       "Avoid deep nesting"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "index": 0,
+     "steps": [
+      "Root box -> orchestrates modules and holds root values.",
+      "Green arrow in -> root passes values to a module's input variables.",
+      "Child box -> encapsulated resources with input and output.",
+      "Green arrow out -> module output exposed.",
+      "module.network.vpc_id box -> the reference expression; in composition this feeds another module's input.",
+      "Red text -> cannot reference internal resources."
+     ],
+     "legend": "Green=wiring, red=invalid."
+    }
+   ],
+   "gaps": "Standard structure file details and lifecycle-on-module restriction not verified from fetched pages (modules/develop/* not fetched); configuration_aliases syntax from knowledge. | Unconfirmed in 1.12 docs: Standard module structure rows (main.tf, README, LICENSE, repo naming, modules/, examples/) not on composition page; not confirmed. Flat tree and dependency inversion are confirmed. | Unconfirmed in 1.12 docs: Standalone '(unverified)' lifecycle/provisioner cell duplicates the row fixed above."
+  },
+  "5d": {
+   "breakdowns": [
+    {
+     "title": "Pinning module versions",
+     "block": 0,
+     "lang": "hcl",
+     "items": [
+      {
+       "part": "source  = \"hashicorp/consul/aws\"",
+       "does": "Registry source so version is allowed."
+      },
+      {
+       "part": "version = \"~> 0.1\"",
+       "does": "Pessimistic: rightmost component may increase; >=0.1, <1.0."
+      },
+      {
+       "part": "source  = \"app.terraform.io/acme/vpc/aws\"",
+       "does": "Private registry; supports version."
+      },
+      {
+       "part": "version = \">= 1.2.0, < 2.0.0\"",
+       "does": "Comma = AND. Any 1.x from 1.2.0 up, never 2.0."
+      },
+      {
+       "part": "module \"git\" { source = \"git::https://example.com/vpc.git?ref=v2.1.0\" }",
+       "does": "No version arg for Git; ?ref=v2.1.0 pins tag. Adding version here is an error."
+      }
+     ]
+    }
+   ],
+   "options": [
+    {
+     "title": "Version constraint operators",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "= (or none)",
+       "Exactly one version",
+       "<code>= 1.2.0</code>",
+       "Cannot combine with others"
+      ],
+      [
+       "!=",
+       "Exclude version",
+       "<code>!= 1.5.0</code>",
+       ""
+      ],
+      [
+       "&gt;",
+       "Newer than",
+       "<code>&gt; 1.2.0</code>",
+       ""
+      ],
+      [
+       "&gt;=",
+       "Equal or newer",
+       "<code>&gt;= 1.2.0</code>",
+       ""
+      ],
+      [
+       "&lt;",
+       "Older than",
+       "<code>&lt; 2.0.0</code>",
+       ""
+      ],
+      [
+       "&lt;=",
+       "Equal or older",
+       "<code>&lt;= 2.0.0</code>",
+       ""
+      ],
+      [
+       "~&gt;",
+       "Only rightmost component increments",
+       "<code>~&gt; 1.0.4</code> = 1.0.5, 1.0.10 not 1.1.0; <code>~&gt; 1.1</code> = 1.2, 1.10 not 2.0",
+       "Most tested"
+      ],
+      [
+       "Comma",
+       "Multiple conditions ANDed",
+       "<code>&gt;= 1.2.0, &lt; 2.0.0</code>",
+       ""
+      ],
+      [
+       "Pre-release",
+       "Only selectable with exact = version",
+       "<code>1.2.0-beta</code>",
+       "Not matched by &gt; &gt;= &lt; &lt;= ~&gt;"
+      ]
+     ]
+    },
+    {
+     "title": "Version applicability and update commands",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "Registry / private registry",
+       "version supported",
+       "default latest",
+       "Explicit constraint recommended"
+      ],
+      [
+       "Local path",
+       "No version",
+       "",
+       "Same as caller"
+      ],
+      [
+       "Git / GitHub / Bitbucket",
+       "No version; use <code>?ref=</code> (branch, tag, SHA)",
+       "default HEAD",
+       ""
+      ],
+      [
+       "S3 / GCS / HTTP",
+       "No version; version in archive URL",
+       "",
+       ""
+      ],
+      [
+       "Change version/source",
+       "Run <code>terraform init</code>",
+       "",
+       "Required"
+      ],
+      [
+       "terraform init",
+       "Installs a version meeting constraint; reuses installed one",
+       "",
+       "Does not auto-upgrade"
+      ],
+      [
+       "terraform init -upgrade",
+       "Selects newest versions allowed by constraints",
+       "",
+       "Updates modules and providers"
+      ],
+      [
+       "terraform get -update",
+       "Checks downloaded modules for updates",
+       "also -no-color",
+       ""
+      ],
+      [
+       "Module lock file",
+       "None: unlike providers, modules not recorded in .terraform.lock.hcl",
+       "",
+       "Pin via constraints"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "index": 0,
+     "steps": [
+      "Green box Registry/private registry -> version argument allowed.",
+      "Red box Local path -> no version; uses caller's code.",
+      "Red box Git/S3/GCS/HTTP -> no version; pin with ?ref= or versioned archive URL.",
+      "Bottom text -> pin non-registry sources via tag/SHA or versioned URL."
+     ],
+     "legend": "Green=allowed, red=not allowed."
+    }
+   ],
+   "gaps": "Lock file statement for modules from knowledge; init flags not fetched from init page."
+  }
+ }
+}

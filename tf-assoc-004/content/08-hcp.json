@@ -1,0 +1,996 @@
+{
+ "objective": 8,
+ "title": "HCP Terraform",
+ "subs": [
+  {
+   "id": "8a",
+   "title": "Use HCP Terraform to create infrastructure",
+   "new": false,
+   "docs": [
+    {
+     "title": "Workspaces",
+     "url": "https://developer.hashicorp.com/terraform/cloud-docs/workspaces"
+    },
+    {
+     "title": "HCP Terraform Workflow",
+     "url": "https://developer.hashicorp.com/terraform/cloud-docs/overview#terraform-workflow"
+    },
+    {
+     "title": "HCP Terraform Overview",
+     "url": "https://developer.hashicorp.com/terraform/cloud-docs"
+    },
+    {
+     "title": "Remote Operations",
+     "url": "https://developer.hashicorp.com/terraform/cloud-docs/run/remote-operations"
+    },
+    {
+     "title": "Run states and stages",
+     "url": "https://developer.hashicorp.com/terraform/cloud-docs/run/states"
+    },
+    {
+     "title": "Run modes and options",
+     "url": "https://developer.hashicorp.com/terraform/cloud-docs/run/modes-and-options"
+    }
+   ],
+   "concept": "<p>HCP Terraform is an execution platform: it runs the Terraform CLI for you on <strong>disposable VMs</strong> (a <em>remote operation</em>), using the workspace's configuration, variables and state. It also acts as a remote state backend, and adds team features (policy, cost estimation, notifications, VCS integration) that only work with remote execution.</p>\n<h4>Workspaces: HCP vs CLI</h4>\n<p>An <strong>HCP Terraform workspace</strong> holds configuration, variable values, state (plus prior versions), credentials stored as sensitive variables, and run history. It is <em>mandatory</em> and is the unit of access control. A <strong>Terraform CLI workspace</strong> is optional and only swaps between several state files inside one local working directory.</p>\n<h4>Three ways to drive runs</h4>\n<ul><li><strong>VCS-driven</strong>: workspace linked to a repo (optional branch and subdirectory). Merged commits start a plan; opened pull requests start <em>speculative plans</em> shown as PR checks.</li><li><strong>CLI-driven</strong>: <code>cloud</code> block, then <code>terraform plan/apply</code> run remotely and stream output to your terminal using your local directory's config and the workspace's variables.</li><li><strong>API-driven</strong>: Runs API / configuration version uploads for custom pipelines or unsupported VCS; the <code>tfe</code> provider can manage workspaces and teams as code.</li></ul>\n<h4>Run queue</h4>\n<p>Each workspace processes one run at a time; later runs sit <em>pending</em>. A run is locked to the configuration version and variable values at start. Plan-only runs and the planning phase of saved-plan runs bypass the queue. A locked workspace still accepts runs but they will not start. HCP Terraform always plans before applying; the apply waits for approval unless <strong>auto-apply</strong> is set. Runs from run triggers are never auto-applied unless that separate setting is on. A plan with no changes ends as Planned and Finished.</p>\n<h4>Run lifecycle (stages)</h4>\n<p>Pending, fetching (VCS only), optional pre-plan task, <strong>plan</strong>, optional post-plan task, optional OPA policy check, optional <strong>cost estimation</strong>, optional Sentinel policy check, optional pre-apply task, <strong>apply</strong>, optional post-apply task. Pauses needing a human: <em>Needs Confirmation</em> (plan has changes, not auto-applied), <em>Policy Checked</em> (if not auto-apply), <em>Policy Override</em> (soft-mandatory / mandatory failure).</p>\n<h4>Run modes</h4>\n<p>Standard = plan and apply. <strong>Destroy</strong> plans to remove everything managed (CLI <code>plan -destroy</code>). <strong>Refresh-only</strong> syncs state to reality without changing remote objects (CLI 0.15.4+). <strong>Plan only / speculative</strong> cannot be applied, may use a different Terraform version than the workspace, and does not wait in the queue. <strong>Saved plans</strong> (<code>plan -out</code>, CLI 1.6+) never auto-apply. Other options: replace, target (cost estimation disabled), skip refresh, allow empty apply, config generation (1.5+).</p>\n<h4>Execution modes</h4>\n<p><strong>Remote</strong> (default, runs on HCP VMs), <strong>Local</strong> (your machine/CI; workspace is only a state backend; no policy, cost estimation, notifications; variables not evaluated), <strong>Agent</strong> (self-hosted agents polling HCP Terraform, for private networks, no inbound access needed; paid feature).</p>\n<div class='callout warn'><p><code>terraform import</code> is not executed remotely: it runs locally with the workspace as state backend and workspace env vars are unavailable. Prefer <code>import</code> blocks (1.5+).</p></div>",
+   "terms": [
+    {
+     "term": "Remote operation",
+     "def": "A Terraform run executed on HCP Terraform's disposable VMs rather than your machine."
+    },
+    {
+     "term": "Speculative plan",
+     "def": "Plan-only run that previews changes, cannot be applied, and skips the run queue."
+    },
+    {
+     "term": "Saved plan",
+     "def": "Plan created with plan -out (CLI 1.6+) that can later be applied; never auto-applied."
+    },
+    {
+     "term": "Auto-apply",
+     "def": "Workspace setting that applies a successful plan without approval (separate toggle for run triggers)."
+    },
+    {
+     "term": "Configuration version",
+     "def": "A stored snapshot of the config a run uses; VCS-linked ones map to a branch revision."
+    },
+    {
+     "term": "Agent",
+     "def": "Self-hosted process that polls HCP Terraform and executes runs in private networks."
+    },
+    {
+     "term": "Refresh-only run",
+     "def": "Run mode that updates state to match real infrastructure without changing it."
+    }
+   ],
+   "syntax": "<pre><code class='lang-hcl'>terraform {\n  cloud {\n    organization = \"my-org\"\n    workspaces {\n      name = \"app-prod\"\n    }\n  }\n}</code></pre><pre><code class='lang-sh'>terraform login\nterraform init\nterraform plan            # runs remotely, streams output\nterraform plan -destroy   # destroy-mode run\nterraform apply -auto-approve</code></pre>",
+   "commands": [
+    {
+     "cmd": "terraform plan -destroy",
+     "desc": "Starts a destroy-mode run in the remote workspace."
+    },
+    {
+     "cmd": "terraform plan -refresh-only",
+     "desc": "Refresh-only run mode."
+    },
+    {
+     "cmd": "terraform plan -out=tfplan",
+     "desc": "Saved plan (CLI 1.6+ with HCP Terraform)."
+    },
+    {
+     "cmd": "terraform apply tfplan",
+     "desc": "Applies a saved plan."
+    }
+   ],
+   "tips": [
+    "HCP Terraform workspace is <strong>required</strong>; CLI workspace is optional and local-directory scoped.",
+    "PRs create <strong>speculative</strong> plans; merges create real runs.",
+    "Local execution mode loses Sentinel/OPA, cost estimation and notifications.",
+    "Runs from <strong>run triggers</strong> need manual confirm unless 'Auto-apply run triggers' is on.",
+    "A run is locked to the config version and variables at the time it starts.",
+    "Remote runs never run <code>terraform import</code> remotely."
+   ],
+   "tables": [
+    {
+     "caption": "HCP Terraform workspace vs CLI workspace",
+     "headers": [
+      "Aspect",
+      "HCP Terraform workspace",
+      "CLI workspace"
+     ],
+     "rows": [
+      [
+       "Required?",
+       "Yes, at least one",
+       "No, optional"
+      ],
+      [
+       "Scope",
+       "Whole collection of infra: config, vars, state, runs",
+       "Extra state file in one working directory"
+      ],
+      [
+       "Access control",
+       "Per-workspace team permissions",
+       "None"
+      ],
+      [
+       "Credentials/variables",
+       "Stored in workspace",
+       "Not stored"
+      ]
+     ]
+    },
+    {
+     "caption": "Workflows",
+     "headers": [
+      "Workflow",
+      "Trigger",
+      "Notes"
+     ],
+     "rows": [
+      [
+       "VCS-driven",
+       "Commit / PR",
+       "PR = speculative plan"
+      ],
+      [
+       "CLI-driven",
+       "terraform plan/apply with cloud block",
+       "Output streamed locally"
+      ],
+      [
+       "API-driven",
+       "Runs API, config upload",
+       "Custom tooling"
+      ]
+     ]
+    },
+    {
+     "caption": "Execution modes",
+     "headers": [
+      "Mode",
+      "Where it runs",
+      "Remote-only features?"
+     ],
+     "rows": [
+      [
+       "Remote",
+       "HCP Terraform VMs",
+       "Yes"
+      ],
+      [
+       "Local",
+       "Your machine/CI",
+       "No"
+      ],
+      [
+       "Agent",
+       "Your own agents",
+       "Yes (runs on your infra)"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "caption": "Run lifecycle",
+     "svg": "<svg viewBox='0 0 610 225' role='img' aria-label='HCP Terraform run lifecycle stages'><rect x='10' y='10' width='130' height='36' rx='6' fill='var(--surface)' stroke='var(--accent)'/><text x='75.0' y='32.0' text-anchor='middle' font-size='12' fill='var(--ink)' font-family='inherit'>Pending</text><line x1='140' y1='28' x2='160' y2='28' stroke='var(--muted)' stroke-width='1.5'/><circle cx='160' cy='28' r='3' fill='var(--muted)'/><rect x='160' y='10' width='130' height='36' rx='6' fill='var(--surface)' stroke='var(--line)'/><text x='225.0' y='32.0' text-anchor='middle' font-size='12' fill='var(--ink)' font-family='inherit'>Fetching (VCS)</text><line x1='290' y1='28' x2='310' y2='28' stroke='var(--muted)' stroke-width='1.5'/><circle cx='310' cy='28' r='3' fill='var(--muted)'/><rect x='310' y='10' width='130' height='36' rx='6' fill='var(--surface)' stroke='var(--line)'/><text x='375.0' y='32.0' text-anchor='middle' font-size='12' fill='var(--ink)' font-family='inherit'>Pre-plan task</text><line x1='440' y1='28' x2='460' y2='28' stroke='var(--muted)' stroke-width='1.5'/><circle cx='460' cy='28' r='3' fill='var(--muted)'/><rect x='460' y='10' width='130' height='36' rx='6' fill='var(--surface)' stroke='var(--accent)'/><text x='525.0' y='32.0' text-anchor='middle' font-size='12' fill='var(--ink)' font-family='inherit'>Plan</text><rect x='10' y='70' width='130' height='36' rx='6' fill='var(--surface)' stroke='var(--line)'/><text x='75.0' y='92.0' text-anchor='middle' font-size='12' fill='var(--ink)' font-family='inherit'>Post-plan task</text><line x1='140' y1='88' x2='160' y2='88' stroke='var(--muted)' stroke-width='1.5'/><circle cx='160' cy='88' r='3' fill='var(--muted)'/><rect x='160' y='70' width='130' height='36' rx='6' fill='var(--surface)' stroke='var(--line)'/><text x='225.0' y='92.0' text-anchor='middle' font-size='12' fill='var(--ink)' font-family='inherit'>OPA check</text><line x1='290' y1='88' x2='310' y2='88' stroke='var(--muted)' stroke-width='1.5'/><circle cx='310' cy='88' r='3' fill='var(--muted)'/><rect x='310' y='70' width='130' height='36' rx='6' fill='var(--surface)' stroke='var(--line)'/><text x='375.0' y='92.0' text-anchor='middle' font-size='12' fill='var(--ink)' font-family='inherit'>Cost estimate</text><line x1='440' y1='88' x2='460' y2='88' stroke='var(--muted)' stroke-width='1.5'/><circle cx='460' cy='88' r='3' fill='var(--muted)'/><rect x='460' y='70' width='130' height='36' rx='6' fill='var(--surface)' stroke='var(--line)'/><text x='525.0' y='92.0' text-anchor='middle' font-size='12' fill='var(--ink)' font-family='inherit'>Sentinel check</text><rect x='10' y='130' width='130' height='36' rx='6' fill='var(--surface)' stroke='var(--line)'/><text x='75.0' y='152.0' text-anchor='middle' font-size='12' fill='var(--ink)' font-family='inherit'>Pre-apply task</text><line x1='140' y1='148' x2='160' y2='148' stroke='var(--muted)' stroke-width='1.5'/><circle cx='160' cy='148' r='3' fill='var(--muted)'/><rect x='160' y='130' width='130' height='36' rx='6' fill='var(--surface)' stroke='var(--accent)'/><text x='225.0' y='152.0' text-anchor='middle' font-size='12' fill='var(--ink)' font-family='inherit'>Apply</text><line x1='290' y1='148' x2='310' y2='148' stroke='var(--muted)' stroke-width='1.5'/><circle cx='310' cy='148' r='3' fill='var(--muted)'/><rect x='310' y='130' width='130' height='36' rx='6' fill='var(--surface)' stroke='var(--line)'/><text x='375.0' y='152.0' text-anchor='middle' font-size='12' fill='var(--ink)' font-family='inherit'>Post-apply task</text><text x='10' y='195' font-size='11' fill='var(--muted)' font-family='inherit'>Read left-to-right, wrapping each row. Accent border = always happens; grey = optional. Pauses: Needs Confirmation / Policy Checked / Policy Override.</text><text x='10' y='212' font-size='11' fill='var(--muted)' font-family='inherit'>Ends: Applied, Planned and Finished, Plan Errored, Apply Errored, Discarded, Canceled.</text></svg>"
+    }
+   ],
+   "questions": [
+    {
+     "type": "single",
+     "q": "A pull request is opened against the repo linked to a VCS-driven workspace. What does HCP Terraform start?",
+     "options": [
+      "A full plan-and-apply run",
+      "A speculative plan shown as a PR check",
+      "A refresh-only run",
+      "Nothing until the merge"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "PRs trigger speculative, plan-only runs that cannot be applied."
+    },
+    {
+     "type": "single",
+     "q": "Which statement about Terraform CLI workspaces vs HCP Terraform workspaces is correct?",
+     "options": [
+      "Both are required",
+      "CLI workspaces hold variables and run history",
+      "HCP Terraform workspaces are required for managing resources there; CLI workspaces are optional state separation in one directory",
+      "CLI workspaces provide team RBAC"
+     ],
+     "answer": [
+      2
+     ],
+     "explain": "HCP workspaces hold config, vars, state, runs and underpin RBAC."
+    },
+    {
+     "type": "multi",
+     "q": "Which are features that depend on remote execution and are unavailable in Local execution mode? (Select all that apply — choose 3)",
+     "options": [
+      "Sentinel/OPA policy enforcement",
+      "Cost estimation",
+      "Notifications",
+      "Remote state storage",
+      "Workspace-held state versions"
+     ],
+     "answer": [
+      0,
+      1,
+      2
+     ],
+     "explain": "In Local mode the workspace is only a state backend; state storage still works."
+    },
+    {
+     "type": "tf",
+     "q": "A plan that finds no changes is applied automatically unless allow-empty-apply is off.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "No-change plans end as Planned and Finished and are not applied unless allow empty apply is set."
+    }
+   ],
+   "flashcards": [
+    {
+     "front": "Default execution mode",
+     "back": "Remote (or project default, which is the org default)."
+    },
+    {
+     "front": "Speculative plan",
+     "back": "Plan-only run from PRs / CLI / API; cannot apply; skips the queue."
+    },
+    {
+     "front": "Run stages after plan",
+     "back": "Post-plan task, OPA check, cost estimate, Sentinel check, pre-apply task, apply, post-apply."
+    },
+    {
+     "front": "Soft-mandatory failure state",
+     "back": "Policy Override: waits for override or discard."
+    },
+    {
+     "front": "Saved plan requirement",
+     "back": "Terraform CLI 1.6.0+; plan -out then apply FILE."
+    },
+    {
+     "front": "Where does terraform import run?",
+     "back": "Locally; workspace is only the state backend."
+    }
+   ],
+   "gaps": ""
+  },
+  {
+   "id": "8b",
+   "title": "Describe HCP Terraform collaboration and governance features",
+   "new": false,
+   "docs": [
+    {
+     "title": "Explorer",
+     "url": "https://developer.hashicorp.com/terraform/cloud-docs/workspaces/explorer"
+    },
+    {
+     "title": "Private Registry",
+     "url": "https://developer.hashicorp.com/terraform/cloud-docs/registry"
+    },
+    {
+     "title": "Change Requests",
+     "url": "https://developer.hashicorp.com/terraform/cloud-docs/workspaces/change-requests"
+    },
+    {
+     "title": "Policy Enforcement",
+     "url": "https://developer.hashicorp.com/terraform/cloud-docs/policy-enforcement"
+    },
+    {
+     "title": "Manage policy sets (enforcement levels)",
+     "url": "https://developer.hashicorp.com/terraform/cloud-docs/policy-enforcement/manage-policy-sets"
+    },
+    {
+     "title": "Projects",
+     "url": "https://developer.hashicorp.com/terraform/cloud-docs/projects"
+    },
+    {
+     "title": "Health",
+     "url": "https://developer.hashicorp.com/terraform/cloud-docs/workspaces/health"
+    },
+    {
+     "title": "Teams",
+     "url": "https://developer.hashicorp.com/terraform/cloud-docs/users-teams-organizations/teams"
+    },
+    {
+     "title": "Dynamic provider credentials",
+     "url": "https://developer.hashicorp.com/terraform/cloud-docs/dynamic-provider-credentials"
+    }
+   ],
+   "concept": "<h4>Teams and permissions</h4>\n<p>Teams are groups of users in an organization (team management is Essentials and above). Permissions are granted at three granularities: <strong>organization</strong>, <strong>project</strong> (between org and workspace), and <strong>workspace</strong>. Every org has an undeletable <strong>owners</strong> team that can never be empty (Free orgs cap it at 5 owners). Teams can have <strong>team API tokens</strong> not tied to a person. Teams can be managed by API or the <code>tfe_team</code>, <code>tfe_team_members</code>, <code>tfe_team_access</code> resources.</p>\n<h4>Policy enforcement (Sentinel vs OPA)</h4>\n<p>Policies check the plan during the run. Frameworks: <strong>Sentinel</strong> (HashiCorp policy-as-code), <strong>OPA</strong> (Rego); a newer native Terraform policy language needs Terraform 1.17+ (not 1.12). A policy set holds one framework only; you may attach sets of different frameworks to one workspace. Sets can be global or scoped to projects/workspaces; storing them in VCS is recommended. Policy enforcement requires Standard edition or higher.</p>\n<h4>Dynamic provider credentials</h4>\n<p>Instead of long-lived static keys, HCP Terraform issues an <strong>OIDC workload identity token</strong> for each plan/apply (carrying org, workspace, run stage); the cloud platform verifies it with HCP's public key and returns <strong>temporary credentials</strong> that are discarded after the run. Setup: trust relationship, role/policy, then workspace environment variables. Supported: Vault, AWS, GCP, Azure, Kubernetes and others. Self-hosted agents must be v1.7.0+.</p>\n<h4>Private registry</h4>\n<p>Share private <strong>modules and providers</strong> inside the org with versioning and search; can sync selected public items. Only org members can use private artifacts. Sentinel can enforce use (e.g. require private-registry modules).</p>\n<h4>Explorer</h4>\n<p>Org-level view of workspaces, modules, providers and Terraform versions, with pre-built queries (drifted workspaces, failed continuous validation, workspaces without VCS, version usage), custom AND-combined conditions and saved views. Needs org owner or the 'View all workspaces' permission or higher. Results are live, not stored.</p>\n<h4>Health: drift detection and continuous validation</h4>\n<p>Periodic <strong>health assessments</strong> (Standard/Premium). <em>Drift detection</em> finds out-of-band changes to infrastructure vs config (not state drift; that is refresh-only). <em>Continuous validation</em> re-evaluates preconditions, postconditions and <code>check</code> blocks (<code>check</code> recommended). Requirements: remote or agent execution, Terraform 0.15.4+ for drift / 1.3.0+ for both, latest run succeeded, at least one successful apply. A new run cancels an in-progress assessment. Assessments never change infrastructure. Fix drift by applying config again, or update config to adopt the drift.</p>\n<h4>Change requests</h4>\n<p>Action-item backlog attached to workspaces, created by admins (often from Explorer queries) to ask workspace teams to act (e.g. replace a deprecated module version). Teams archive a request when done. Standard/Premium only. Team notifications can alert on new requests.</p>",
+   "terms": [
+    {
+     "term": "Owners team",
+     "def": "Mandatory org team with full rights; cannot be deleted or emptied."
+    },
+    {
+     "term": "Team token",
+     "def": "API token owned by a team, not a user."
+    },
+    {
+     "term": "Policy set",
+     "def": "Group of policies of one framework applied to scoped workspaces."
+    },
+    {
+     "term": "Advisory",
+     "def": "Failure shown but never stops the run."
+    },
+    {
+     "term": "Soft mandatory",
+     "def": "Sentinel: stops the run, but authorized users can override."
+    },
+    {
+     "term": "Hard mandatory",
+     "def": "Sentinel: stops the run; fix the cause (unless the set allows overrides)."
+    },
+    {
+     "term": "Drift detection",
+     "def": "Health check for out-of-band infrastructure changes vs configuration."
+    },
+    {
+     "term": "Continuous validation",
+     "def": "Health check re-evaluating custom conditions and check blocks."
+    },
+    {
+     "term": "Change request",
+     "def": "Workspace-attached action item from admins."
+    },
+    {
+     "term": "Workload identity token",
+     "def": "OIDC token HCP Terraform sends to a cloud to get temporary credentials."
+    }
+   ],
+   "syntax": "<pre><code class='lang-hcl'>check \"site_up\" {\n  data \"http\" \"site\" {\n    url = \"https://example.com\"\n  }\n  assert {\n    condition     = data.http.site.status_code == 200\n    error_message = \"Site is not returning 200\"\n  }\n}</code></pre><p>Continuous validation evaluates blocks like this on a schedule.</p>",
+   "commands": [],
+   "tips": [
+    "Sentinel levels: <strong>advisory / soft-mandatory / hard-mandatory</strong>. OPA levels: <strong>advisory / mandatory</strong> (override needs Manage Policy Overrides).",
+    "A policy set cannot mix Sentinel and OPA, but a workspace can have both kinds of sets.",
+    "'Override allowed' on a policy set trumps individual enforcement levels, even hard-mandatory.",
+    "Drift detection != state drift: refresh-only handles state drift.",
+    "Health needs remote or agent execution mode and a prior successful apply.",
+    "Dynamic credentials are per run and short-lived; static keys are the anti-pattern.",
+    "Policy enforcement and cost estimation need Standard+; custom RBAC needs Essentials+."
+   ],
+   "tables": [
+    {
+     "caption": "Sentinel vs OPA",
+     "headers": [
+      "",
+      "Sentinel",
+      "OPA"
+     ],
+     "rows": [
+      [
+       "Language",
+       "Sentinel",
+       "Rego"
+      ],
+      [
+       "Enforcement levels",
+       "advisory, soft-mandatory, hard-mandatory",
+       "advisory, mandatory"
+      ],
+      [
+       "Override",
+       "soft-mandatory by permitted users",
+       "mandatory with Manage Policy Overrides"
+      ],
+      [
+       "Run stage",
+       "After cost estimation",
+       "Before cost estimation"
+      ]
+     ]
+    },
+    {
+     "caption": "Drift detection vs continuous validation",
+     "headers": [
+      "",
+      "Drift detection",
+      "Continuous validation"
+     ],
+     "rows": [
+      [
+       "Checks",
+       "Real infra vs config",
+       "Preconditions, postconditions, check blocks"
+      ],
+      [
+       "Min Terraform",
+       "0.15.4",
+       "1.3.0"
+      ],
+      [
+       "Changes infra?",
+       "Never",
+       "Never"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "caption": "Policy enforcement points in a run",
+     "svg": "<svg viewBox='0 0 560 40' role='img' aria-label='Policy checks within run stages'><text x='10' y='20' font-size='12' fill='var(--ink)' font-family='inherit'>Plan</text><line x1='45' y1='16' x2='80' y2='16' stroke='var(--muted)' stroke-width='1.5'/><circle cx='80' cy='16' r='3' fill='var(--muted)'/><rect x='80' y='0' width='100' height='32' rx='6' fill='var(--surface)' stroke='var(--line)'/><text x='130.0' y='20.0' text-anchor='middle' font-size='12' fill='var(--ink)' font-family='inherit'>OPA check</text><line x1='180' y1='16' x2='210' y2='16' stroke='var(--muted)' stroke-width='1.5'/><circle cx='210' cy='16' r='3' fill='var(--muted)'/><rect x='210' y='0' width='110' height='32' rx='6' fill='var(--surface)' stroke='var(--line)'/><text x='265.0' y='20.0' text-anchor='middle' font-size='12' fill='var(--ink)' font-family='inherit'>Cost estimate</text><line x1='320' y1='16' x2='350' y2='16' stroke='var(--muted)' stroke-width='1.5'/><circle cx='350' cy='16' r='3' fill='var(--muted)'/><rect x='350' y='0' width='120' height='32' rx='6' fill='var(--surface)' stroke='var(--line)'/><text x='410.0' y='20.0' text-anchor='middle' font-size='12' fill='var(--ink)' font-family='inherit'>Sentinel check</text><line x1='470' y1='16' x2='500' y2='16' stroke='var(--muted)' stroke-width='1.5'/><circle cx='500' cy='16' r='3' fill='var(--muted)'/><text x='505' y='20' font-size='12' fill='var(--ink)' font-family='inherit'>Apply</text></svg>"
+    }
+   ],
+   "questions": [
+    {
+     "type": "single",
+     "q": "Which Sentinel enforcement level stops a failed run but lets authorized users override?",
+     "options": [
+      "advisory",
+      "soft-mandatory",
+      "hard-mandatory",
+      "mandatory"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Soft-mandatory can be overridden; hard-mandatory cannot unless the set allows overrides."
+    },
+    {
+     "type": "single",
+     "q": "How does dynamic provider credentials authenticate a run?",
+     "options": [
+      "A stored long-lived access key is rotated nightly",
+      "HCP Terraform sends an OIDC workload identity token and receives temporary credentials per run",
+      "The user types credentials on apply",
+      "Agents copy credentials from ~/.aws"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Per-run OIDC token exchanged for short-lived credentials."
+    },
+    {
+     "type": "tf",
+     "q": "Drift detection in HCP Terraform health assessments detects state drift, replacing refresh-only runs.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "It detects configuration drift from out-of-band changes; state drift is the refresh-only domain."
+    },
+    {
+     "type": "multi",
+     "q": "Which are required for a workspace to be assessed by health checks? (Select all that apply — choose 3)",
+     "options": [
+      "Remote or Agent execution mode",
+      "At least one successful apply",
+      "Latest run not errored/canceled/discarded",
+      "A VCS connection",
+      "Local execution mode"
+     ],
+     "answer": [
+      0,
+      1,
+      2
+     ],
+     "explain": "VCS is not required; Local mode is unsupported."
+    }
+   ],
+   "flashcards": [
+    {
+     "front": "OPA enforcement levels",
+     "back": "advisory, mandatory."
+    },
+    {
+     "front": "Sentinel enforcement levels",
+     "back": "advisory, soft-mandatory, hard-mandatory."
+    },
+    {
+     "front": "Change requests",
+     "back": "Admin-created workspace action items; archived when done; Standard/Premium."
+    },
+    {
+     "front": "Explorer",
+     "back": "Org-wide queryable view of workspaces, modules, providers, versions; saved views."
+    },
+    {
+     "front": "Continuous validation uses",
+     "back": "preconditions, postconditions and check blocks (check recommended)."
+    },
+    {
+     "front": "Private registry holds",
+     "back": "Private modules and providers, plus synced public ones."
+    }
+   ],
+   "gaps": "Individual workspace permission levels (read/plan/write/admin/custom) and SSO details were not in the fetched Teams page, so they are not described. The enforcement-levels page did not define a 'tier' concept. Docs inconsistency: Overview table lists team management on Free while Teams page says Essentials+; verify."
+  },
+  {
+   "id": "8c",
+   "title": "Describe how to organize and use HCP Terraform workspaces and projects",
+   "new": true,
+   "docs": [
+    {
+     "title": "Run Triggers",
+     "url": "https://developer.hashicorp.com/terraform/cloud-docs/workspaces/settings/run-triggers"
+    },
+    {
+     "title": "Variable Sets",
+     "url": "https://developer.hashicorp.com/terraform/cloud-docs/workspaces/variables/managing-variables#variable-sets"
+    },
+    {
+     "title": "Projects Overview",
+     "url": "https://developer.hashicorp.com/terraform/cloud-docs/projects"
+    },
+    {
+     "title": "Workspace general settings",
+     "url": "https://developer.hashicorp.com/terraform/cloud-docs/workspaces/settings"
+    },
+    {
+     "title": "Workspaces",
+     "url": "https://developer.hashicorp.com/terraform/cloud-docs/workspaces"
+    },
+    {
+     "title": "Tutorial: Run triggers",
+     "url": "https://developer.hashicorp.com/terraform/tutorials/cloud/cloud-run-triggers"
+    },
+    {
+     "title": "Tutorial: Projects",
+     "url": "https://developer.hashicorp.com/terraform/tutorials/cloud/projects"
+    }
+   ],
+   "concept": "<h4>Hierarchy</h4>\n<p><strong>Organization</strong> (billing, plans, teams) contains <strong>projects</strong>; projects contain <strong>workspaces</strong> (one root module each) and Stacks. Every workspace belongs to exactly one project; if none is chosen it lands in the <strong>Default Project</strong>, which can be renamed but not deleted. You can set the project at creation or move the workspace later (needs Manage all Projects, or admin on both source and destination projects).</p>\n<h4>Why split workspaces</h4>\n<p>Break monoliths into smaller workspaces (networking, app, monitoring per environment): parallel team work, easier delegation and governance, reuse across dev/prod. A project gives a permission boundary for all its workspaces and Stacks, so granting one team access to a project covers everything in it.</p>\n<h4>Project facts</h4>\n<ul><li>Project permissions sit between org and workspace; managing them needs Essentials, Standard or Premium.</li><li>Org permission <strong>Manage Workspaces</strong>: manage all workspaces, new ones go to the Default Project, cannot see other projects' metadata.</li><li><strong>Manage Projects &amp; Workspaces</strong> (or project admin): create workspaces in other projects. <strong>Manage all Projects</strong>: view/edit/delete and assign team access to all projects.</li><li>Projects carry a default <strong>execution mode</strong> (Organization Default, Remote, Local, Agent). Workspaces default to 'Project Default' and inherit later changes; Stacks do not support Local.</li></ul>\n<h4>Variable sets</h4>\n<p>Reusable collections of variables (Terraform and environment) applied to many workspaces. <strong>Organization-owned</strong> sets can be <em>global</em> (all current and future workspaces) or attached to chosen projects/workspaces; <strong>project-owned</strong> sets apply to the project or selected workspaces in it. Typical use: shared cloud credentials. Global sets cannot declare the same key. Variables can be marked <strong>sensitive</strong> (write-only; values hidden in UI/API; to change other attributes delete and recreate).</p>\n<p><strong>Precedence</strong>: run-specific CLI values (<code>-var</code>, <code>TF_VAR_</code>) override workspace and set values; a <strong>workspace variable overrides a same-key variable-set value</strong> (UI shows OVERWRITTEN); sets can override each other; <strong>priority variable sets</strong> beat even more specific scopes including CLI flags and auto.tfvars. Values in <code>terraform.tfvars</code> / <code>*.auto.tfvars</code> load automatically but are not shown in the UI. Environment variables do not support HCL (use for credentials). Local execution mode does not evaluate variables. Permissions: org-owned sets need owners or Manage all projects/workspaces; project-owned sets need project Write/Maintain/Admin or Manage variable sets.</p>\n<h4>Run triggers</h4>\n<p>A <strong>run trigger</strong> links a workspace to up to <strong>20</strong> source workspaces in the same org: a successful <em>apply</em> in a source queues a run in the downstream workspace. Use for dependency chains (network then app). Configure under Settings, Run Triggers, Source Workspaces. Needs <strong>admin</strong> on the downstream workspace and read-runs on the source. Triggered runs do <em>not</em> auto-apply unless <strong>Auto-apply run triggers</strong> is enabled (separate from the workspace's auto-apply). To pass data use the <code>tfe_outputs</code> data source (recommended, no full-state access) or <code>terraform_remote_state</code> (source workspace must permit it via remote state sharing).</p>\n<h4>Remote state sharing</h4>\n<p>Workspaces created after April 2021 default to sharing with specific workspaces (empty list); older ones to org-wide. Options: whole org, same project, or specific workspaces; least privilege is recommended.</p>\n<h4>HCP vs CLI workspaces (recap)</h4>\n<p>HCP workspace = full management unit with its own state, vars, runs, permissions. CLI workspace = additional state in one directory.</p>",
+   "terms": [
+    {
+     "term": "Project",
+     "def": "Grouping of workspaces/Stacks with its own team permissions and default execution mode."
+    },
+    {
+     "term": "Default Project",
+     "def": "Project where workspaces land if none specified; renamable, not deletable."
+    },
+    {
+     "term": "Variable set",
+     "def": "Reusable group of variables applied to org, projects or workspaces."
+    },
+    {
+     "term": "Global variable set",
+     "def": "Org-owned set applied to every existing and future workspace."
+    },
+    {
+     "term": "Priority variable set",
+     "def": "Set whose values override same-key values at more specific scopes, even CLI flags."
+    },
+    {
+     "term": "Run trigger",
+     "def": "Link causing a successful apply in a source workspace to queue a run downstream."
+    },
+    {
+     "term": "Source workspace",
+     "def": "Upstream workspace in a run trigger (max 20 per downstream)."
+    },
+    {
+     "term": "tfe_outputs",
+     "def": "Data source reading another workspace's outputs without full state access."
+    },
+    {
+     "term": "Remote state sharing",
+     "def": "Setting controlling which workspaces may read a workspace's state."
+    }
+   ],
+   "syntax": "<pre><code class='lang-hcl'>provider \"tfe\" {\n  organization = \"my-org\"\n}\n\nresource \"tfe_project\" \"net\" {\n  name = \"networking\"\n}\n\nresource \"tfe_workspace\" \"net_prod\" {\n  name       = \"net-prod\"\n  project_id = tfe_project.net.id\n}\n\nresource \"tfe_run_trigger\" \"app_after_net\" {\n  workspace_id    = tfe_workspace.app_prod.id\n  sourceable_id   = tfe_workspace.net_prod.id\n}\n\ndata \"tfe_outputs\" \"net\" {\n  organization = \"my-org\"\n  workspace    = \"net-prod\"\n}</code></pre><p>Resource names above come from the tfe provider (not on the fetched pages; verify argument names in the provider docs).</p>",
+   "commands": [],
+   "tips": [
+    "Run trigger fires on a successful <strong>apply</strong> in the source, not on plan.",
+    "Max <strong>20</strong> source workspaces per workspace; same organization only.",
+    "Creating a trigger needs workspace <strong>admin</strong>.",
+    "Run-trigger runs need confirmation unless 'Auto-apply run triggers' is on.",
+    "Workspace variable beats variable-set variable (same key and type); priority sets flip that.",
+    "Every workspace is in exactly one project; Default Project cannot be deleted.",
+    "Project permission management needs Essentials+; policy sets and cost estimation need Standard+.",
+    "Prefer <code>tfe_outputs</code> over <code>terraform_remote_state</code> for least-privilege data sharing."
+   ],
+   "tables": [
+    {
+     "caption": "Variable precedence (lowest to highest, as described)",
+     "headers": [
+      "Level",
+      "Overrides"
+     ],
+     "rows": [
+      [
+       "Variable set",
+       "Base values (sets can override each other)"
+      ],
+      [
+       "Workspace variable",
+       "Same-key variable set values"
+      ],
+      [
+       "Run-specific (-var, TF_VAR_)",
+       "Workspace and set values"
+      ],
+      [
+       "Priority variable set",
+       "Even more specific scopes and CLI flags"
+      ]
+     ]
+    },
+    {
+     "caption": "Variable set scopes",
+     "headers": [
+      "Owner",
+      "Applies to"
+     ],
+     "rows": [
+      [
+       "Organization",
+       "Global (all), or selected projects/workspaces/Stacks"
+      ],
+      [
+       "Project",
+       "Whole project or selected workspaces in it"
+      ]
+     ]
+    },
+    {
+     "caption": "Run triggers vs VCS triggers",
+     "headers": [
+      "",
+      "Run trigger",
+      "VCS trigger"
+     ],
+     "rows": [
+      [
+       "Fires on",
+       "Successful apply in source workspace",
+       "Commit/PR in linked repo"
+      ],
+      [
+       "Auto-apply",
+       "Only with Auto-apply run triggers",
+       "Workspace auto-apply"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "caption": "Organization, project, workspace hierarchy",
+     "svg": "<svg viewBox='0 0 600 275' role='img' aria-label='Organization to project to workspace hierarchy'><rect x='200' y='8' width='200' height='34' rx='6' fill='var(--surface)' stroke='var(--accent)'/><text x='300.0' y='29.0' text-anchor='middle' font-size='12' fill='var(--ink)' font-family='inherit'>Organization (billing, owners team)</text><rect x='20' y='80' width='170' height='34' rx='6' fill='var(--surface)' stroke='var(--accent)'/><text x='105.0' y='101.0' text-anchor='middle' font-size='12' fill='var(--ink)' font-family='inherit'>Default Project</text><line x1='300' y1='42' x2='105' y2='80' stroke='var(--muted)' stroke-width='1.5'/><circle cx='105' cy='80' r='3' fill='var(--muted)'/><rect x='220' y='80' width='170' height='34' rx='6' fill='var(--surface)' stroke='var(--accent)'/><text x='305.0' y='101.0' text-anchor='middle' font-size='12' fill='var(--ink)' font-family='inherit'>Project: networking</text><line x1='300' y1='42' x2='305' y2='80' stroke='var(--muted)' stroke-width='1.5'/><circle cx='305' cy='80' r='3' fill='var(--muted)'/><rect x='420' y='80' width='170' height='34' rx='6' fill='var(--surface)' stroke='var(--accent)'/><text x='505.0' y='101.0' text-anchor='middle' font-size='12' fill='var(--ink)' font-family='inherit'>Project: apps</text><line x1='300' y1='42' x2='505' y2='80' stroke='var(--muted)' stroke-width='1.5'/><circle cx='505' cy='80' r='3' fill='var(--muted)'/><rect x='30' y='150' width='150' height='32' rx='6' fill='var(--surface)' stroke='var(--line)'/><text x='105.0' y='170.0' text-anchor='middle' font-size='12' fill='var(--ink)' font-family='inherit'>ws: sandbox</text><line x1='105' y1='114' x2='105' y2='150' stroke='var(--muted)' stroke-width='1.5'/><circle cx='105' cy='150' r='3' fill='var(--muted)'/><rect x='230' y='150' width='150' height='32' rx='6' fill='var(--surface)' stroke='var(--line)'/><text x='305.0' y='170.0' text-anchor='middle' font-size='12' fill='var(--ink)' font-family='inherit'>ws: net-prod</text><line x1='305' y1='114' x2='305' y2='150' stroke='var(--muted)' stroke-width='1.5'/><circle cx='305' cy='150' r='3' fill='var(--muted)'/><rect x='230' y='198' width='150' height='32' rx='6' fill='var(--surface)' stroke='var(--line)'/><text x='305.0' y='218.0' text-anchor='middle' font-size='12' fill='var(--ink)' font-family='inherit'>ws: net-dev</text><rect x='430' y='150' width='150' height='32' rx='6' fill='var(--surface)' stroke='var(--line)'/><text x='505.0' y='170.0' text-anchor='middle' font-size='12' fill='var(--ink)' font-family='inherit'>ws: app-prod</text><line x1='505' y1='114' x2='505' y2='150' stroke='var(--muted)' stroke-width='1.5'/><circle cx='505' cy='150' r='3' fill='var(--muted)'/><rect x='430' y='198' width='150' height='32' rx='6' fill='var(--surface)' stroke='var(--line)'/><text x='505.0' y='218.0' text-anchor='middle' font-size='12' fill='var(--ink)' font-family='inherit'>ws: app-dev</text><text x='20' y='260' font-size='11' fill='var(--muted)' font-family='inherit'>Every workspace lives in exactly one project. Permissions: org > project > workspace. Variable sets attach at org (global), project, or workspace.</text></svg>"
+    },
+    {
+     "caption": "Run trigger flow",
+     "svg": "<svg viewBox='0 0 600 215' role='img' aria-label='Run trigger flow from source workspace to downstream workspace'><rect x='10' y='20' width='150' height='36' rx='6' fill='var(--surface)' stroke='var(--line)'/><text x='85.0' y='42.0' text-anchor='middle' font-size='12' fill='var(--ink)' font-family='inherit'>ws: network (source)</text><rect x='225' y='20' width='150' height='36' rx='6' fill='var(--surface)' stroke='var(--ok)'/><text x='300.0' y='42.0' text-anchor='middle' font-size='12' fill='var(--ink)' font-family='inherit'>apply succeeds</text><rect x='440' y='20' width='150' height='36' rx='6' fill='var(--surface)' stroke='var(--line)'/><text x='515.0' y='42.0' text-anchor='middle' font-size='12' fill='var(--ink)' font-family='inherit'>ws: app (downstream)</text><line x1='160' y1='38' x2='225' y2='38' stroke='var(--muted)' stroke-width='1.5'/><circle cx='225' cy='38' r='3' fill='var(--muted)'/><line x1='375' y1='38' x2='440' y2='38' stroke='var(--muted)' stroke-width='1.5'/><circle cx='440' cy='38' r='3' fill='var(--muted)'/><rect x='440' y='95' width='150' height='36' rx='6' fill='var(--surface)' stroke='var(--accent)'/><text x='515.0' y='117.0' text-anchor='middle' font-size='12' fill='var(--ink)' font-family='inherit'>New run queued: plan</text><line x1='515' y1='56' x2='515' y2='95' stroke='var(--muted)' stroke-width='1.5'/><circle cx='515' cy='95' r='3' fill='var(--muted)'/><rect x='440' y='160' width='150' height='36' rx='6' fill='var(--surface)' stroke='var(--warn)'/><text x='515.0' y='182.0' text-anchor='middle' font-size='12' fill='var(--ink)' font-family='inherit'>Needs confirm unless auto-apply run triggers</text><line x1='515' y1='131' x2='515' y2='160' stroke='var(--muted)' stroke-width='1.5'/><circle cx='515' cy='160' r='3' fill='var(--muted)'/><text x='10' y='100' font-size='11' fill='var(--muted)' font-family='inherit'>Up to 20 sources per workspace.</text><text x='10' y='118' font-size='11' fill='var(--muted)' font-family='inherit'>Setup needs admin on downstream</text><text x='10' y='136' font-size='11' fill='var(--muted)' font-family='inherit'>and read-runs on the source.</text></svg>"
+    }
+   ],
+   "questions": [
+    {
+     "type": "single",
+     "q": "What event in a source workspace queues a run in a downstream workspace via a run trigger?",
+     "options": [
+      "Any plan",
+      "A successful apply",
+      "A VCS commit",
+      "A health assessment"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Triggers fire after a successful apply in the source."
+    },
+    {
+     "type": "single",
+     "q": "A workspace variable and a variable-set variable share a key and type. Which wins by default?",
+     "options": [
+      "Variable set",
+      "Workspace variable",
+      "Whichever was created first",
+      "Terraform errors"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Workspace variable overrides the set value (shown as OVERWRITTEN) unless the set is a priority set."
+    },
+    {
+     "type": "multi",
+     "q": "Which statements about run triggers are true? (Select all that apply — choose 3)",
+     "options": [
+      "A workspace can have up to 20 source workspaces",
+      "Creating one requires workspace admin access",
+      "Triggered runs auto-apply by default",
+      "Source and downstream must be in the same organization",
+      "They fire when the source plan completes"
+     ],
+     "answer": [
+      0,
+      1,
+      3
+     ],
+     "explain": "Auto-apply requires the separate setting; trigger fires on apply, not plan."
+    },
+    {
+     "type": "single",
+     "q": "Where does a workspace land if no project is specified at creation?",
+     "options": [
+      "No project",
+      "The Default Project",
+      "A project named after the user",
+      "The first project created"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Every workspace is in exactly one project; the Default Project is the fallback."
+    },
+    {
+     "type": "tf",
+     "q": "A global variable set may be created if another global variable set already declares the same key.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "HCP Terraform errors on the same key in multiple global variable sets."
+    }
+   ],
+   "flashcards": [
+    {
+     "front": "Run trigger source limit",
+     "back": "Up to 20 source workspaces per workspace."
+    },
+    {
+     "front": "Permission to create a run trigger",
+     "back": "Admin on downstream workspace + read runs on source."
+    },
+    {
+     "front": "Global variable set",
+     "back": "Org-owned set applied to all current and future workspaces."
+    },
+    {
+     "front": "Priority variable set",
+     "back": "Overrides same-key values at more specific scopes, even CLI flags."
+    },
+    {
+     "front": "Default Project",
+     "back": "Fallback project; rename OK, delete not allowed."
+    },
+    {
+     "front": "Recommended cross-workspace output access",
+     "back": "tfe_outputs data source (no full state access)."
+    }
+   ],
+   "gaps": "Projects page did not describe nesting or project limits; none are claimed. Run-trigger behavior with speculative plans/destroy not documented on the page. tfe_run_trigger argument names in the example come from general provider knowledge, not the fetched docs."
+  },
+  {
+   "id": "8d",
+   "title": "Configure and use HCP Terraform integration",
+   "new": false,
+   "docs": [
+    {
+     "title": "Use CLI with HCP Terraform",
+     "url": "https://developer.hashicorp.com/terraform/cli/cloud"
+    },
+    {
+     "title": "Connect to HCP Terraform (cloud block)",
+     "url": "https://developer.hashicorp.com/terraform/cli/cloud/settings#the-cloud-block"
+    },
+    {
+     "title": "Migrate state to HCP Terraform",
+     "url": "https://developer.hashicorp.com/terraform/cloud-docs/migrate"
+    },
+    {
+     "title": "Remote Operations",
+     "url": "https://developer.hashicorp.com/terraform/cloud-docs/run/remote-operations"
+    },
+    {
+     "title": "terraform login",
+     "url": "https://developer.hashicorp.com/terraform/cli/commands/login"
+    },
+    {
+     "title": "Workspace settings",
+     "url": "https://developer.hashicorp.com/terraform/cloud-docs/workspaces/settings"
+    }
+   ],
+   "concept": "<h4>The cloud block</h4>\n<p>Nested in the <code>terraform</code> block (Terraform 1.1+). Arguments: <code>organization</code>, optional <code>hostname</code> (default <code>app.terraform.io</code>), and a <code>workspaces</code> block with <code>name</code> <em>or</em> <code>tags</code> (mutually exclusive) plus optional <code>project</code>. With <code>tags</code>, the CLI links to existing matching workspaces, or prompts to create one at init. After adding or changing the block run <code>terraform init</code>. Replaces <code>backend \"remote\"</code> (no <code>prefix</code>; use tags, and refer to workspaces by full name, e.g. <code>terraform workspace select my-app-prod</code>).</p>\n<h4>Authentication: terraform login and the token</h4>\n<p><code>terraform login [hostname]</code> is interactive (opens a browser) and stores an API token in plain text in <code>credentials.tfrc.json</code> in the CLI config area; a credentials helper can store it elsewhere. No hostname = <code>app.terraform.io</code>; HCP Europe uses <code>app.terraform.io/eu</code>. Terraform Enterprise supports the same protocol (<code>terraform login tfe.example.com</code>). Alternatively set a <code>token</code> in the CLI configuration for unattended use. Team tokens (org settings, API Tokens, Team Token) are the non-user option for automation.</p>\n<h4>Remote operations from CLI</h4>\n<p><code>plan</code>/<code>apply</code> run remotely by default; output streams to your terminal. The local directory is uploaded as a configuration version; <code>.terraformignore</code> (gitignore syntax) excludes files, and by default <code>.git/</code> and <code>.terraform/</code> (except <code>.terraform/modules</code>) are skipped. Workspace variables (encrypted at rest), cost estimates and policy checks are available. Execution mode can be Remote, Local or Agent per workspace/project.</p>\n<h4>Terraform version in a workspace</h4>\n<p>Defaults to the release current when the workspace was created; pin an exact version or a constraint in workspace settings. Speculative plans may use a different version than the workspace.</p>\n<h4>Migrating state</h4>\n<ul><li>Needs Terraform 1.1+ for <code>cloud</code>. Stop all operations on the old state; migrate only into workspaces that have <em>never run</em>.</li><li><strong>CLI</strong>: add <code>cloud</code> block (hostname, organization, workspaces by name or tags), then <code>terraform init</code>; missing workspaces are created. Local-to-HCP migrations may prompt you to rename workspaces (names must be unique in an org).</li><li><strong>API</strong>: create workspace, lock it, POST a state version (base64 state + MD5), unlock.</li><li><strong>tf-migrate</strong>: separate binary that automates migration (also converts a workspace to a Stack).</li></ul>",
+   "terms": [
+    {
+     "term": "cloud block",
+     "def": "terraform { cloud { ... } } connecting a working directory to HCP Terraform workspaces."
+    },
+    {
+     "term": "terraform login",
+     "def": "Interactive command that obtains and stores an API token."
+    },
+    {
+     "term": "credentials.tfrc.json",
+     "def": "Default plain-text file where login stores the token."
+    },
+    {
+     "term": ".terraformignore",
+     "def": "File excluding paths from the uploaded configuration."
+    },
+    {
+     "term": "tf-migrate",
+     "def": "Separate tool automating state migration to HCP Terraform."
+    },
+    {
+     "term": "Team token",
+     "def": "Non-user API token owned by a team."
+    },
+    {
+     "term": "Local execution mode",
+     "def": "Runs on your machine; workspace is just remote state."
+    }
+   ],
+   "syntax": "<pre><code class='lang-hcl'>terraform {\n  required_version = \">= 1.1\"\n  cloud {\n    organization = \"my-org\"\n    workspaces {\n      tags    = { env = \"prod\" }   # or: name = \"app-prod\"\n      project = \"networking\"\n    }\n  }\n}</code></pre><pre><code class='lang-sh'>terraform login                   # app.terraform.io\nterraform login tfe.example.com   # Terraform Enterprise\nterraform init                    # connects; prompts to migrate state</code></pre><pre><code class='lang-out'>Terraform will ask you to confirm copying existing state to the new workspace (prompt wording varies).</code></pre>",
+   "commands": [
+    {
+     "cmd": "terraform login",
+     "desc": "Browser flow, saves token to credentials.tfrc.json."
+    },
+    {
+     "cmd": "terraform login <hostname>",
+     "desc": "Login to Terraform Enterprise or another host."
+    },
+    {
+     "cmd": "terraform init",
+     "desc": "Run after adding/changing cloud block; may offer state migration."
+    },
+    {
+     "cmd": "terraform workspace select my-app-prod",
+     "desc": "Select a workspace by full name when using tags."
+    }
+   ],
+   "tips": [
+    "<code>name</code> and <code>tags</code> cannot be combined in <code>workspaces</code>.",
+    "<code>cloud</code> needs Terraform 1.1+; older use <code>backend \"remote\"</code>.",
+    "<code>terraform login</code> is interactive; for automation set a token manually.",
+    "The token is stored in <strong>plain text</strong> by default.",
+    "Migrate only into workspaces that never ran; stop others using old state first.",
+    "Default hostname is app.terraform.io; Enterprise needs its own hostname.",
+    "Remote plan/apply uploads the directory; <code>.terraformignore</code> trims it."
+   ],
+   "tables": [
+    {
+     "caption": "cloud block vs backend remote",
+     "headers": [
+      "",
+      "cloud block",
+      "backend 'remote'"
+     ],
+     "rows": [
+      [
+       "Min version",
+       "1.1",
+       "Older versions"
+      ],
+      [
+       "prefix",
+       "Not supported (use tags)",
+       "Supported"
+      ],
+      [
+       "Workspace names in CLI",
+       "Full names",
+       "Names without prefix"
+      ]
+     ]
+    },
+    {
+     "caption": "Migration methods",
+     "headers": [
+      "Method",
+      "How"
+     ],
+     "rows": [
+      [
+       "CLI",
+       "Add cloud block, terraform init"
+      ],
+      [
+       "API",
+       "Create, lock, upload state version, unlock"
+      ],
+      [
+       "tf-migrate",
+       "Separate binary automating it"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [],
+   "questions": [
+    {
+     "type": "single",
+     "q": "Which combination is invalid inside a cloud block's workspaces block?",
+     "options": [
+      "name only",
+      "tags only",
+      "name and tags together",
+      "project and tags"
+     ],
+     "answer": [
+      2
+     ],
+     "explain": "name and tags are mutually exclusive."
+    },
+    {
+     "type": "single",
+     "q": "Where does terraform login store the token by default?",
+     "options": [
+      "Encrypted keychain",
+      "Plain text in credentials.tfrc.json",
+      "The state file",
+      "An environment variable"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Plain text in the CLI config file unless a credentials helper is configured."
+    },
+    {
+     "type": "tf",
+     "q": "You can migrate existing state into an HCP Terraform workspace that has already performed runs.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Only workspaces that have never performed a run should be migration targets."
+    },
+    {
+     "type": "multi",
+     "q": "Which are ways to migrate state to HCP Terraform? (Select all that apply — choose 3)",
+     "options": [
+      "Add a cloud block and run terraform init",
+      "Upload a state version via the API",
+      "Use the tf-migrate tool",
+      "Copy terraform.tfstate into the workspace Variables tab",
+      "Run terraform import remotely"
+     ],
+     "answer": [
+      0,
+      1,
+      2
+     ],
+     "explain": "Variables tab and remote import are not migration paths."
+    }
+   ],
+   "flashcards": [
+    {
+     "front": "cloud block minimum Terraform version",
+     "back": "1.1"
+    },
+    {
+     "front": "Default hostname",
+     "back": "app.terraform.io (EU: app.terraform.io/eu)."
+    },
+    {
+     "front": "terraform login for Terraform Enterprise",
+     "back": "terraform login <hostname>."
+    },
+    {
+     "front": "cloud vs remote backend",
+     "back": "cloud has no prefix; use tags; full workspace names."
+    },
+    {
+     "front": ".terraformignore",
+     "back": "Excludes files from uploaded config; gitignore syntax."
+    }
+   ],
+   "gaps": "The migrate page does not mention an init -migrate-state flag, and the login page does not describe TF_TOKEN_ env vars, logout, or a distinct TFE-token process; TF_CLOUD_ORGANIZATION / TF_WORKSPACE env vars were not on the fetched page. Not claimed."
+  }
+ ]
+}

@@ -1,0 +1,2050 @@
+{
+ "subs": {
+  "7a": {
+   "breakdowns": [
+    {
+     "title": "Import blocks (config-driven)",
+     "block": 0,
+     "code": "",
+     "lang": "hcl",
+     "items": [
+      {
+       "part": "import {",
+       "does": "Declares an import. Processed during plan/apply; the object is bound to the address in state. Block can be removed after a successful apply."
+      },
+      {
+       "part": "to = aws_instance.web",
+       "does": "Required. Destination resource instance address; must match a resource block in configuration (or a block you generate with -generate-config-out)."
+      },
+      {
+       "part": "id = \"i-0abc1234567890def\"",
+       "does": "Provider-specific ID of the existing remote object. Must be a string (or expression yielding a string) known at plan time. Cannot be combined with identity."
+      },
+      {
+       "part": "resource \"aws_instance\" \"web\" {",
+       "does": "The destination resource block. Import only writes state; this block must describe the object or the plan will show a diff and change it."
+      },
+      {
+       "part": "# fill in, or generate with -generate-config-out",
+       "does": "Either hand-write arguments, or omit the block and let plan -generate-config-out write it to a file."
+      },
+      {
+       "part": "to = aws_instance.example[\"env\"]",
+       "does": "Address of a for_each instance (quote the key). A count instance is written [0]."
+      },
+      {
+       "part": "to = module.instances.aws_instance.example",
+       "does": "Importing into a resource inside a child module uses the full module path address."
+      },
+      {
+       "part": "id = \"i-0def\"",
+       "does": "Each import block imports exactly one object per instance unless for_each is used on the import block."
+      }
+     ]
+    },
+    {
+     "title": "CLI commands",
+     "block": 1,
+     "code": "",
+     "lang": "sh",
+     "items": [
+      {
+       "part": "terraform plan -generate-config-out=generated.tf",
+       "does": "Plans and, for import blocks with no matching resource block, writes generated HCL to the named file. File must not already exist. Needs Terraform 1.5+. Review and merge it into config before applying."
+      },
+      {
+       "part": "terraform apply",
+       "does": "Performs the import (state update) as part of the normal apply; the plan shows 'to import'."
+      },
+      {
+       "part": "terraform import aws_instance.web i-0abc1234567890def",
+       "does": "Legacy command: ADDR then ID. Writes state only, immediately, no plan. Resource block must already exist."
+      },
+      {
+       "part": "terraform import 'aws_instance.baz[0]' i-0abc",
+       "does": "Quote addresses with brackets so the shell does not interpret them (count index)."
+      },
+      {
+       "part": "terraform import 'aws_instance.baz[\"example\"]' i-0abc",
+       "does": "for_each key address; single-quote the whole address so inner double quotes survive."
+      },
+      {
+       "part": "terraform import module.foo.aws_instance.bar i-0abc",
+       "does": "Resource inside a module."
+      }
+     ]
+    }
+   ],
+   "options": [
+    {
+     "title": "import block arguments",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "<code>to</code>",
+       "Instance address to import into",
+       "Required; must match a resource block",
+       "Resource block must exist (or be generated)"
+      ],
+      [
+       "<code>id</code>",
+       "Provider's ID for the object",
+       "String known at plan time",
+       "Mutually exclusive with <code>identity</code>"
+      ],
+      [
+       "<code>identity</code>",
+       "Map of attributes that uniquely identify the object (resource identity)",
+       "Map; keys depend on provider/resource type",
+       "Mutually exclusive with <code>id</code>; listed on the v1.12 import block page"
+      ],
+      [
+       "<code>for_each</code>",
+       "Meta-argument: import multiple similar resources from a map or set of strings",
+       "map or set(string)",
+       "Pair with a to address using each.key"
+      ],
+      [
+       "<code>provider</code>",
+       "Meta-argument: provider configuration to use",
+       "<code>&lt;provider&gt;.&lt;alias&gt;</code>",
+       "Use for non-default provider configurations"
+      ]
+     ]
+    },
+    {
+     "title": "terraform plan flag for config generation",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "<code>-generate-config-out=FILE</code>",
+       "Generates resource configuration for import blocks lacking a resource block",
+       "Path; Terraform 1.5+",
+       "Generated code may need editing; file must be new (unverified in fetched page)"
+      ]
+     ]
+    },
+    {
+     "title": "terraform import (legacy): arguments and flags",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "ADDR",
+       "Valid resource address (incl. inside modules)",
+       "Required",
+       "Resource block must already exist"
+      ],
+      [
+       "ID",
+       "Provider-specific object ID (EC2 instance ID, Route53 zone ID)",
+       "Required",
+       "Check provider docs; invalid ID errors"
+      ],
+      [
+       "<code>-config=path</code>",
+       "Directory of config files configuring the import provider",
+       "Default: working directory",
+       ""
+      ],
+      [
+       "<code>-input=true</code>",
+       "Prompt for provider input",
+       "Default true",
+       ""
+      ],
+      [
+       "<code>-lock=false</code>",
+       "Skip state lock",
+       "",
+       "Dangerous if others may run commands against the same workspace."
+      ],
+      [
+       "<code>-lock-timeout=0s</code>",
+       "Retry lock acquisition",
+       "Default 0s",
+       ""
+      ],
+      [
+       "<code>-no-color</code>",
+       "Disable color",
+       "",
+       ""
+      ],
+      [
+       "<code>-parallelism=n</code>",
+       "Max concurrent graph operations",
+       "Default 10",
+       ""
+      ],
+      [
+       "<code>-provider=provider</code>",
+       "Override provider config for import",
+       "Deprecated",
+       ""
+      ],
+      [
+       "<code>-var 'foo=bar'</code>",
+       "Set a variable (literal expressions)",
+       "Repeatable",
+       ""
+      ],
+      [
+       "<code>-var-file=foo</code>",
+       "Variable file",
+       "Repeatable; only useful with -config",
+       "terraform.tfvars and .auto.tfvars load automatically"
+      ],
+      [
+       "<code>-ignore-remote-version</code>",
+       "Skip remote version check",
+       "HCP Terraform CLI integration / <code>remote</code> backend only",
+       ""
+      ],
+      [
+       "<code>-state</code>, <code>-state-out</code>, <code>-backup</code>",
+       "State paths",
+       "Legacy, local backend only",
+       ""
+      ],
+      [
+       "Warnings",
+       "One remote object per address only; provider config must not depend on non-variable inputs such as data sources",
+       "",
+       "<code>terraform import</code> runs locally in HCP Terraform and has no workspace variables; use import blocks"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "index": 0,
+     "steps": [
+      "Real object (made outside TF) -> a resource that already exists (console, script); Terraform state knows nothing about it.",
+      "import { to, id } -> config-driven path (1.5+): tells Terraform which object maps to which address. Shown at plan.",
+      "terraform import (legacy) -> imperative CLI path; updates state only, immediately, with no plan.",
+      "resource block (write or generate) -> destination block describing the object; hand-written or produced via -generate-config-out.",
+      "plan, then apply -> plan previews the import; apply records it. Legacy path skips this step.",
+      "object lands in state -> the object is now managed; future plans compare config to it."
+     ],
+     "legend": "Accent border = config-driven (preferred); warn border = legacy command."
+    }
+   ],
+   "gaps": "Docs fetched were the latest (v1.17) pages, not v1.12 pinned; per-argument introduction versions for identity not stated; -generate-config-out detailed rules page not retrieved. | Unconfirmed in 1.12 docs: -generate-config-out 'file must not already exist' not on the v1.12 import block page; unconfirmed there"
+  },
+  "7b": {
+   "breakdowns": [
+    {
+     "title": "State and output inspection commands",
+     "block": 0,
+     "code": "",
+     "lang": "sh",
+     "items": [
+      {
+       "part": "terraform state list",
+       "does": "Lists addresses of all resources in state (one per line)."
+      },
+      {
+       "part": "terraform state list module.elb",
+       "does": "Filters by address prefix/pattern."
+      },
+      {
+       "part": "terraform state list -id=i-0abc",
+       "does": "Lists only the resource with the given ID."
+      },
+      {
+       "part": "terraform state show aws_instance.web",
+       "does": "Prints attributes of one resource instance from state (human readable)."
+      },
+      {
+       "part": "terraform state show 'aws_instance.web[\"a\"]'",
+       "does": "Quote instance addresses with keys."
+      },
+      {
+       "part": "terraform state pull | jq '.serial'",
+       "does": "Downloads state from the backend, upgrades it to the local version format, prints raw JSON to stdout; jq reads the serial."
+      },
+      {
+       "part": "terraform state mv aws_instance.old aws_instance.new",
+       "does": "Renames an address in state (use with a matching config rename, or a moved block)."
+      },
+      {
+       "part": "terraform state mv aws_instance.web module.web.aws_instance.web",
+       "does": "Moves a resource into a module in state."
+      },
+      {
+       "part": "terraform state rm -dry-run 'aws_instance.web[0]'",
+       "does": "Reports what would be removed from state; real object is never destroyed."
+      },
+      {
+       "part": "terraform state push terraform.tfstate",
+       "does": "Uploads a local state file to the configured backend; blocked on lineage mismatch or lower serial unless -force."
+      },
+      {
+       "part": "terraform state replace-provider hashicorp/aws registry.acme.corp/acme/aws",
+       "does": "Rewrites the provider source address recorded in state; prompts for approval."
+      },
+      {
+       "part": "terraform show",
+       "does": "Human-readable view of the whole current state."
+      },
+      {
+       "part": "terraform show -json tfplan",
+       "does": "Machine-readable JSON of a saved plan file (or state if given)."
+      },
+      {
+       "part": "terraform output -json",
+       "does": "All root-module outputs as a JSON object."
+      },
+      {
+       "part": "terraform output -raw db_host",
+       "does": "Prints one string/number/bool output with no quotes or newline; fails for complex types."
+      }
+     ]
+    }
+   ],
+   "options": [
+    {
+     "title": "terraform state subcommands overview",
+     "headers": [
+      "Subcommand",
+      "What it does",
+      "Writes state?",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "<code>list [options] [address...]</code>",
+       "List resources in state",
+       "No",
+       ""
+      ],
+      [
+       "<code>show [options] ADDRESS</code>",
+       "Show one resource's attributes",
+       "No",
+       ""
+      ],
+      [
+       "<code>pull</code>",
+       "Print remote/local state raw to stdout",
+       "No",
+       "Output always converted to your Terraform version; UTF-8 without BOM"
+      ],
+      [
+       "<code>push PATH</code>",
+       "Upload state; <code>-</code> reads stdin",
+       "Yes",
+       "Safety checks on lineage/serial"
+      ],
+      [
+       "<code>mv</code>",
+       "Move/rename resource in state",
+       "Yes",
+       "Creates backups"
+      ],
+      [
+       "<code>rm</code>",
+       "Remove from state without destroying",
+       "Yes",
+       "Terraform forgets the object"
+      ],
+      [
+       "<code>replace-provider</code>",
+       "Change provider source in state",
+       "Yes",
+       ""
+      ]
+     ]
+    },
+    {
+     "title": "state list flags",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "<code>-state=path</code>",
+       "State file path",
+       "Default terraform.tfstate; legacy, local backend only",
+       ""
+      ],
+      [
+       "<code>-id=id</code>",
+       "List only the resource with this ID",
+       "Ignored when unset",
+       ""
+      ],
+      [
+       "<code>[address...]</code>",
+       "Positional filter by address pattern",
+       "Optional",
+       ""
+      ]
+     ]
+    },
+    {
+     "title": "state show flags",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "<code>-state=path</code>",
+       "State file path",
+       "Default terraform.tfstate; legacy/local only",
+       ""
+      ],
+      [
+       "<code>-json</code>",
+       "Machine-readable JSON",
+       "Not documented in v1.12: the 1.12 page lists only -state; use terraform show -json for machine-readable output (newer docs add -json, v1.16+)",
+       "Run refresh first when viewing a state file"
+      ]
+     ]
+    },
+    {
+     "title": "state pull flags",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": []
+    },
+    {
+     "title": "state mv flags",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "<code>-dry-run</code>",
+       "Report matching instances without moving them",
+       "",
+       ""
+      ],
+      [
+       "<code>-lock=false</code>",
+       "Skips holding the state lock",
+       "Locking on by default",
+       "Dangerous if others may run commands against the same workspace."
+      ],
+      [
+       "<code>-lock-timeout=DURATION</code>",
+       "Retry acquiring the lock for this long before erroring",
+       "e.g. <code>3s</code>; default <code>0s</code>",
+       ""
+      ],
+      [
+       "<code>-ignore-remote-version</code>",
+       "Ignore remote Terraform version mismatch",
+       "Only with the HCP Terraform CLI integration or <code>remote</code> backend",
+       ""
+      ],
+      [
+       "<code>-state</code>, <code>-state-out</code>, <code>-backup</code>, <code>-backup-out</code>",
+       "Choose/backup state file paths",
+       "Legacy; local backend only",
+       "With the <code>remote</code> backend you must also give a local <code>-state</code> for backup options (mv)"
+      ]
+     ]
+    },
+    {
+     "title": "state rm flags",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "<code>-dry-run</code>",
+       "Report matching instances without removing",
+       "",
+       ""
+      ],
+      [
+       "<code>-lock=false</code>",
+       "Skips holding the state lock",
+       "Locking on by default",
+       "Dangerous if others may run commands against the same workspace."
+      ],
+      [
+       "<code>-lock-timeout=DURATION</code>",
+       "Retry acquiring the lock for this long before erroring",
+       "e.g. <code>3s</code>; default <code>0s</code>",
+       ""
+      ],
+      [
+       "<code>-ignore-remote-version</code>",
+       "Ignore remote Terraform version mismatch",
+       "Only with the HCP Terraform CLI integration or <code>remote</code> backend",
+       ""
+      ]
+     ]
+    },
+    {
+     "title": "state push flags",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "<code>-force</code>",
+       "Skip lineage and higher-serial checks",
+       "Not recommended",
+       "Overwrites the destination state"
+      ],
+      [
+       "<code>-ignore-remote-version</code>",
+       "As above",
+       "",
+       ""
+      ],
+      [
+       "<code>PATH</code>",
+       "State file to upload",
+       "<code>-</code> = stdin",
+       "Different lineage: blocked. Higher remote serial: blocked"
+      ]
+     ]
+    },
+    {
+     "title": "state replace-provider flags",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "<code>-auto-approve</code>",
+       "Skip the approval prompt",
+       "",
+       ""
+      ],
+      [
+       "<code>-var</code>/<code>-var-file</code>",
+       "Root-module variables",
+       "",
+       ""
+      ],
+      [
+       "<code>-lock=false</code>",
+       "Skip lock",
+       "",
+       "Dangerous if others may run commands against the same workspace."
+      ],
+      [
+       "<code>-lock-timeout=0s</code>",
+       "Lock retry",
+       "Default 0s",
+       ""
+      ],
+      [
+       "<code>-ignore-remote-version</code>",
+       "Remote version skip",
+       "HCP/remote only",
+       ""
+      ],
+      [
+       "<code>-state</code>,<code>-state-out</code>,<code>-backup</code>",
+       "Legacy paths",
+       "Local backend only",
+       ""
+      ]
+     ]
+    },
+    {
+     "title": "terraform show flags",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "<code>-json</code>",
+       "Machine-readable output of state or plan file",
+       "",
+       ""
+      ],
+      [
+       "<code>-no-color</code>",
+       "Disable color",
+       "",
+       ""
+      ],
+      [
+       "<code>[file]</code>",
+       "State or plan file path",
+       "Omit = latest state snapshot",
+       ""
+      ]
+     ]
+    },
+    {
+     "title": "terraform output flags",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "<code>-json</code>",
+       "All outputs (or NAME) as JSON",
+       "",
+       ""
+      ],
+      [
+       "<code>-raw</code>",
+       "Raw string, no formatting",
+       "string, number, bool only",
+       ""
+      ],
+      [
+       "<code>-no-color</code>",
+       "Disable color",
+       "",
+       ""
+      ],
+      [
+       "<code>-state=path</code>",
+       "State path",
+       "Default terraform.tfstate; legacy local only",
+       ""
+      ],
+      [
+       "<code>[NAME]</code>",
+       "Single output",
+       "Omit = all root outputs",
+       ""
+      ]
+     ]
+    }
+   ],
+   "diagrams": [],
+   "gaps": "Docs fetched were latest (v1.17) pages; state show -json availability version (v1.16+ per docs) unverified for 1.12; state mv -state-out/-backup details beyond summary not fetched."
+  },
+  "7c": {
+   "breakdowns": [
+    {
+     "title": "Logging env vars",
+     "block": 0,
+     "code": "",
+     "lang": "sh",
+     "items": [
+      {
+       "part": "export TF_LOG=TRACE",
+       "does": "Enables logging to stderr for core and providers at TRACE, the most verbose level. Levels: TRACE, DEBUG, INFO, WARN, ERROR."
+      },
+      {
+       "part": "export TF_LOG_PATH=./terraform.log",
+       "does": "Appends logs to the file; still requires TF_LOG (or a core/provider variant) to be set to produce output."
+      },
+      {
+       "part": "terraform plan",
+       "does": "Run the command whose behavior you are debugging; logs go to the file."
+      },
+      {
+       "part": "export TF_LOG_CORE=WARN",
+       "does": "Sets level for Terraform core only."
+      },
+      {
+       "part": "export TF_LOG_PROVIDER=DEBUG",
+       "does": "Sets level for provider plugins only; combine with TF_LOG_CORE to separate noise."
+      },
+      {
+       "part": "unset TF_LOG TF_LOG_CORE TF_LOG_PROVIDER TF_LOG_PATH",
+       "does": "Turns logging off; leaving TRACE on leaks verbose and potentially sensitive data."
+      }
+     ]
+    }
+   ],
+   "options": [
+    {
+     "title": "Logging environment variables",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "<code>TF_LOG</code>",
+       "Enable logs on stderr for any value; set to a level",
+       "TRACE, DEBUG, INFO, WARN, ERROR; unset = off",
+       "Docs: setting TF_LOG to any value enables logging; TF_LOG must be set for TF_LOG_PATH to produce output"
+      ],
+      [
+       "<code>TF_LOG=JSON</code>",
+       "Parseable JSON logs at TRACE or higher",
+       "JSON",
+       "Not a stable interface"
+      ],
+      [
+       "<code>TF_LOG_CORE</code>",
+       "Core-only logging",
+       "Same levels",
+       ""
+      ],
+      [
+       "<code>TF_LOG_PROVIDER</code>",
+       "Provider-only logging",
+       "Same levels",
+       ""
+      ],
+      [
+       "<code>TF_LOG_PATH</code>",
+       "Append logs to a file",
+       "File path",
+       "Requires TF_LOG to be set"
+      ]
+     ]
+    },
+    {
+     "title": "Log levels",
+     "headers": [
+      "Level",
+      "Verbosity",
+      "Typical use",
+      "Note"
+     ],
+     "rows": [
+      [
+       "<code>TRACE</code>",
+       "Most verbose",
+       "Bug reports; full detail",
+       "Attach via gist; may contain sensitive data"
+      ],
+      [
+       "<code>DEBUG</code>",
+       "High",
+       "Provider/API troubleshooting",
+       ""
+      ],
+      [
+       "<code>INFO</code>",
+       "Medium",
+       "General progress",
+       ""
+      ],
+      [
+       "<code>WARN</code>",
+       "Low",
+       "Warnings only",
+       ""
+      ],
+      [
+       "<code>ERROR</code>",
+       "Least verbose",
+       "Errors only",
+       ""
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "index": 0,
+     "steps": [
+      "TRACE -> most verbose; every internal step and API request/response.",
+      "DEBUG -> detailed diagnostics, less noise than TRACE.",
+      "INFO -> normal informational messages.",
+      "WARN -> only warnings and errors.",
+      "ERROR -> only errors; least verbose.",
+      "Footer -> TF_LOG sets level on stderr for both core and providers; TF_LOG_CORE / TF_LOG_PROVIDER set them independently; TF_LOG_PATH appends output to a file."
+     ],
+     "legend": "Border colors run red (noisiest) to green (quietest)."
+    }
+   ],
+   "gaps": "Docs page did not state default behavior when TF_LOG_CORE/PROVIDER combine with TF_LOG, nor that TF_LOG_PATH works with only CORE/PROVIDER set; docs fetched were latest (v1.17)."
+  },
+  "8a": {
+   "breakdowns": [
+    {
+     "title": "cloud block",
+     "block": 0,
+     "code": "",
+     "lang": "hcl",
+     "items": [
+      {
+       "part": "terraform {",
+       "does": "cloud lives inside the terraform block; cannot coexist with a backend block."
+      },
+      {
+       "part": "cloud {",
+       "does": "Configures the HCP Terraform integration (replaces backend 'remote')."
+      },
+      {
+       "part": "organization = \"my-org\"",
+       "does": "HCP Terraform organization that holds the workspace."
+      },
+      {
+       "part": "workspaces {",
+       "does": "Selects which workspace(s) this configuration uses."
+      },
+      {
+       "part": "name = \"app-prod\"",
+       "does": "Single named workspace; cannot be combined with tags. Must be unique within the organization."
+      }
+     ]
+    },
+    {
+     "title": "CLI workflow",
+     "block": 1,
+     "code": "",
+     "lang": "sh",
+     "items": [
+      {
+       "part": "terraform login",
+       "does": "Interactive browser flow; stores an API token for app.terraform.io."
+      },
+      {
+       "part": "terraform init",
+       "does": "Connects to the workspace; creates it if needed (user needs permission)."
+      },
+      {
+       "part": "terraform plan            # runs remotely, streams output",
+       "does": "Plan executes on HCP Terraform's VMs; output streamed back. In CLI-driven runs plan without -out is speculative."
+      },
+      {
+       "part": "terraform plan -destroy   # destroy-mode run",
+       "does": "Plans destruction of all objects."
+      },
+      {
+       "part": "terraform apply -auto-approve",
+       "does": "Applies without the interactive confirm; otherwise run waits at Needs Confirmation."
+      }
+     ]
+    }
+   ],
+   "options": [
+    {
+     "title": "Execution modes (workspace setting)",
+     "headers": [
+      "Mode",
+      "What it does",
+      "Details",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "Project Default",
+       "Inherit project's default",
+       "Default setting",
+       ""
+      ],
+      [
+       "Remote",
+       "Runs on HCP Terraform disposable VMs",
+       "Enables Sentinel, cost estimation, notifications, VCS integration",
+       ""
+      ],
+      [
+       "Local",
+       "Runs on your machine; HCP stores state only",
+       "No workspace variables/variable sets evaluated",
+       "Remote features unavailable"
+      ],
+      [
+       "Agent",
+       "Runs via self-hosted agents",
+       "For private/on-prem infrastructure",
+       "Policy evaluation can use same agent"
+      ]
+     ]
+    },
+    {
+     "title": "Run workflows",
+     "headers": [
+      "Workflow",
+      "How runs start",
+      "Details",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "UI/VCS-driven",
+       "Webhooks, PRs (speculative plans), + New run",
+       "Primary mode",
+       ""
+      ],
+      [
+       "CLI-driven",
+       "terraform plan/apply with cloud block",
+       "Output streams to terminal",
+       ""
+      ],
+      [
+       "API-driven",
+       "Runs API",
+       "Most flexible; build own tooling",
+       ""
+      ]
+     ]
+    },
+    {
+     "title": "Run modes and options",
+     "headers": [
+      "Mode / option",
+      "What it does",
+      "CLI / API",
+      "Notes"
+     ],
+     "rows": [
+      [
+       "Plan and apply (standard)",
+       "Plan then apply (confirm unless auto-apply)",
+       "<code>terraform apply</code>",
+       ""
+      ],
+      [
+       "Destroy",
+       "Plan destroying everything",
+       "<code>-destroy</code>; API <code>is-destroy</code>",
+       ""
+      ],
+      [
+       "Plan only / speculative",
+       "Cannot be applied; policy-checked; skips queue",
+       "<code>terraform plan</code>; API <code>plan-only</code>",
+       "Never the current run"
+      ],
+      [
+       "Saved plan",
+       "Plan then apply file; never auto-applied; stale ones discarded",
+       "<code>plan -out</code>, <code>apply FILE</code>; CLI 1.6.0+",
+       ""
+      ],
+      [
+       "Refresh-only",
+       "Update state to match reality",
+       "<code>-refresh-only</code>; API <code>refresh-only</code>",
+       "0.15.4+"
+      ],
+      [
+       "Skip refresh",
+       "Skip auto refresh",
+       "<code>-refresh=false</code>",
+       ""
+      ],
+      [
+       "Replace resources",
+       "Force replace addresses",
+       "<code>-replace=ADDR</code>",
+       "0.15.2+"
+      ],
+      [
+       "Target",
+       "Limit to addresses",
+       "<code>-target=ADDR</code>",
+       "Exceptional use; cost estimation disabled"
+      ],
+      [
+       "Allow empty apply",
+       "Apply no-change plan to upgrade state",
+       "API <code>allow-empty-apply</code>",
+       ""
+      ],
+      [
+       "Generate configuration",
+       "Generate config for import blocks",
+       "<code>-generate-config-out</code>; 1.5.0+",
+       "Default for UI/VCS runs"
+      ],
+      [
+       "Minimal refresh",
+       "Refresh only expected changes",
+       "<code>-minimal-refresh</code>; docs say CLI 1.17.0+",
+       "Not combinable with -refresh=false; not in 1.12 (labelled other-version)"
+      ]
+     ]
+    },
+    {
+     "title": "Run lifecycle states",
+     "headers": [
+      "State",
+      "Meaning",
+      "Type",
+      "Note"
+     ],
+     "rows": [
+      [
+       "Pending",
+       "Waiting on earlier runs in queue",
+       "In progress",
+       ""
+      ],
+      [
+       "Fetching",
+       "Retrieving config from VCS",
+       "In progress",
+       ""
+      ],
+      [
+       "Pre-plan running",
+       "Run task before plan",
+       "In progress",
+       ""
+      ],
+      [
+       "Planning",
+       "Plan executing",
+       "In progress",
+       ""
+      ],
+      [
+       "Needs Confirmation",
+       "Awaiting approval to apply",
+       "Pause",
+       ""
+      ],
+      [
+       "Post-plan running",
+       "Run task on plan",
+       "In progress",
+       ""
+      ],
+      [
+       "Policy Check / Override / Checked (OPA)",
+       "OPA evaluation; override if mandatory failed",
+       "Pause",
+       ""
+      ],
+      [
+       "Cost Estimating / Estimated",
+       "Cost estimate",
+       "In progress",
+       ""
+      ],
+      [
+       "Policy Check / Override / Checked (Sentinel)",
+       "Sentinel evaluation; override for soft-mandatory",
+       "Pause",
+       ""
+      ],
+      [
+       "Pre-apply running",
+       "Run task before apply",
+       "In progress",
+       ""
+      ],
+      [
+       "Applying",
+       "Apply executing",
+       "In progress",
+       ""
+      ],
+      [
+       "Post-apply running",
+       "Run task after apply",
+       "In progress",
+       "Failure does not halt run"
+      ],
+      [
+       "Applied",
+       "Apply succeeded",
+       "Final",
+       ""
+      ],
+      [
+       "Planned and Finished",
+       "No changes",
+       "Final",
+       ""
+      ],
+      [
+       "Plan Errored",
+       "Plan failed or hard-mandatory Sentinel failed",
+       "Final",
+       ""
+      ],
+      [
+       "Apply Errored",
+       "Apply failed",
+       "Final",
+       ""
+      ],
+      [
+       "Discarded",
+       "User chose not to continue",
+       "Final",
+       ""
+      ],
+      [
+       "Canceled",
+       "User pressed Cancel Run",
+       "Final",
+       ""
+      ]
+     ]
+    },
+    {
+     "title": "Workspace settings",
+     "headers": [
+      "Setting",
+      "What it does",
+      "Values / default",
+      "Note"
+     ],
+     "rows": [
+      [
+       "ID",
+       "Immutable identifier for API",
+       "",
+       ""
+      ],
+      [
+       "Name",
+       "Display name",
+       "",
+       "Renaming can break integrations"
+      ],
+      [
+       "Project",
+       "Owning project",
+       "",
+       "Move needs Manage all Projects or admin on both projects"
+      ],
+      [
+       "Description",
+       "Purpose note",
+       "Optional",
+       ""
+      ],
+      [
+       "Execution Mode",
+       "See above",
+       "Project default/remote/local/agent",
+       "Change mode with runs finished"
+      ],
+      [
+       "Auto-apply",
+       "Auto-apply successful plans",
+       "Off by default (unverified)",
+       "CLI still needs -auto-approve; run triggers have a separate setting"
+      ],
+      [
+       "Terraform Version",
+       "Version used for operations",
+       "Exact or constraint; defaults to current release at creation",
+       ""
+      ],
+      [
+       "Terraform Working Directory",
+       "Subdirectory to run in",
+       "Default: root",
+       "Sets default VCS trigger filter"
+      ],
+      [
+       "Remote State Sharing",
+       "Who can read this workspace's state",
+       "All org / same project / specific workspaces",
+       "New: specific with empty list"
+      ],
+      [
+       "User Interface",
+       "Run output style",
+       "Structured Run Output (default) or Console UI",
+       "Console default for 0.15.2 or older"
+      ],
+      [
+       "Locking",
+       "Block new applies/most plans",
+       "",
+       "Only locker or admin force-unlock"
+      ],
+      [
+       "Notifications",
+       "Webhooks on run events",
+       "",
+       ""
+      ],
+      [
+       "Policies",
+       "Select Sentinel evaluation experience",
+       "",
+       ""
+      ],
+      [
+       "Run Triggers",
+       "Source workspaces",
+       "Up to 20",
+       ""
+      ],
+      [
+       "SSH Key",
+       "Clone private git modules",
+       "",
+       ""
+      ],
+      [
+       "Team Access",
+       "Per-team permissions",
+       "",
+       ""
+      ],
+      [
+       "Version Control",
+       "Repo connection",
+       "Remote execution only",
+       ""
+      ],
+      [
+       "Destruction and Deletion",
+       "Destroy infra / delete workspace",
+       "Admin",
+       ""
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "index": 0,
+     "steps": [
+      "Pending -> run queued behind earlier runs in the workspace.",
+      "Fetching (VCS) -> config pulled from the repo (VCS-driven runs).",
+      "Pre-plan task -> optional run task gate before planning.",
+      "Plan -> Terraform plan runs; if no changes, run ends Planned and Finished.",
+      "Post-plan task -> optional run task inspects the plan.",
+      "OPA check -> optional OPA policy evaluation (mandatory failure pauses at Policy Override).",
+      "Cost estimate -> optional cost estimation.",
+      "Sentinel check -> optional Sentinel; hard-mandatory failure ends run as Plan Errored; soft-mandatory pauses at Policy Override.",
+      "Pre-apply task -> optional run task before apply.",
+      "Apply -> executes after Needs Confirmation approval (or auto-apply).",
+      "Post-apply task -> optional; failure does not halt run.",
+      "Ends: Applied, Planned and Finished, Plan Errored, Apply Errored, Discarded, Canceled."
+     ],
+     "legend": "Accent border = always happens; grey = optional."
+    }
+   ],
+   "gaps": "Auto-apply default and docs version (latest v1.17, Minimal Refresh 1.17.0+) not verified for 1.12; the order of policy/cost states in the diagram follows the states page. | Unconfirmed in 1.12 docs: Auto-apply 'Off by default' not stated on workspace settings page (unconfirmed). -minimal-refresh confirmed as CLI 1.17.0+ (agent 1.33.0+), correctly flagged not in 1.12."
+  },
+  "8b": {
+   "breakdowns": [
+    {
+     "title": "check block (continuous validation)",
+     "block": 0,
+     "code": "",
+     "lang": "hcl",
+     "items": [
+      {
+       "part": "check \"site_up\" {",
+       "does": "Named check block; failures produce warnings, not errors; HCP Terraform health assessments (continuous validation) re-run checks after apply."
+      },
+      {
+       "part": "data \"http\" \"site\" {",
+       "does": "Scoped data source: lives only inside the check; its errors become warnings, not run failures."
+      },
+      {
+       "part": "url = \"https://example.com\"",
+       "does": "The endpoint queried each time the check runs."
+      },
+      {
+       "part": "assert {",
+       "does": "Assertion inside the check; multiple assert blocks allowed."
+      },
+      {
+       "part": "condition     = data.http.site.status_code == 200",
+       "does": "Boolean expression; false = check failure."
+      },
+      {
+       "part": "error_message = \"Site is not returning 200\"",
+       "does": "Message shown when condition is false."
+      }
+     ]
+    }
+   ],
+   "options": [
+    {
+     "title": "Policy frameworks",
+     "headers": [
+      "Framework",
+      "Language",
+      "Notes",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "Sentinel",
+       "Sentinel policy-as-code",
+       "Workspaces only",
+       ""
+      ],
+      [
+       "OPA",
+       "Rego",
+       "Workspaces only",
+       ""
+      ],
+      [
+       "Terraform policy",
+       "HCL",
+       "Workspaces and Stacks; requires Terraform 1.17+ (docs latest)",
+       "Not in 1.12"
+      ]
+     ]
+    },
+    {
+     "title": "Enforcement levels",
+     "headers": [
+      "Level",
+      "Framework",
+      "Behavior",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "Advisory",
+       "Sentinel, OPA",
+       "Failure never interrupts run; shown in UI",
+       ""
+      ],
+      [
+       "Soft mandatory",
+       "Sentinel",
+       "Failure stops run; authorized users can override",
+       ""
+      ],
+      [
+       "Hard mandatory",
+       "Sentinel",
+       "Failure stops run; blocks apply until fixed",
+       "Ends run as Plan Errored; policy set with overrides enabled can allow override"
+      ],
+      [
+       "Mandatory",
+       "OPA",
+       "Failure stops run; users with Manage Policy Overrides can override",
+       ""
+      ]
+     ]
+    },
+    {
+     "title": "Policy set scope",
+     "headers": [
+      "Scope",
+      "Note",
+      "",
+      ""
+     ],
+     "rows": [
+      [
+       "Global (organization)",
+       "",
+       "",
+       ""
+      ],
+      [
+       "Specific projects",
+       "",
+       "",
+       ""
+      ],
+      [
+       "Specific workspaces",
+       "",
+       "",
+       ""
+      ],
+      [
+       "Specific Stacks",
+       "",
+       "",
+       ""
+      ],
+      [
+       "Workspaces with specific tags",
+       "",
+       "",
+       ""
+      ],
+      [
+       "Exclusions",
+       "Exclude a project/workspace/Stack/tag",
+       "",
+       ""
+      ]
+     ]
+    },
+    {
+     "title": "Collaboration and governance features",
+     "headers": [
+      "Feature",
+      "What it does",
+      "Detail",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "Policy sets",
+       "Group policies from one framework",
+       "From VCS, UI or API; multiple sets may apply to one workspace",
+       "One framework per set"
+      ],
+      [
+       "Explorer",
+       "Org-wide query of workspaces, modules, providers, Terraform versions",
+       "Preset queries, custom AND filters, saved views; no query history",
+       "Needs org owner or View all workspaces"
+      ],
+      [
+       "Private registry",
+       "Share modules and providers in the org",
+       "Versioned, searchable; sync public ones; private ones org-only",
+       "Sentinel can restrict module use"
+      ],
+      [
+       "Health assessments",
+       "Drift detection and continuous validation",
+       "Needs remote/agent mode; TF 0.15.4+ drift, 1.3.0+ both; Standard/Premium",
+       "Drift = configuration drift, not state drift"
+      ],
+      [
+       "Projects",
+       "Group workspaces",
+       "Team access, tags (10 per project/workspace), auto-destroy",
+       "Delete only when empty"
+      ],
+      [
+       "Teams",
+       "Group users; grant permissions",
+       "Owners team always exists; team tokens",
+       ""
+      ],
+      [
+       "Change requests",
+       "Action items on a workspace; admins create them from Explorer queries, team members archive when done; Standard/Premium",
+       "",
+       ""
+      ]
+     ]
+    },
+    {
+     "title": "Workspace permission levels",
+     "headers": [
+      "Permission",
+      "Read",
+      "Plan",
+      "Write / Admin"
+     ],
+     "rows": [
+      [
+       "Read runs, variables, outputs, state",
+       "Yes",
+       "Yes",
+       "Yes"
+      ],
+      [
+       "Plan runs",
+       "No",
+       "Yes",
+       "Yes"
+      ],
+      [
+       "Apply runs; read/write variables and state; lock; Sentinel mocks",
+       "No",
+       "No",
+       "Yes (Write and Admin)"
+      ],
+      [
+       "Manage run tasks; settings; team permissions; delete workspace",
+       "No",
+       "No",
+       "Admin only"
+      ]
+     ]
+    },
+    {
+     "title": "Project permission levels",
+     "headers": [
+      "Level",
+      "Includes",
+      "",
+      ""
+     ],
+     "rows": [
+      [
+       "Read",
+       "View project, read workspaces/Stacks",
+       "",
+       ""
+      ],
+      [
+       "Write",
+       "Read + run workspaces",
+       "",
+       ""
+      ],
+      [
+       "Maintain",
+       "Write + create/delete workspaces",
+       "",
+       ""
+      ],
+      [
+       "Admin",
+       "Maintain + update/delete project, move workspaces, manage teams",
+       "",
+       ""
+      ],
+      [
+       "Custom",
+       "Granular permission selection",
+       "",
+       ""
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "index": 0,
+     "steps": [
+      "Plan -> plan completes and produces the plan JSON all policies evaluate.",
+      "OPA check -> Rego policies evaluate the plan; mandatory failure pauses.",
+      "Cost estimate -> cost estimate generated; Sentinel can use it.",
+      "Sentinel check -> Sentinel policies evaluate; hard-mandatory failure ends run.",
+      "Apply -> proceeds only if checks pass (or are overridden) and confirmation is given."
+     ]
+    }
+   ],
+   "gaps": "Change requests page not fetched; project/organization-level permission lists not fetched in detail; docs fetched were latest (v1.17), Terraform policy not in 1.12. | Unconfirmed in 1.12 docs: Enforcement-level details (advisory/soft/hard/OPA mandatory) not on the policy-enforcement overview page; Terraform policy requiring 1.17+ and Sentinel/OPA workspaces-only confirmed"
+  },
+  "8c": {
+   "breakdowns": [
+    {
+     "title": "Organizing with the tfe provider",
+     "block": 0,
+     "code": "",
+     "lang": "hcl",
+     "items": [
+      {
+       "part": "provider \"tfe\" {",
+       "does": "Provider that manages HCP Terraform itself; authenticates via token (TFE_TOKEN or credentials file)."
+      },
+      {
+       "part": "organization = \"my-org\"",
+       "does": "Default organization for resources (provider argument)."
+      },
+      {
+       "part": "resource \"tfe_project\" \"net\" {",
+       "does": "Creates a project; name unique in the org."
+      },
+      {
+       "part": "name = \"networking\"",
+       "does": "Project name (letters, numbers, inner spaces, hyphens, underscores)."
+      },
+      {
+       "part": "resource \"tfe_workspace\" \"net_prod\" {",
+       "does": "Creates a workspace."
+      },
+      {
+       "part": "name       = \"net-prod\"",
+       "does": "Workspace name; unique within org."
+      },
+      {
+       "part": "project_id = tfe_project.net.id",
+       "does": "Places workspace in the project; every workspace is in exactly one project (Default Project if omitted)."
+      },
+      {
+       "part": "resource \"tfe_run_trigger\" \"app_after_net\" {",
+       "does": "Chains runs between workspaces."
+      },
+      {
+       "part": "workspace_id    = tfe_workspace.app_prod.id",
+       "does": "The downstream workspace that receives the triggered run (needs admin on it)."
+      },
+      {
+       "part": "sourceable_id   = tfe_workspace.net_prod.id",
+       "does": "Source workspace; its successful apply queues a run downstream (needs read-runs)."
+      },
+      {
+       "part": "data \"tfe_outputs\" \"net\" {",
+       "does": "Reads another workspace's outputs without full state access (preferred over terraform_remote_state)."
+      },
+      {
+       "part": "organization = \"my-org\"",
+       "does": "Organization of the source workspace."
+      },
+      {
+       "part": "workspace    = \"net-prod\"",
+       "does": "Source workspace name."
+      }
+     ]
+    }
+   ],
+   "options": [
+    {
+     "title": "Variable types and fields",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "Terraform variable",
+       "Sets an input variable",
+       "HCL allowed",
+       ""
+      ],
+      [
+       "Environment variable",
+       "Sets an env var for runs",
+       "HCL not allowed",
+       "Good for credentials"
+      ],
+      [
+       "Key",
+       "Name",
+       "Up to 128 chars",
+       ""
+      ],
+      [
+       "Value",
+       "Value",
+       "Up to 256 KB",
+       ""
+      ],
+      [
+       "Sensitive",
+       "Write-only value",
+       "Checkbox",
+       "Still can leak via outputs/state; encrypted with Vault transit"
+      ],
+      [
+       "HCL",
+       "Parse as HCL (lists/maps)",
+       "Terraform variables only",
+       "Strings otherwise"
+      ],
+      [
+       "Description",
+       "Optional text",
+       "Up to 512 chars",
+       "Plain text; no secrets"
+      ]
+     ]
+    },
+    {
+     "title": "Variable set scopes",
+     "headers": [
+      "Scope",
+      "Applies to",
+      "Who manages",
+      "Note"
+     ],
+     "rows": [
+      [
+       "Global (organization)",
+       "All current and future workspaces",
+       "Owners, Manage all projects/workspaces",
+       "Duplicate keys across global sets error"
+      ],
+      [
+       "Organization targeted",
+       "Selected projects, Stacks, workspaces",
+       "",
+       ""
+      ],
+      [
+       "Project-owned",
+       "Whole project or selected workspaces in it",
+       "Project Write/Maintain/Admin, or Manage variable sets",
+       ""
+      ],
+      [
+       "Workspace",
+       "Single workspace",
+       "Workspace Variables tab",
+       ""
+      ]
+     ]
+    },
+    {
+     "title": "Variable precedence",
+     "headers": [
+      "Order",
+      "Rule",
+      "",
+      ""
+     ],
+     "rows": [
+      [
+       "1",
+       "Priority variable sets override all more specific values including -var and tfvars",
+       "",
+       ""
+      ],
+      [
+       "2",
+       "Run-specific values (-var, -var-file, TF_VAR_) override workspace and set values",
+       "",
+       ""
+      ],
+      [
+       "3",
+       "Workspace variables override variable sets (flagged OVERWRITTEN)",
+       "",
+       ""
+      ],
+      [
+       "4",
+       "A variable set can override another set on the same workspace",
+       "",
+       ""
+      ],
+      [
+       "5",
+       "Stacks ignore precedence",
+       "",
+       ""
+      ]
+     ]
+    },
+    {
+     "title": "Run triggers",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "Sources",
+       "Up to 20 source workspaces",
+       "Same organization",
+       ""
+      ],
+      [
+       "Permission",
+       "Admin on downstream; read runs on source",
+       "",
+       ""
+      ],
+      [
+       "Auto-apply run triggers",
+       "Triggered runs auto-apply only if enabled",
+       "Independent of main auto-apply",
+       ""
+      ],
+      [
+       "Tip",
+       "Prefer tfe_outputs over terraform_remote_state",
+       "",
+       ""
+      ]
+     ]
+    },
+    {
+     "title": "Projects",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "Name",
+       "Unique; letters, numbers, inner spaces, hyphens, underscores",
+       "",
+       ""
+      ],
+      [
+       "Tags",
+       "Up to 10 per project/workspace",
+       "Keys can't start hc, hcp, ibm; 255 chars",
+       ""
+      ],
+      [
+       "Auto-destroy",
+       "Default inactivity period",
+       "Standard/Premium",
+       "Resets on state-changing run"
+      ],
+      [
+       "Deletion",
+       "Only if no workspaces or Stacks",
+       "",
+       ""
+      ],
+      [
+       "Create",
+       "Needs Manage all Projects",
+       "",
+       ""
+      ],
+      [
+       "Default Project",
+       "Where workspaces go by default",
+       "",
+       ""
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "index": 0,
+     "steps": [
+      "Organization -> top-level container (billing, owners team).",
+      "Default Project / networking / apps -> projects group workspaces and carry team access.",
+      "ws: sandbox ... app-dev -> workspaces each in exactly one project.",
+      "Footer -> permissions flow org > project > workspace; variable sets attach at org, project or workspace."
+     ]
+    },
+    {
+     "index": 1,
+     "steps": [
+      "ws: network (source) -> upstream workspace.",
+      "apply succeeds -> trigger fires only on a successful apply.",
+      "ws: app (downstream) -> receives the new run.",
+      "New run queued: plan -> plan only; apply needs confirmation unless Auto-apply run triggers is on.",
+      "Notes -> up to 20 sources; admin needed on downstream, read-runs on source."
+     ]
+    }
+   ],
+   "gaps": "tfe provider arguments are not covered by 1.12 docs; limits and permissions from latest docs; moving workspaces between projects and project-level variable set UI not fully verified. | Unconfirmed in 1.12 docs: Variable precedence rows 2-4 not itemized on managing-variables page (only priority sets confirmed); Default Project not covered on projects page"
+  },
+  "8d": {
+   "breakdowns": [
+    {
+     "title": "cloud block with tags and project",
+     "block": 0,
+     "code": "",
+     "lang": "hcl",
+     "items": [
+      {
+       "part": "required_version = \"&gt;= 1.1\"",
+       "does": "cloud block needs Terraform 1.1+."
+      },
+      {
+       "part": "cloud {",
+       "does": "Integration block; replaces backend remote."
+      },
+      {
+       "part": "organization = \"my-org\"",
+       "does": "Org name."
+      },
+      {
+       "part": "workspaces {",
+       "does": "Selector for workspace(s)."
+      },
+      {
+       "part": "tags    = { env = \"prod\" }",
+       "does": "Map of tags; Terraform works with all workspaces matching (legacy: list of key-only tags). init may offer to create one. Mutually exclusive with name."
+      },
+      {
+       "part": "project = \"networking\"",
+       "does": "Restricts to workspaces in this existing project."
+      }
+     ]
+    },
+    {
+     "title": "Login and init",
+     "block": 1,
+     "code": "",
+     "lang": "sh",
+     "items": [
+      {
+       "part": "terraform login                   # app.terraform.io",
+       "does": "Interactive browser flow; token stored in plain text in credentials.tfrc.json by default (or via credentials helper)."
+      },
+      {
+       "part": "terraform login tfe.example.com   # Terraform Enterprise",
+       "does": "Hostname argument for TFE or HCP Europe (app.terraform.io/eu)."
+      },
+      {
+       "part": "terraform init                    # connects; prompts to migrate state",
+       "does": "Reads cloud block, connects, offers state migration."
+      }
+     ]
+    },
+    {
+     "title": "Migration prompt",
+     "block": 2,
+     "code": "",
+     "lang": "out",
+     "items": [
+      {
+       "part": "Terraform will ask you to confirm copying existing state to the new workspace (prompt wording varies).",
+       "does": "Answer yes to copy state; you may be asked to rename workspaces."
+      }
+     ]
+    }
+   ],
+   "options": [
+    {
+     "title": "cloud block arguments",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "<code>hostname</code>",
+       "HCP Terraform / TFE host",
+       "Default app.terraform.io",
+       ""
+      ],
+      [
+       "<code>organization</code>",
+       "Organization name",
+       "Required",
+       ""
+      ],
+      [
+       "<code>token</code>",
+       "User token in config",
+       "Not recommended",
+       "Prefer terraform login"
+      ],
+      [
+       "<code>workspaces.name</code>",
+       "Single workspace",
+       "",
+       "Mutually exclusive with tags"
+      ],
+      [
+       "<code>workspaces.tags</code>",
+       "Map of tags or list of key-only tags",
+       "",
+       "Selects matching workspaces"
+      ],
+      [
+       "<code>workspaces.project</code>",
+       "Project name",
+       "",
+       "Combine with name or tags"
+      ],
+      [
+       "<code>prefix</code>",
+       "Not supported in cloud block",
+       "",
+       "Use tags and full names"
+      ]
+     ]
+    },
+    {
+     "title": "terraform login",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "<code>[hostname]</code>",
+       "Host to authenticate with",
+       "Default app.terraform.io; HCP Europe <code>app.terraform.io/eu</code>",
+       ""
+      ],
+      [
+       "Token storage",
+       "credentials.tfrc.json, plain text",
+       "Or credentials helper",
+       "Interactive only; automation configures credentials manually"
+      ]
+     ]
+    },
+    {
+     "title": "Migration scenarios",
+     "headers": [
+      "From",
+      "Steps",
+      "",
+      ""
+     ],
+     "rows": [
+      [
+       "Local state / other backend",
+       "Add cloud block, <code>terraform init</code>, confirm migration, rename workspaces if asked",
+       "",
+       ""
+      ],
+      [
+       "backend remote",
+       "Replace backend with cloud, same settings, init",
+       "",
+       ""
+      ],
+      [
+       "remote with prefix",
+       "Replace prefix with tags map, init; then use full names in <code>terraform workspace select</code>",
+       "",
+       ""
+      ]
+     ]
+    },
+    {
+     "title": ".terraformignore",
+     "headers": [
+      "Rule",
+      "",
+      "",
+      ""
+     ],
+     "rows": [
+      [
+       "Excludes .git/ and .terraform/ (except .terraform/modules) by default",
+       "",
+       "",
+       ""
+      ],
+      [
+       "Gitignore syntax: # comments, trailing / dir, ! negation",
+       "",
+       "",
+       ""
+      ]
+     ]
+    }
+   ],
+   "diagrams": [],
+   "gaps": "Env vars TF_CLOUD_ORGANIZATION/TF_CLOUD_HOSTNAME/TF_WORKSPACE/TF_CLOUD_PROJECT, TF_TOKEN_hostname and terraform logout not confirmed in fetched pages; HCP docs were latest not 1.12. | Unconfirmed in 1.12 docs: TF_CLOUD_* env vars not on cli/cloud/settings or environment-variables pages (both defer to each other); TF_TOKEN_ confirmed (1.2.0+, dots to underscores, takes precedence over terraform login); credentials.tfrc.json plain-text storage not on config-file page; required_version 1.1 for cloud block not confirmed"
+  }
+ }
+}

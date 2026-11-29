@@ -1,0 +1,6 @@
+[
+{"type":"replace","file":"content/ext/04a-ext.json","sub":"4c","old":"(unverified position)","new":"6 (same level as -var/-var-file)","reason":"1.12 variables page lists -var/-var-file and HCP Terraform workspace variables together as the highest-precedence level","source":"https://developer.hashicorp.com/terraform/language/v1.12.x/values/variables","confidence":"high"},
+{"type":"verified","file":"content/ext/04a-ext.json","sub":"4c","old":"(unverified)","new":"Child modules only (not root); value must come from an ephemeral context","source":"https://developer.hashicorp.com/terraform/language/v1.12.x/block/output","confidence":"high"},
+{"type":"remove_row","file":"content/ext/04a-ext.json","sub":"4c","table":"output block arguments","first_cell":"deprecated","reason":"1.12 output block page lists only value, description, sensitive, ephemeral, depends_on, precondition; no deprecated argument","source":"https://developer.hashicorp.com/terraform/language/v1.12.x/block/output","confidence":"medium"},
+{"type":"unresolved","file":"content/ext/04a-ext.json","sub":"4c","note":"Validation condition may reference other variables since 1.9: not stated on the 1.12 variable block or variables pages (claim is believed correct, left as is)"}
+]

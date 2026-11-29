@@ -1,0 +1,694 @@
+{
+ "objective": 7,
+ "title": "Maintain infrastructure with Terraform",
+ "subs": [
+  {
+   "id": "7a",
+   "title": "Import existing infrastructure into your Terraform workspace",
+   "new": false,
+   "docs": [
+    {
+     "title": "Import (language)",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/import"
+    },
+    {
+     "title": "Generating configuration",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/import/generating-configuration"
+    },
+    {
+     "title": "terraform import command",
+     "url": "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/import"
+    },
+    {
+     "title": "Import usage (CLI)",
+     "url": "https://developer.hashicorp.com/terraform/cli/v1.12.x/import/usage"
+    }
+   ],
+   "concept": "<p>Import brings an object that already exists (created by hand, script, or another tool) under Terraform management by recording it in <strong>state</strong>. Terraform never creates or changes the remote object during import itself; it only binds a resource address to a real object ID.</p>\n<h4>Config-driven import: the <code>import</code> block (1.5+)</h4>\n<ul><li><code>to</code>: destination resource address (type.label). May carry an index for <code>count</code> (<code>[0]</code>) or <code>for_each</code> (<code>[\"env\"]</code>), or a <code>module.NAME.</code> prefix.</li>\n<li><code>id</code>: provider-specific identifier. The format differs per resource type, so the provider's resource docs are the reference.</li>\n<li><code>provider</code> (optional): pick a non-default provider config, e.g. <code>aws.europe</code>.</li>\n<li>Needs a matching destination <code>resource</code> block (write it, or have Terraform generate it).</li>\n<li>Processed during <code>plan</code>/<code>apply</code>: the plan previews the import, apply writes state. The import shows as an import, not a create. Idempotent once the resource is in state. Blocks may be deleted afterwards or kept as a record. Suits CI/CD.</li></ul>\n<p>In the destination block, set arguments that differ from provider defaults; otherwise the next plan proposes an update to match your config.</p>\n<h4>Generating configuration (experimental, 1.5+)</h4>\n<p><code>terraform plan -generate-config-out=generated.tf</code> writes HCL for imported resources that have no resource block yet. The target path must <em>not</em> already exist (error otherwise). Output is a starting template: review/edit it (move files, use variables), and for complex schemas it may emit conflicting arguments (e.g. <code>ipv6_address_count</code> with <code>ipv6_addresses</code>); the file is still written, so delete one and re-plan. Later minor versions may change formatting and plan behavior. If no other resource uses the provider, add a provider block and re-run <code>init</code>.</p>\n<h4>Legacy CLI: <code>terraform import ADDRESS ID</code></h4>\n<ul><li>You must write the <code>resource</code> block first (body may be incomplete); the command only updates <strong>state</strong>, it never writes configuration.</li>\n<li>One object per command; cannot import a whole collection such as a VPC. Each remote object should map to only one address.</li>\n<li>Complex imports can create secondary objects (e.g. rules under a network ACL); each needs its own resource block or the next plan wants to destroy them.</li>\n<li>After import run <code>terraform plan</code> and adjust config until clean. Use state commands to rename or move later.</li>\n<li>Provider configs used by import cannot depend on non-variable inputs such as data sources.</li>\n<li>Quoting: for_each keys need shell quoting, e.g. <code>'aws_instance.baz[\"example\"]'</code> in bash.</li></ul>\n<div class=\"callout warn\">Importing the same remote object into two addresses can cause unwanted behavior. Terraform does not stop you.</div>",
+   "terms": [
+    {
+     "term": "import block",
+     "def": "Config block (1.5+) with to/id (and optional provider) that imports during plan/apply."
+    },
+    {
+     "term": "to",
+     "def": "Destination resource address; may include index or module prefix."
+    },
+    {
+     "term": "id",
+     "def": "Provider-specific identifier of the existing object; see provider docs."
+    },
+    {
+     "term": "-generate-config-out",
+     "def": "plan flag (experimental) that writes HCL for imports lacking a resource block; target file must not exist."
+    },
+    {
+     "term": "terraform import",
+     "def": "Legacy CLI: binds ADDRESS to ID in state only; resource block must already exist."
+    },
+    {
+     "term": "state-only import",
+     "def": "Import records the object in state; it does not write config."
+    }
+   ],
+   "syntax": "<pre><code class=\"lang-hcl\">import {\n  to = aws_instance.web\n  id = \"i-0abc1234567890def\"\n}\n\nresource \"aws_instance\" \"web\" {\n  # fill in, or generate with -generate-config-out\n}\n\n# count / for_each / module destinations\nimport {\n  to = aws_instance.example[\"env\"]\n  id = \"i-0abc\"\n}\nimport {\n  to = module.instances.aws_instance.example\n  id = \"i-0def\"\n}</code></pre>\n<pre><code class=\"lang-sh\">terraform plan -generate-config-out=generated.tf\nterraform apply\n\n# legacy\nterraform import aws_instance.web i-0abc1234567890def\nterraform import 'aws_instance.baz[0]' i-0abc\nterraform import 'aws_instance.baz[\"example\"]' i-0abc\nterraform import module.foo.aws_instance.bar i-0abc</code></pre>",
+   "commands": [
+    {
+     "cmd": "terraform plan -generate-config-out=generated.tf",
+     "desc": "Generate HCL for import blocks with no resource block; file must not exist."
+    },
+    {
+     "cmd": "terraform apply",
+     "desc": "Executes import blocks, writing objects into state."
+    },
+    {
+     "cmd": "terraform import ADDRESS ID",
+     "desc": "Legacy: add one existing object to state."
+    },
+    {
+     "cmd": "terraform import -var-file=prod.tfvars ADDRESS ID",
+     "desc": "Pass variables the provider config needs."
+    },
+    {
+     "cmd": "terraform import -lock=false ADDRESS ID",
+     "desc": "Skip state lock (risky)."
+    }
+   ],
+   "tips": [
+    "Import block exists since <strong>1.5</strong>; <code>-generate-config-out</code> is experimental from 1.5.",
+    "Legacy <code>terraform import</code> does <strong>not</strong> generate config and needs the resource block first.",
+    "Generated-config output path must be a new file; an existing path errors.",
+    "Import block changes happen at apply, so you can review them in the plan, unlike CLI import which edits state immediately.",
+    "After import, run plan: a diff means config does not match the real object.",
+    "ID format is provider-specific; the exam answer is 'check provider docs'.",
+    "Import never destroys or modifies the remote object by itself."
+   ],
+   "tables": [
+    {
+     "caption": "import block vs terraform import CLI",
+     "headers": [
+      "Aspect",
+      "import block",
+      "terraform import CLI (legacy)"
+     ],
+     "rows": [
+      [
+       "Where defined",
+       "In configuration (1.5+)",
+       "Command line"
+      ],
+      [
+       "Preview in plan",
+       "Yes",
+       "No; state changes immediately"
+      ],
+      [
+       "Generate HCL",
+       "Yes, via -generate-config-out",
+       "No; write resource block first"
+      ],
+      [
+       "Resource block required",
+       "Yes, unless generating",
+       "Yes, beforehand"
+      ],
+      [
+       "Effect",
+       "Plan/apply records into state",
+       "State only"
+      ],
+      [
+       "Fits CI/CD / review",
+       "Yes",
+       "Manual step"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "caption": "Import flow",
+     "svg": "<svg viewBox=\"0 0 640 200\" role=\"img\" aria-label=\"Import flow: real resource, import block plus resource block, plan, apply, state\">\n<defs><marker id=\"ar7\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0,0 L10,5 L0,10 z\" fill=\"var(--muted)\"/></marker></defs>\n<rect x=\"10\" y=\"70\" width=\"110\" height=\"60\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--line)\"/><text x=\"65\" y=\"97\" text-anchor=\"middle\" fill=\"var(--ink)\" font-family=\"inherit\" font-size=\"13\">Real object</text><text x=\"65\" y=\"115\" text-anchor=\"middle\" fill=\"var(--muted)\" font-family=\"inherit\" font-size=\"11\">(made outside TF)</text>\n<rect x=\"160\" y=\"10\" width=\"150\" height=\"50\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--accent)\"/><text x=\"235\" y=\"32\" text-anchor=\"middle\" fill=\"var(--ink)\" font-family=\"inherit\" font-size=\"13\">import { to, id }</text><text x=\"235\" y=\"49\" text-anchor=\"middle\" fill=\"var(--muted)\" font-family=\"inherit\" font-size=\"11\">config-driven (1.5+)</text>\n<rect x=\"160\" y=\"140\" width=\"150\" height=\"50\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--warn)\"/><text x=\"235\" y=\"162\" text-anchor=\"middle\" fill=\"var(--ink)\" font-family=\"inherit\" font-size=\"13\">terraform import</text><text x=\"235\" y=\"179\" text-anchor=\"middle\" fill=\"var(--muted)\" font-family=\"inherit\" font-size=\"11\">legacy: state only</text>\n<rect x=\"350\" y=\"70\" width=\"110\" height=\"60\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--line)\"/><text x=\"405\" y=\"95\" text-anchor=\"middle\" fill=\"var(--ink)\" font-family=\"inherit\" font-size=\"13\">resource block</text><text x=\"405\" y=\"113\" text-anchor=\"middle\" fill=\"var(--muted)\" font-family=\"inherit\" font-size=\"11\">write or generate</text>\n<rect x=\"500\" y=\"70\" width=\"130\" height=\"60\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--ok)\"/><text x=\"565\" y=\"95\" text-anchor=\"middle\" fill=\"var(--ink)\" font-family=\"inherit\" font-size=\"13\">plan, then apply</text><text x=\"565\" y=\"113\" text-anchor=\"middle\" fill=\"var(--muted)\" font-family=\"inherit\" font-size=\"11\">object lands in state</text>\n<path d=\"M120 90 L160 40\" stroke=\"var(--muted)\" fill=\"none\" marker-end=\"url(#ar7)\"/><path d=\"M120 110 L160 160\" stroke=\"var(--muted)\" fill=\"none\" marker-end=\"url(#ar7)\"/>\n<path d=\"M310 40 L350 85\" stroke=\"var(--muted)\" fill=\"none\" marker-end=\"url(#ar7)\"/><path d=\"M310 165 L350 118\" stroke=\"var(--muted)\" fill=\"none\" marker-end=\"url(#ar7)\"/>\n<path d=\"M460 100 L500 100\" stroke=\"var(--muted)\" fill=\"none\" marker-end=\"url(#ar7)\"/>\n</svg>"
+    }
+   ],
+   "questions": [
+    {
+     "type": "single",
+     "q": "Which flag makes terraform plan write HCL for resources named in import blocks?",
+     "options": [
+      "-generate-config-out",
+      "-out",
+      "-refresh-only",
+      "-target"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "-generate-config-out takes a new file path."
+    },
+    {
+     "type": "tf",
+     "q": "True or false: terraform import (CLI) writes the resource block for you.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "It only updates state; you write the resource block first."
+    },
+    {
+     "type": "single",
+     "q": "You pass an existing file to -generate-config-out. What happens?",
+     "options": [
+      "It is appended",
+      "It is overwritten",
+      "Terraform errors",
+      "It is backed up"
+     ],
+     "answer": [
+      2
+     ],
+     "explain": "The path must not exist."
+    },
+    {
+     "type": "multi",
+     "q": "Which statements about the import block are true? (Select all that apply — choose 3)",
+     "options": [
+      "It is available from Terraform 1.5",
+      "terraform plan previews the import",
+      "The id value is specific to the provider and resource type",
+      "It automatically writes the resource block with no extra flag",
+      "It runs only if the object is not in state yet via manual lock"
+     ],
+     "answer": [
+      0,
+      1,
+      2
+     ],
+     "explain": "Config is generated only with -generate-config-out; option 5 is invented."
+    },
+    {
+     "type": "tf",
+     "q": "True or false: where the resource ID format is unclear, the provider documentation is the reference.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "ID formats are provider/resource specific."
+    }
+   ],
+   "flashcards": [
+    {
+     "front": "import block args",
+     "back": "to (address), id (provider-specific), optional provider. 1.5+."
+    },
+    {
+     "front": "-generate-config-out",
+     "back": "plan flag, experimental; writes HCL for imports lacking a resource block to a NEW file."
+    },
+    {
+     "front": "terraform import ADDRESS ID",
+     "back": "Legacy; state only; resource block must exist first."
+    },
+    {
+     "front": "import to with for_each/count",
+     "back": "Index in to: aws_instance.x[\"env\"] or [0]."
+    }
+   ],
+   "gaps": "The fetched import page does not mention an import-block-level for_each meta-argument (added in a later 1.x release per release notes, unverified here), nor ID format examples; only destination-resource for_each/count was confirmed."
+  },
+  {
+   "id": "7b",
+   "title": "Use the CLI to inspect state",
+   "new": false,
+   "docs": [
+    {
+     "title": "terraform state",
+     "url": "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/state"
+    },
+    {
+     "title": "state list",
+     "url": "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/state/list"
+    },
+    {
+     "title": "state show",
+     "url": "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/state/show"
+    },
+    {
+     "title": "state mv",
+     "url": "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/state/mv"
+    },
+    {
+     "title": "state rm",
+     "url": "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/state/rm"
+    },
+    {
+     "title": "state pull",
+     "url": "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/state/pull"
+    },
+    {
+     "title": "state push",
+     "url": "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/state/push"
+    },
+    {
+     "title": "state replace-provider",
+     "url": "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/state/replace-provider"
+    },
+    {
+     "title": "terraform show",
+     "url": "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/show"
+    },
+    {
+     "title": "terraform output",
+     "url": "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/output"
+    }
+   ],
+   "concept": "<p><code>terraform state</code> subcommands let you read and change state without hand-editing the file: <code>list</code>, <code>show</code>, <code>mv</code>, <code>rm</code>, <code>pull</code>, <code>push</code>, <code>replace-provider</code> (and <code>identities</code>, listed on the index page; not detailed here). They work on remote state too, but are slower (a network round trip per read/write). Output is built for grep/awk/jq style piping.</p>\n<h4>Backups</h4>\n<p>Every subcommand that modifies state writes a backup file (location via <code>-backup</code> where supported); backups cannot be disabled, so delete them yourself if unwanted. Read-only commands (<code>list</code>, <code>show</code>, <code>pull</code>) write none.</p>\n<h4>Inspect (read-only)</h4>\n<ul><li><code>state list [address...]</code>: all resources incl. modules, ordered by module depth then alphabetically. Filter by resource or module address. <code>-id=ID</code> finds the resource with that ID.</li>\n<li><code>state show ADDRESS</code>: attributes of exactly one resource, config-like format; human-oriented. Use <code>terraform show -json</code> for machines.</li>\n<li><code>state pull</code>: prints the current state (remote or local) as raw JSON to stdout, upgraded to the latest state format your Terraform supports; so it cannot reveal the remote's Terraform version.</li>\n<li><code>terraform show [file]</code>: human-readable view of the latest state, a state file, or a saved plan. <code>-json</code> gives machine-readable output; in it, sensitive values appear in plain text.</li>\n<li><code>terraform output [NAME]</code>: root module outputs only (expose child outputs via a root output). <code>-json</code> (object) and <code>-raw</code> (string/number/bool only). Sensitive outputs show <code>&lt;sensitive&gt;</code> in the full list but their value prints when requested by name or with -json/-raw. Ephemeral values are never shown.</li></ul>\n<h4>Modify</h4>\n<ul><li><code>state mv SRC DEST</code>: rebinds a real object to a new address (rename, move into module). Same kind and same resource type required. <code>-dry-run</code> available. Change config at the same time, and avoid teammates applying in between or Terraform may destroy/create.</li>\n<li><code>state rm ADDRESS...</code>: forget the object; the real resource stays but Terraform no longer manages it. Next plan shows create (may collide). Docs recommend <code>removed</code> blocks instead. <code>-dry-run</code> available; <code>state rm module.foo</code> removes everything in the module.</li>\n<li><code>state push PATH</code>: upload a local state file to the backend; blocked if lineage differs or destination serial is higher; <code>-force</code> disables both checks (discouraged). Use only for manual remote fixes. UTF-8 without BOM; PATH <code>-</code> reads stdin.</li>\n<li><code>state replace-provider FROM TO</code>: swap provider source for all resources in state (e.g. to a fork in a private registry); prompts unless <code>-auto-approve</code>.</li></ul>\n<p>Common options on modifying commands: <code>-lock=false</code> (risky), <code>-lock-timeout</code>, <code>-ignore-remote-version</code> (HCP Terraform CLI integration / remote backend only). <code>-state</code>, <code>-state-out</code>, <code>-backup</code> are legacy and local-backend only.</p>",
+   "terms": [
+    {
+     "term": "state list",
+     "def": "List resource addresses in state; optional address filters and -id."
+    },
+    {
+     "term": "state show",
+     "def": "Show attributes of one resource; human-readable."
+    },
+    {
+     "term": "state pull",
+     "def": "Print current state JSON to stdout."
+    },
+    {
+     "term": "state push",
+     "def": "Upload local state to backend; lineage and serial checks, -force overrides."
+    },
+    {
+     "term": "state mv",
+     "def": "Move/rename a resource address in state without recreating the object."
+    },
+    {
+     "term": "state rm",
+     "def": "Remove a record from state; real object untouched."
+    },
+    {
+     "term": "replace-provider",
+     "def": "Change the provider FQN recorded in state."
+    },
+    {
+     "term": "lineage / serial",
+     "def": "State identity and version counter used by push safety checks."
+    }
+   ],
+   "syntax": "<pre><code class=\"lang-sh\">terraform state list\nterraform state list module.elb\nterraform state list -id=i-0abc\nterraform state show aws_instance.web\nterraform state show 'aws_instance.web[\"a\"]'\nterraform state pull | jq '.serial'\nterraform state mv aws_instance.old aws_instance.new\nterraform state mv aws_instance.web module.web.aws_instance.web\nterraform state rm -dry-run 'aws_instance.web[0]'\nterraform state push terraform.tfstate\nterraform state replace-provider hashicorp/aws registry.acme.corp/acme/aws\nterraform show\nterraform show -json tfplan\nterraform output -json\nterraform output -raw db_host</code></pre>",
+   "commands": [
+    {
+     "cmd": "terraform state list",
+     "desc": "List all resources in state."
+    },
+    {
+     "cmd": "terraform state show ADDRESS",
+     "desc": "Attributes of one resource."
+    },
+    {
+     "cmd": "terraform state pull",
+     "desc": "Print raw state to stdout."
+    },
+    {
+     "cmd": "terraform state mv SRC DEST",
+     "desc": "Rename/move in state."
+    },
+    {
+     "cmd": "terraform state rm ADDRESS",
+     "desc": "Stop managing, keep the real object."
+    },
+    {
+     "cmd": "terraform state push PATH",
+     "desc": "Overwrite backend state with a local file."
+    },
+    {
+     "cmd": "terraform show -json",
+     "desc": "Machine-readable state or plan; sensitive values in plain text."
+    },
+    {
+     "cmd": "terraform output -raw NAME",
+     "desc": "Bare string/number/bool for scripts."
+    }
+   ],
+   "tips": [
+    "<code>state rm</code> does NOT destroy infrastructure; it only forgets it.",
+    "Modifying state commands always write a backup; it cannot be turned off.",
+    "<code>state show</code> takes exactly one resource; <code>state list</code> takes zero or more address filters.",
+    "<code>terraform show -json</code> and <code>output -json/-raw</code> reveal sensitive values in plain text; state itself is sensitive.",
+    "<code>state pull</code> output is always upgraded to your Terraform's format version.",
+    "<code>push</code> refuses on lineage mismatch or lower serial unless <code>-force</code>.",
+    "<code>output</code> shows root module outputs only.",
+    "Prefer <code>moved</code> / <code>removed</code> blocks (reviewable in plan) over state mv / rm when possible; the docs recommend removed over state rm."
+   ],
+   "tables": [
+    {
+     "caption": "state mv vs moved block",
+     "headers": [
+      "Aspect",
+      "terraform state mv",
+      "moved block"
+     ],
+     "rows": [
+      [
+       "Where",
+       "CLI, imperative, edits state at once",
+       "Configuration, declarative"
+      ],
+      [
+       "Reviewable in plan",
+       "No",
+       "Yes"
+      ],
+      [
+       "Backup",
+       "Always writes one",
+       "N/A (applied via plan/apply)"
+      ],
+      [
+       "Team coordination",
+       "Risky if others apply in between",
+       "Travels with the config"
+      ],
+      [
+       "Typical use",
+       "One-off rename/move",
+       "Refactor (see 6d)"
+      ]
+     ]
+    },
+    {
+     "caption": "state show vs terraform show vs state list vs output",
+     "headers": [
+      "Command",
+      "Reads",
+      "Notes"
+     ],
+     "rows": [
+      [
+       "state list",
+       "Addresses only",
+       "Filters, -id"
+      ],
+      [
+       "state show ADDR",
+       "One resource",
+       "Human format"
+      ],
+      [
+       "terraform show",
+       "Whole state or a plan file",
+       "-json for machines"
+      ],
+      [
+       "terraform output",
+       "Root outputs",
+       "-json, -raw; sensitive caveats"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [],
+   "questions": [
+    {
+     "type": "single",
+     "q": "What does terraform state rm aws_instance.web do to the real instance?",
+     "options": [
+      "Destroys it",
+      "Leaves it running but unmanaged",
+      "Stops it",
+      "Moves it to a new state"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "It only removes the state record."
+    },
+    {
+     "type": "tf",
+     "q": "True or false: you can disable the backup that state mv writes.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Backups are forced and cannot be disabled."
+    },
+    {
+     "type": "single",
+     "q": "Which command prints the full current state to stdout in raw form?",
+     "options": [
+      "terraform state show",
+      "terraform state pull",
+      "terraform state list",
+      "terraform output"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "state pull emits raw state."
+    },
+    {
+     "type": "multi",
+     "q": "Which can reveal sensitive values in plain text? (Select all that apply — choose 3)",
+     "options": [
+      "terraform show -json",
+      "terraform output -raw NAME",
+      "terraform output NAME (by name, sensitive output)",
+      "terraform state list",
+      "terraform validate"
+     ],
+     "answer": [
+      0,
+      1,
+      2
+     ],
+     "explain": "list shows only addresses; validate does not read state values."
+    },
+    {
+     "type": "single",
+     "q": "state push is blocked when:",
+     "options": [
+      "Destination serial is higher than local",
+      "Local file is smaller",
+      "Backend is local",
+      "The file has comments"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "Lineage mismatch or higher destination serial blocks it unless -force."
+    }
+   ],
+   "flashcards": [
+    {
+     "front": "state rm",
+     "back": "Forget object in state; real resource stays; next plan wants to create."
+    },
+    {
+     "front": "state mv",
+     "back": "Rebind object to new address (rename/into module); writes backup."
+    },
+    {
+     "front": "state pull / push",
+     "back": "pull prints raw state; push uploads; checks lineage and serial, -force overrides."
+    },
+    {
+     "front": "terraform output -raw vs -json",
+     "back": "-raw: string/number/bool bare; -json: full object; both expose sensitive values."
+    },
+    {
+     "front": "state replace-provider",
+     "back": "Change provider source FQN for all state resources."
+    },
+    {
+     "front": "state list -id",
+     "back": "Find the resource address by its remote ID."
+    }
+   ],
+   "gaps": "state identities is listed on the index page but its page was not fetched. The state show page does not describe how sensitive attributes are rendered."
+  },
+  {
+   "id": "7c",
+   "title": "Describe when and how to use verbose logging",
+   "new": false,
+   "docs": [
+    {
+     "title": "Debugging Terraform",
+     "url": "https://developer.hashicorp.com/terraform/internals/v1.12.x/debugging"
+    }
+   ],
+   "concept": "<p>Use verbose logging when something fails opaquely (provider errors, API calls, crashes) or when filing a bug. Logs are controlled by environment variables.</p>\n<ul><li><code>TF_LOG</code>: any value turns logging on, written to <strong>stderr</strong>. Levels, most to least verbose: <code>TRACE</code>, <code>DEBUG</code>, <code>INFO</code>, <code>WARN</code>, <code>ERROR</code>. The value <code>JSON</code> emits TRACE-level (or higher) logs as JSON; that format is explicitly not a stable interface and is for supporting tooling only.</li>\n<li><code>TF_LOG_CORE</code> and <code>TF_LOG_PROVIDER</code>: set levels separately for Terraform core and for provider plugins (same levels as TF_LOG, each shows a subset of logs). Handy to see provider API chatter without core noise, or the reverse.</li>\n<li><code>TF_LOG_PATH</code>: append logs to a file. <code>TF_LOG</code> must also be set or nothing is logged.</li>\n<li>When reporting a bug, attach the detailed log (e.g. via a gist).</li></ul>\n<div class=\"callout warn\">Trace logs of provider calls can contain request/response data. Treat logs as sensitive and review before sharing. The fetched debugging page itself does not discuss this (see gaps).</div>",
+   "terms": [
+    {
+     "term": "TF_LOG",
+     "def": "Enables logging to stderr at TRACE/DEBUG/INFO/WARN/ERROR (or JSON)."
+    },
+    {
+     "term": "TF_LOG_PATH",
+     "def": "File to append logs to; requires TF_LOG."
+    },
+    {
+     "term": "TF_LOG_CORE",
+     "def": "Log level for Terraform core only."
+    },
+    {
+     "term": "TF_LOG_PROVIDER",
+     "def": "Log level for provider plugins only."
+    },
+    {
+     "term": "TRACE",
+     "def": "Most verbose level."
+    },
+    {
+     "term": "JSON level",
+     "def": "TRACE-level logs as JSON; unstable format."
+    }
+   ],
+   "syntax": "<pre><code class=\"lang-sh\">export TF_LOG=TRACE\nexport TF_LOG_PATH=./terraform.log\nterraform plan\n\n# split core and provider\nexport TF_LOG_CORE=WARN\nexport TF_LOG_PROVIDER=DEBUG\n\nunset TF_LOG TF_LOG_CORE TF_LOG_PROVIDER TF_LOG_PATH</code></pre>",
+   "commands": [
+    {
+     "cmd": "TF_LOG=DEBUG terraform apply",
+     "desc": "One-off debug logging to stderr."
+    },
+    {
+     "cmd": "TF_LOG=TRACE TF_LOG_PATH=trace.log terraform plan",
+     "desc": "Write full trace to a file."
+    },
+    {
+     "cmd": "TF_LOG_PROVIDER=TRACE terraform plan",
+     "desc": "Provider logs only."
+    }
+   ],
+   "tips": [
+    "Order most to least verbose: TRACE, DEBUG, INFO, WARN, ERROR.",
+    "TF_LOG_PATH alone logs nothing; TF_LOG must be set.",
+    "TF_LOG_PATH appends rather than overwrites.",
+    "Logs go to stderr, not stdout.",
+    "Use TF_LOG_CORE / TF_LOG_PROVIDER to isolate core versus provider problems.",
+    "Logs may expose sensitive request data: do not paste publicly unreviewed."
+   ],
+   "tables": [
+    {
+     "caption": "Logging variables",
+     "headers": [
+      "Variable",
+      "Effect",
+      "Needs TF_LOG?"
+     ],
+     "rows": [
+      [
+       "TF_LOG",
+       "Enable all logging at a level",
+       "n/a"
+      ],
+      [
+       "TF_LOG_CORE",
+       "Level for core only",
+       "No (same levels)"
+      ],
+      [
+       "TF_LOG_PROVIDER",
+       "Level for providers only",
+       "No (same levels)"
+      ],
+      [
+       "TF_LOG_PATH",
+       "Append logs to file",
+       "Yes"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "caption": "Log verbosity scale",
+     "svg": "<svg viewBox=\"0 0 560 120\" role=\"img\" aria-label=\"Log levels from TRACE most verbose to ERROR least verbose\">\n<rect x=\"10\" y=\"40\" width=\"100\" height=\"40\" fill=\"var(--surface)\" stroke=\"var(--bad)\"/><text x=\"60\" y=\"65\" text-anchor=\"middle\" fill=\"var(--ink)\" font-family=\"inherit\" font-size=\"13\">TRACE</text>\n<rect x=\"120\" y=\"40\" width=\"100\" height=\"40\" fill=\"var(--surface)\" stroke=\"var(--warn)\"/><text x=\"170\" y=\"65\" text-anchor=\"middle\" fill=\"var(--ink)\" font-family=\"inherit\" font-size=\"13\">DEBUG</text>\n<rect x=\"230\" y=\"40\" width=\"100\" height=\"40\" fill=\"var(--surface)\" stroke=\"var(--accent)\"/><text x=\"280\" y=\"65\" text-anchor=\"middle\" fill=\"var(--ink)\" font-family=\"inherit\" font-size=\"13\">INFO</text>\n<rect x=\"340\" y=\"40\" width=\"100\" height=\"40\" fill=\"var(--surface)\" stroke=\"var(--line)\"/><text x=\"390\" y=\"65\" text-anchor=\"middle\" fill=\"var(--ink)\" font-family=\"inherit\" font-size=\"13\">WARN</text>\n<rect x=\"450\" y=\"40\" width=\"100\" height=\"40\" fill=\"var(--surface)\" stroke=\"var(--ok)\"/><text x=\"500\" y=\"65\" text-anchor=\"middle\" fill=\"var(--ink)\" font-family=\"inherit\" font-size=\"13\">ERROR</text>\n<text x=\"10\" y=\"25\" fill=\"var(--muted)\" font-family=\"inherit\" font-size=\"12\">most verbose</text><text x=\"550\" y=\"25\" text-anchor=\"end\" fill=\"var(--muted)\" font-family=\"inherit\" font-size=\"12\">least verbose</text>\n<text x=\"280\" y=\"105\" text-anchor=\"middle\" fill=\"var(--muted)\" font-family=\"inherit\" font-size=\"12\">TF_LOG sets level (stderr); TF_LOG_CORE / TF_LOG_PROVIDER split it; TF_LOG_PATH appends to file</text>\n</svg>"
+    }
+   ],
+   "questions": [
+    {
+     "type": "single",
+     "q": "Which level is the most verbose?",
+     "options": [
+      "DEBUG",
+      "TRACE",
+      "INFO",
+      "ERROR"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "TRACE is most verbose."
+    },
+    {
+     "type": "tf",
+     "q": "True or false: setting only TF_LOG_PATH writes a log file.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "TF_LOG must also be set."
+    },
+    {
+     "type": "single",
+     "q": "You want provider API detail but quiet core. Which variable?",
+     "options": [
+      "TF_LOG_PROVIDER",
+      "TF_LOG_PATH",
+      "TF_LOG_JSON",
+      "TF_DEBUG"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "TF_LOG_PROVIDER controls provider plugin logs."
+    },
+    {
+     "type": "multi",
+     "q": "Which statements are true? (Select all that apply — choose 3)",
+     "options": [
+      "Logs go to stderr",
+      "TF_LOG_PATH appends to a file",
+      "Valid levels include WARN",
+      "JSON log format is a stable interface",
+      "TF_LOG_CORE sets the provider level"
+     ],
+     "answer": [
+      0,
+      1,
+      2
+     ],
+     "explain": "JSON is not stable; CORE is for core."
+    }
+   ],
+   "flashcards": [
+    {
+     "front": "TF_LOG levels",
+     "back": "TRACE > DEBUG > INFO > WARN > ERROR (verbose to quiet); JSON = trace as JSON."
+    },
+    {
+     "front": "TF_LOG_PATH",
+     "back": "Append log to a file; needs TF_LOG set."
+    },
+    {
+     "front": "TF_LOG_CORE vs TF_LOG_PROVIDER",
+     "back": "Separate levels for core and provider plugins."
+    }
+   ],
+   "gaps": "The fetched v1.12.x debugging page does not discuss sensitive data in logs or crash logs; the sensitivity warning above is general caution, not a quoted doc statement."
+  }
+ ]
+}

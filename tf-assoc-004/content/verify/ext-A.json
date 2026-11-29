@@ -1,0 +1,100 @@
+[
+ {
+  "type": "verified",
+  "file": "content/ext/01-02-ext.json",
+  "sub": "2a",
+  "old": "(unverified)",
+  "new": "Removed in 0.15 (superseded by provider_installation and plugin_cache_dir in 0.13)",
+  "source": "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/init",
+  "confidence": "high"
+ },
+ {
+  "type": "replace",
+  "file": "content/ext/05-ext.json",
+  "sub": "5a",
+  "old": "<code>git:github.com/&lt;ORG&gt;/&lt;MODULE-FOLDER&gt;</code>",
+  "new": "<code>git@github.com:&lt;ORG&gt;/&lt;MODULE-FOLDER&gt;.git</code>",
+  "reason": "GitHub SSH shorthand is git@github.com:ORG/REPO.git, there is no 'git:github.com/' prefix form. Not shown on the 1.12 pages I could fetch (fetched module/sources pages omit it); from the module source reference",
+  "source": "https://developer.hashicorp.com/terraform/language/v1.12.x/block/module",
+  "confidence": "medium"
+ },
+ {
+  "type": "replace",
+  "file": "content/ext/05-ext.json",
+  "sub": "5a",
+  "old": " form also shown in docs (unverified exact form)",
+  "new": " (SSH form)",
+  "reason": "Cleanup of unverified marker paired with the SSH-form fix above",
+  "source": "https://developer.hashicorp.com/terraform/language/v1.12.x/block/module",
+  "confidence": "medium"
+ },
+ {
+  "type": "verified",
+  "file": "content/ext/05-ext.json",
+  "sub": "5c",
+  "old": "Not supported on module blocks (unverified in 1.12 doc excerpt)",
+  "new": "Not supported on module blocks in 1.12 (documented meta-arguments are only count, for_each, providers, depends_on)",
+  "source": "https://developer.hashicorp.com/terraform/language/v1.12.x/block/module",
+  "confidence": "medium"
+ },
+ {
+  "type": "unresolved",
+  "file": "content/ext/01-02-ext.json",
+  "sub": "1a",
+  "note": "Immutable: intro page says 'Terraform takes an immutable approach to infrastructure'; 'idempotency' term not used there (concept only)."
+ },
+ {
+  "type": "unresolved",
+  "file": "content/ext/01-02-ext.json",
+  "sub": "1c",
+  "note": "Provider tier 'Archived' row not confirmed: providers/requirements page has no tier info; registry docs not fetched."
+ },
+ {
+  "type": "unresolved",
+  "file": "content/ext/01-02-ext.json",
+  "sub": "2b",
+  "note": "'for_each/count/depends_on NOT supported in provider blocks (1.12)': block/provider page lists only provider-specific args, alias, version; does not state it. Also 'version deprecated since 0.13': page says deprecated, not since when."
+ },
+ {
+  "type": "unresolved",
+  "file": "content/ext/01-02-ext.json",
+  "sub": "2c",
+  "note": "Provider-block features{} for azurerm not in HashiCorp docs (provider-specific)."
+ },
+ {
+  "type": "unresolved",
+  "file": "content/ext/01-02-ext.json",
+  "sub": "2a",
+  "note": "terraform providers mirror/schema flags not covered by fetched pages."
+ },
+ {
+  "type": "unresolved",
+  "file": "content/ext/01-02-ext.json",
+  "sub": "2d",
+  "note": "check_results state field and state subcommand flags not confirmed (state file docs not in assigned pages)."
+ },
+ {
+  "type": "unresolved",
+  "file": "content/ext/05-ext.json",
+  "sub": "5a",
+  "note": "Mercurial hg::, HTTP archive extension list/?archive=, S3 query params and us-east-1 host, GCS URL/credentials, Bitbucket, localterraform.com, git:: protocol list, ?depth= with raw SHA, .netrc: not present on the 1.12 pages fetched (modules/sources, block/module, registry/modules/use)."
+ },
+ {
+  "type": "unresolved",
+  "file": "content/ext/05-ext.json",
+  "sub": "5a",
+  "note": "modules.json under .terraform/modules not mentioned in init docs."
+ },
+ {
+  "type": "unresolved",
+  "file": "content/ext/05-ext.json",
+  "sub": "5c",
+  "note": "Standard module structure rows (main.tf, README, LICENSE, repo naming, modules/, examples/) not on composition page; not confirmed. Flat tree and dependency inversion are confirmed."
+ },
+ {
+  "type": "unresolved",
+  "file": "content/ext/05-ext.json",
+  "sub": "5c",
+  "note": "Standalone '(unverified)' lifecycle/provisioner cell duplicates the row fixed above."
+ }
+]

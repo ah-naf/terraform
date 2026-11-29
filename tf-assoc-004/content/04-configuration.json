@@ -1,0 +1,1647 @@
+{
+ "objective": 4,
+ "title": "Terraform configuration",
+ "subs": [
+  {
+   "id": "4a",
+   "title": "Use and differentiate resource and data blocks",
+   "new": false,
+   "docs": [
+    {
+     "title": "Resources overview (v1.12.x)",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/resources"
+    },
+    {
+     "title": "Data sources (v1.12.x)",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/data-sources"
+    },
+    {
+     "title": "Tutorial: Query data sources",
+     "url": "https://developer.hashicorp.com/terraform/tutorials/configuration-language/data-sources"
+    }
+   ],
+   "concept": "<p>A <strong>resource</strong> block declares an infrastructure object that Terraform <em>creates, updates, and destroys</em>. A <strong>data</strong> block declares a <em>read-only query</em> of something that already exists (provider API, another workspace's state, a function-backed source). Data sources \"do not create or modify resources\"; Terraform can only perform read operations on them.</p>\n<table><thead><tr><th></th><th><code>resource</code></th><th><code>data</code></th></tr></thead><tbody>\n<tr><td>Address</td><td><code>aws_instance.web</code></td><td><code>data.aws_ami.web</code></td></tr>\n<tr><td>Lifecycle</td><td>create / update in place / destroy-and-recreate</td><td>read only; never destroyed in infra</td></tr>\n<tr><td>Stored in state</td><td>yes (managed)</td><td>yes, as <code>mode = data</code>, refreshed each run</td></tr>\n<tr><td>Meta-arguments</td><td><code>count, for_each, depends_on, provider, lifecycle</code></td><td><code>count, for_each, depends_on, provider, lifecycle</code> (only precondition/postcondition useful)</td></tr>\n<tr><td>Typical use</td><td>Build the VPC, VM, bucket</td><td>Look up latest AMI, existing VPC, account ID, remote state</td></tr></tbody></table>\n<h4>When is a data source read?</h4>\n<ul><li>Terraform tries to read during <strong>plan</strong> (refresh runs before planning by default) if all arguments are known.</li>\n<li>If an argument depends on a value unknown until apply (e.g. attribute of a resource being created/changed), the read is <strong>deferred to apply</strong>; its results show as <code>(known after apply)</code> in the plan and dependants cannot be fully planned.</li>\n<li><code>depends_on</code> on a data block also defers the read until the dependencies complete (0.13+; in 0.12 and earlier it forced apply-time reads). Custom conditions touching not-yet-known resources can also cause deferral.</li>\n<li>Local-only sources (<code>template_file</code>, <code>local_file</code>, <code>iam_policy_document</code>) regenerate on every plan.</li></ul>\n<h4>Resource workflow</h4>\n<p>Write block -> <code>terraform init</code> (get providers; re-init after provider/module changes) -> <code>apply</code>: new resources created, removed ones destroyed, changed ones updated in place when possible, otherwise destroyed and re-created; state is updated so config, real infra, and state match.</p>\n<div class=\"callout tip\">Data source = \"I need to <em>use</em> it but not <em>own</em> it.\" If Terraform must be able to destroy it, it is a resource.</div>",
+   "terms": [
+    {
+     "term": "resource block",
+     "def": "Declares a managed infrastructure object; Terraform creates/updates/destroys it."
+    },
+    {
+     "term": "data block",
+     "def": "Read-only query of an existing object; referenced as data.TYPE.NAME.ATTR."
+    },
+    {
+     "term": "meta-argument",
+     "def": "Terraform-level argument valid on any resource (count, for_each, depends_on, provider, lifecycle)."
+    },
+    {
+     "term": "deferred read",
+     "def": "Data source read postponed to apply because an input is unknown at plan time."
+    },
+    {
+     "term": "known after apply",
+     "def": "Plan placeholder for a value not determinable until apply."
+    },
+    {
+     "term": "provider (meta-arg)",
+     "def": "Selects an aliased provider configuration, e.g. provider = aws.west."
+    }
+   ],
+   "syntax": "<pre><code class=\"lang-hcl\">data \"aws_ami\" \"web\" {\n  most_recent = true\n  owners      = [\"amazon\"]\n  filter {\n    name   = \"name\"\n    values = [\"al2023-ami-*-x86_64\"]\n  }\n  lifecycle {\n    postcondition {\n      condition     = self.architecture == \"x86_64\"\n      error_message = \"AMI must be x86_64.\"\n    }\n  }\n}\n\nresource \"aws_instance\" \"web\" {\n  ami           = data.aws_ami.web.id   # read-only lookup feeds managed resource\n  instance_type = \"t3.micro\"\n}</code></pre>",
+   "commands": [
+    {
+     "cmd": "terraform state list",
+     "desc": "Shows managed resources and data. entries (data.* prefix)."
+    },
+    {
+     "cmd": "terraform apply -refresh-only",
+     "desc": "Re-reads real infra and data sources into state without changing resources."
+    }
+   ],
+   "tips": [
+    "Data blocks live in state but are <strong>never destroyed</strong> by <code>terraform destroy</code> in the infrastructure sense - nothing real is removed.",
+    "Data sources with unknown inputs are read at <strong>apply</strong>, and values that depend on them are <code>(known after apply)</code>.",
+    "Resource changes that cannot be done in place force destroy and re-create (shown as <code>-/+</code> in plan).",
+    "The data-sources doc says count keys start at 1 for data sources; Terraform count indices are normally zero-based (<code>count.index</code> starts at 0) - verify in labs, do not memorize that quirk.",
+    "Aliased provider for a data source: <code>provider = aws.west</code>."
+   ],
+   "tables": [],
+   "diagrams": [],
+   "questions": [
+    {
+     "type": "single",
+     "q": "Which block should you use to look up the ID of an existing VPC your team does not manage with this configuration?",
+     "options": [
+      "resource",
+      "data",
+      "locals",
+      "provider"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Data blocks are read-only queries of existing infrastructure."
+    },
+    {
+     "type": "tf",
+     "q": "Running terraform destroy deletes the real infrastructure objects that data blocks query.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Data sources are read-only; nothing real is created or deleted for them."
+    },
+    {
+     "type": "single",
+     "q": "A data block's argument references an attribute of a resource that is being created in the same run. When is the data source read?",
+     "options": [
+      "During init",
+      "During plan, always",
+      "Deferred until apply",
+      "It is never read"
+     ],
+     "answer": [
+      2
+     ],
+     "explain": "Unknown inputs defer the read to apply; results are known after apply."
+    },
+    {
+     "type": "multi",
+     "q": "Which meta-arguments can appear on a data block? (Select all that apply — choose 3)",
+     "options": [
+      "count",
+      "for_each",
+      "depends_on",
+      "prevent_destroy",
+      "ignore_changes"
+     ],
+     "answer": [
+      0,
+      1,
+      2
+     ],
+     "explain": "Data blocks accept count, for_each, depends_on (plus provider and lifecycle conditions). prevent_destroy/ignore_changes are resource lifecycle rules."
+    },
+    {
+     "type": "single",
+     "q": "What is the correct reference to the id of a data source aws_ami named web?",
+     "options": [
+      "aws_ami.web.id",
+      "data.aws_ami.web.id",
+      "ami.web.id",
+      "data.web.aws_ami.id"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Data references are prefixed with data.TYPE.NAME."
+    }
+   ],
+   "flashcards": [
+    {
+     "front": "resource vs data",
+     "back": "resource = managed (CRUD); data = read-only lookup of existing object, referenced data.TYPE.NAME."
+    },
+    {
+     "front": "When does Terraform defer a data source read?",
+     "back": "When its arguments contain values unknown at plan time (or depends_on on pending changes); read at apply, results known after apply."
+    },
+    {
+     "front": "What forces destroy/re-create of a resource?",
+     "back": "Changing an argument the provider cannot update in place (shown -/+ in plan)."
+    },
+    {
+     "front": "Meta-arguments list",
+     "back": "count, for_each, depends_on, provider, lifecycle (plus provisioner-related)."
+    }
+   ],
+   "gaps": "Resources overview page is high level; lifecycle/count/for_each details taken from the meta-argument pages."
+  },
+  {
+   "id": "4b",
+   "title": "Refer to resource attributes and create cross-resource references",
+   "new": false,
+   "docs": [
+    {
+     "title": "Resource addressing (CLI v1.12.x)",
+     "url": "https://developer.hashicorp.com/terraform/cli/v1.12.x/state/resource-addressing"
+    },
+    {
+     "title": "References to named values (v1.12.x)",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/expressions/references"
+    },
+    {
+     "title": "Tutorial: Dependencies",
+     "url": "https://developer.hashicorp.com/terraform/tutorials/configuration-language/dependencies"
+    }
+   ],
+   "concept": "<p>A <strong>reference</strong> uses a name to read a value inside configuration; a <strong>resource address</strong> is the CLI string identifying instances (state commands, <code>-target</code>, <code>-replace</code>, moved/import). A reference to another resource's attribute also creates an <em>implicit dependency</em> (see 4f).</p>\n<h4>Reference forms</h4>\n<table><thead><tr><th>Form</th><th>Meaning / shape</th></tr></thead><tbody>\n<tr><td><code>&lt;TYPE&gt;.&lt;NAME&gt;.&lt;ATTR&gt;</code></td><td>Managed resource. No count/for_each: object. <code>count</code>: list of objects. <code>for_each</code>: map keyed by instance key.</td></tr>\n<tr><td><code>data.&lt;TYPE&gt;.&lt;NAME&gt;</code></td><td>Data source, same shapes.</td></tr>\n<tr><td><code>var.&lt;NAME&gt;</code></td><td>Input variable, already converted to its declared type (object: only declared attributes available).</td></tr>\n<tr><td><code>local.&lt;NAME&gt;</code></td><td>Local value; locals may reference each other (no cycles).</td></tr>\n<tr><td><code>module.&lt;NAME&gt;.&lt;OUTPUT&gt;</code></td><td>Child module output (object / map for for_each / list for count).</td></tr>\n<tr><td><code>count.index</code></td><td>Zero-based index in a count block.</td></tr>\n<tr><td><code>each.key</code>, <code>each.value</code></td><td>Current key/value in a for_each block (set: key = value).</td></tr>\n<tr><td><code>self</code></td><td>Current instance in provisioner/connection blocks (and postconditions).</td></tr>\n<tr><td><code>path.module</code> / <code>path.root</code> / <code>path.cwd</code></td><td>Directory of this module / root module / original working dir.</td></tr>\n<tr><td><code>terraform.workspace</code></td><td>Name of the selected workspace.</td></tr></tbody></table>\n<h4>Instance forms</h4>\n<ul><li><code>aws_instance.example[0].id</code> (count), <code>aws_instance.example[\"a\"].id</code> (for_each), <code>aws_instance.example[*].id</code> (splat over count), <code>values(aws_instance.example)[*].id</code> (for_each).</li>\n<li>Nested blocks: <code>ebs_block_device[*].device_name</code>.</li></ul>\n<h4>Resource address syntax (CLI)</h4>\n<p>Address = <em>module path</em> + <em>resource spec</em>. Module path: <code>module.NAME[index]</code>, repeatable for nesting (<code>module.foo[0].module.bar[\"a\"]</code>). Resource spec: <code>TYPE.NAME[index]</code>. Omit the index to mean all instances (with count 4: <code>aws_instance.web[3]</code> = last only, <code>aws_instance.web</code> = all four). A spec with no module prefix matches only the <strong>root module</strong> (since 0.12). A bare <code>module.foo</code> = everything in that module. <code>[\"key\"]</code> is for for_each keys (quote them; in a shell escape/quote the whole address).</p>\n<h4>Unknown and sensitive</h4>\n<ul><li>Not-yet-known values display <code>(known after apply)</code>; <code>count</code> itself cannot be unknown.</li><li>Values derived from sensitive attributes stay sensitive; an output using one must be marked sensitive. Still plaintext in state.</li></ul>",
+   "terms": [
+    {
+     "term": "resource address",
+     "def": "Module path + resource spec identifying instances in CLI commands."
+    },
+    {
+     "term": "implicit dependency",
+     "def": "Edge created automatically when one block references another's attributes."
+    },
+    {
+     "term": "splat [*]",
+     "def": "Shorthand to take an attribute from every element of a list/set/tuple."
+    },
+    {
+     "term": "count.index",
+     "def": "Zero-based instance index."
+    },
+    {
+     "term": "each.key / each.value",
+     "def": "Current map key / value in for_each."
+    },
+    {
+     "term": "path.module",
+     "def": "Filesystem path of the module containing the expression."
+    }
+   ],
+   "syntax": "<pre><code class=\"lang-hcl\">resource \"aws_vpc\" \"main\" { cidr_block = \"10.0.0.0/16\" }\n\nresource \"aws_subnet\" \"s\" {\n  count      = 2\n  vpc_id     = aws_vpc.main.id                 # cross-resource reference (implicit dep)\n  cidr_block = cidrsubnet(aws_vpc.main.cidr_block, 8, count.index)\n}\n\noutput \"subnet_ids\" { value = aws_subnet.s[*].id }</code></pre><pre><code class=\"lang-sh\">terraform state show 'aws_instance.web[3]'\nterraform plan -target='module.app[\"blue\"].aws_instance.web[\"a\"]'</code></pre>",
+   "commands": [
+    {
+     "cmd": "terraform state show 'aws_instance.web[0]'",
+     "desc": "Show one instance by address (quote brackets in the shell)."
+    },
+    {
+     "cmd": "terraform plan -target=module.app",
+     "desc": "Target everything in a module by address."
+    },
+    {
+     "cmd": "terraform apply -replace='aws_instance.web[\"a\"]'",
+     "desc": "Force replacement of one for_each instance."
+    }
+   ],
+   "tips": [
+    "Resource with <code>count</code> = <strong>list</strong>; with <code>for_each</code> = <strong>map</strong>. Index by number vs key.",
+    "Referencing another resource's attribute is the preferred way to order resources.",
+    "Address with no module prefix = root module only.",
+    "<code>[*]</code> does not work on for_each resources directly; use <code>values(...)[*]</code> or a for expression.",
+    "<code>path.module</code> is for reading files relative to the module; do not use it for writes."
+   ],
+   "tables": [
+    {
+     "caption": "Address examples",
+     "headers": [
+      "Address",
+      "Selects"
+     ],
+     "rows": [
+      [
+       "aws_instance.web",
+       "all instances (or the one, if no count)"
+      ],
+      [
+       "aws_instance.web[3]",
+       "4th count instance"
+      ],
+      [
+       "aws_instance.web[\"a\"]",
+       "for_each instance key a"
+      ],
+      [
+       "module.net",
+       "all resources in module net"
+      ],
+      [
+       "module.net[0].aws_subnet.s",
+       "subnet resource(s) in module instance 0"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [],
+   "questions": [
+    {
+     "type": "single",
+     "q": "With count = 4, which address selects only the last instance?",
+     "options": [
+      "aws_instance.web",
+      "aws_instance.web[4]",
+      "aws_instance.web[3]",
+      "aws_instance.web[last]"
+     ],
+     "answer": [
+      2
+     ],
+     "explain": "Indexes are zero-based, so [3] is the fourth."
+    },
+    {
+     "type": "single",
+     "q": "What type is a resource reference when for_each is used?",
+     "options": [
+      "list of objects",
+      "map of objects keyed by each key",
+      "single object",
+      "set of strings"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "for_each resources behave like a map keyed by instance key."
+    },
+    {
+     "type": "tf",
+     "q": "A resource address with no module path refers to matching resources in every module.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Since 0.12 it matches only the root module."
+    },
+    {
+     "type": "multi",
+     "q": "Which are valid reference forms in a configuration? (Select all that apply — choose 3)",
+     "options": [
+      "var.region",
+      "local.name",
+      "module.net.vpc_id",
+      "resource.aws_vpc.main.id",
+      "output.vpc_id"
+     ],
+     "answer": [
+      0,
+      1,
+      2
+     ],
+     "explain": "Resources are referenced as TYPE.NAME (no 'resource.' prefix); outputs are not referenced inside the same module."
+    },
+    {
+     "type": "single",
+     "q": "Why does subnet vpc_id = aws_vpc.main.id order creation?",
+     "options": [
+      "Terraform sorts files alphabetically",
+      "The reference creates an implicit dependency",
+      "depends_on is added automatically by fmt",
+      "Providers always create VPCs first"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Attribute references create edges in the dependency graph."
+    }
+   ],
+   "flashcards": [
+    {
+     "front": "Address of 3rd count instance",
+     "back": "TYPE.NAME[2] (zero-based)."
+    },
+    {
+     "front": "Address of for_each instance",
+     "back": "TYPE.NAME[\"key\"]."
+    },
+    {
+     "front": "Splat",
+     "back": "aws_instance.x[*].id = list of ids (count). Legacy .* is discouraged."
+    },
+    {
+     "front": "count vs for_each reference shape",
+     "back": "count -> list; for_each -> map keyed by key."
+    },
+    {
+     "front": "path.module / path.root / path.cwd",
+     "back": "This module dir / root module dir / original working dir."
+    }
+   ],
+   "gaps": "Resource-addressing page does not cover data source address or shell quoting; those notes come from general practice (quote addresses) - not from the doc."
+  },
+  {
+   "id": "4c",
+   "title": "Use variables and outputs",
+   "new": false,
+   "docs": [
+    {
+     "title": "Values: variables, locals, outputs",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/values"
+    },
+    {
+     "title": "output block",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/block/output"
+    },
+    {
+     "title": "variable block",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/block/variable"
+    },
+    {
+     "title": "Tutorial: Variables",
+     "url": "https://developer.hashicorp.com/terraform/tutorials/configuration-language/variables"
+    },
+    {
+     "title": "Tutorial: Outputs",
+     "url": "https://developer.hashicorp.com/terraform/tutorials/configuration-language/outputs"
+    }
+   ],
+   "concept": "<p>Three value types define a module's interface and internal logic: <strong>input variables</strong> (in), <strong>locals</strong> (internal), <strong>outputs</strong> (out). Think function argument / temp variable / return value.</p>\n<table><thead><tr><th></th><th>variable</th><th>local</th><th>output</th></tr></thead><tbody>\n<tr><td>Direction</td><td>into module</td><td>internal only</td><td>out of module</td></tr>\n<tr><td>Referenced</td><td><code>var.x</code></td><td><code>local.x</code></td><td><code>module.m.x</code> (parent) / <code>terraform output x</code></td></tr>\n<tr><td>Set by</td><td>caller (CLI, env, tfvars, HCP, module args)</td><td>module author</td><td>module author</td></tr>\n<tr><td>Use when</td><td>caller should customize (instance type)</td><td>same expression repeated (naming pattern)</td><td>caller / other config needs result (IP)</td></tr></tbody></table>\n<h4>variable block arguments</h4>\n<ul><li><code>type</code> - constraint; omitted = <code>any</code>. Values are converted to it.</li>\n<li><code>default</code> - literal making the variable optional; must convert to the type; cannot reference other objects.</li>\n<li><code>description</code> - written for the module consumer.</li>\n<li><code>validation</code> - <code>condition</code> + <code>error_message</code>; evaluated at plan.</li>\n<li><code>sensitive</code> (default false) - redacts in CLI output; <strong>still stored in state</strong>.</li>\n<li><code>nullable</code> (default true) - false means null is not accepted (a null passed in falls back to the default if one exists, otherwise error). Nested nulls inside a non-null collection are still allowed.</li>\n<li><code>ephemeral</code> (default false, <strong>1.10+</strong>) - kept out of state and plan; see 4h.</li>\n<li>Reserved names that cannot be variable labels: <code>source, version, providers, count, for_each, lifecycle, depends_on, locals</code>.</li></ul>\n<h4>How root-module variables are set</h4>\n<p>CLI <code>-var</code>/<code>-var-file</code>, environment <code>TF_VAR_name</code>, <code>terraform.tfvars</code> / <code>*.auto.tfvars</code>, or HCP Terraform workspace variables. Child modules get values as arguments in the <code>module</code> block. Precedence (low to high): env -> terraform.tfvars -> terraform.tfvars.json -> *.auto.tfvars(.json) alphabetical -> -var / -var-file in command-line order. (The variable block doc itself defers precedence to the variables guide; full table goes in the reference file.)</p>\n<h4>output block arguments</h4>\n<ul><li><code>value</code> (required) - any expression, stored in state.</li><li><code>description</code>, <code>sensitive</code> (hides in plan/apply output but <code>terraform output -json</code>/<code>-raw</code> prints plaintext; still in state), <code>depends_on</code> (rarely needed; comment why), <code>precondition</code> (blocks exposing the value), <code>ephemeral</code> (<strong>1.10+</strong>, child modules only).</li>\n<li>Child outputs feed parents as <code>module.NAME.OUTPUT</code>; root outputs print after apply, are readable via <code>terraform_remote_state</code>, and used by automation.</li>\n<li>An output deriving from a sensitive value must itself be <code>sensitive = true</code> or Terraform errors.</li></ul>\n<h4>locals</h4>\n<p>Declared in <code>locals { }</code> (plural block, singular reference <code>local.x</code>); may reference vars, resources, other locals.</p>",
+   "terms": [
+    {
+     "term": "input variable",
+     "def": "Parameter of a module; var.NAME."
+    },
+    {
+     "term": "local value",
+     "def": "Named expression scoped to the module; local.NAME."
+    },
+    {
+     "term": "output value",
+     "def": "Value a module exposes; root outputs print after apply."
+    },
+    {
+     "term": "nullable",
+     "def": "Whether null is allowed as the variable's value (default true)."
+    },
+    {
+     "term": "sensitive",
+     "def": "Redacts in CLI output only; still in state/plan."
+    },
+    {
+     "term": "terraform.tfvars",
+     "def": "Auto-loaded variable definitions file."
+    },
+    {
+     "term": "TF_VAR_name",
+     "def": "Environment variable that sets variable name."
+    }
+   ],
+   "syntax": "<pre><code class=\"lang-hcl\">variable \"instance_type\" {\n  type        = string\n  description = \"EC2 instance type\"\n  default     = \"t3.micro\"\n  nullable    = false\n  validation {\n    condition     = can(regex(\"^t3\\\\.\", var.instance_type))\n    error_message = \"Use a t3 instance type.\"\n  }\n}\n\nlocals {\n  name_prefix = \"${var.project}-${terraform.workspace}\"\n}\n\noutput \"web_ip\" {\n  value       = aws_instance.web.public_ip\n  description = \"Public IP of the web server\"\n}</code></pre><pre><code class=\"lang-sh\">terraform apply -var 'instance_type=t3.small' -var-file=prod.tfvars\nexport TF_VAR_instance_type=t3.small\nterraform output -raw web_ip\nterraform output -json</code></pre>",
+   "commands": [
+    {
+     "cmd": "terraform output",
+     "desc": "Show all root outputs (sensitive ones redacted)."
+    },
+    {
+     "cmd": "terraform output -raw NAME",
+     "desc": "Print one string output with no quotes; reveals sensitive values."
+    },
+    {
+     "cmd": "terraform output -json",
+     "desc": "All outputs as JSON; sensitive values shown in plain text."
+    },
+    {
+     "cmd": "terraform apply -var-file=prod.tfvars",
+     "desc": "Load variable definitions from a file."
+    }
+   ],
+   "tips": [
+    "Sensitive output is redacted in plan/apply but <code>terraform output -json/-raw</code> shows it, and state holds it plaintext.",
+    "Variable with no default and no value: Terraform prompts interactively (unless <code>-input=false</code>, then error).",
+    "<code>default</code> cannot reference other variables or resources; use a local for that.",
+    "<code>locals</code> (block) vs <code>local.x</code> (reference) - singular in references.",
+    "Highest precedence: <code>-var</code> / <code>-var-file</code> on the command line; env vars lowest.",
+    "Ephemeral variable/output = 1.10+. Ephemeral outputs only in child modules."
+   ],
+   "tables": [],
+   "diagrams": [],
+   "questions": [
+    {
+     "type": "single",
+     "q": "Which command prints a sensitive output's actual value as plain text?",
+     "options": [
+      "terraform plan",
+      "terraform output -raw NAME",
+      "terraform apply",
+      "terraform validate"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "output -raw/-json bypass redaction."
+    },
+    {
+     "type": "single",
+     "q": "Which has the HIGHEST precedence for setting a root variable?",
+     "options": [
+      "TF_VAR_ environment variable",
+      "terraform.tfvars",
+      "*.auto.tfvars",
+      "-var on the command line"
+     ],
+     "answer": [
+      3
+     ],
+     "explain": "Command-line -var/-var-file wins."
+    },
+    {
+     "type": "tf",
+     "q": "Setting sensitive = true on a variable keeps its value out of the state file.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "It only redacts display output; state still holds it."
+    },
+    {
+     "type": "multi",
+     "q": "Which arguments exist on a variable block in 1.12? (Select all that apply — choose 4)",
+     "options": [
+      "nullable",
+      "validation",
+      "ephemeral",
+      "sensitive",
+      "value"
+     ],
+     "answer": [
+      0,
+      1,
+      2,
+      3
+     ],
+     "explain": "value is an output argument, not variable."
+    },
+    {
+     "type": "single",
+     "q": "A value like \"${var.project}-${var.env}\" is used in 8 places. Best construct?",
+     "options": [
+      "variable",
+      "local",
+      "output",
+      "data"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Locals name reusable expressions."
+    }
+   ],
+   "flashcards": [
+    {
+     "front": "variable vs local vs output",
+     "back": "in / internal temp / out (var. / local. / module.m.x)."
+    },
+    {
+     "front": "nullable default",
+     "back": "true; false disallows null."
+    },
+    {
+     "front": "sensitive output still shows where?",
+     "back": "terraform output -json/-raw and state."
+    },
+    {
+     "front": "TF_VAR_ pattern",
+     "back": "export TF_VAR_name=value sets variable name; lowest precedence."
+    },
+    {
+     "front": "variable validation runs when?",
+     "back": "During plan creation, before resources are planned."
+    }
+   ],
+   "gaps": "Variable precedence and .tfvars details are not on the 1.12 variable-block page (it links to the variables guide, not fetched); precedence list is standard Terraform behavior and is repeated in the later reference file."
+  },
+  {
+   "id": "4d",
+   "title": "Understand and use complex types",
+   "new": false,
+   "docs": [
+    {
+     "title": "Type constraints (complex types)",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/expressions/type-constraints#complex-types"
+    },
+    {
+     "title": "Tutorial: Variables",
+     "url": "https://developer.hashicorp.com/terraform/tutorials/configuration-language/variables"
+    }
+   ],
+   "concept": "<p>Type constraints appear in a variable's <code>type</code> argument. <strong>Primitive</strong>: <code>string</code>, <code>number</code>, <code>bool</code> (auto-convert to/from strings when valid: <code>true</code> <-> <code>\"true\"</code>, <code>15</code> <-> <code>\"15\"</code>). <strong>Complex</strong> types are collections or structural.</p>\n<table><thead><tr><th>Type</th><th>Kind</th><th>Shape</th><th>Order / uniqueness</th></tr></thead><tbody>\n<tr><td><code>list(T)</code></td><td>collection</td><td>one element type, zero-indexed</td><td>ordered, duplicates ok</td></tr>\n<tr><td><code>set(T)</code></td><td>collection</td><td>one element type</td><td>unordered, unique, no index</td></tr>\n<tr><td><code>map(T)</code></td><td>collection</td><td>string keys -> one value type</td><td>keyed; quote keys starting with a digit / containing spaces</td></tr>\n<tr><td><code>object({k = T, ...})</code></td><td>structural</td><td>named attributes, each own type</td><td>all required keys must exist; extra keys dropped on conversion</td></tr>\n<tr><td><code>tuple([T1, T2])</code></td><td>structural</td><td>fixed length, per-position type</td><td>element count must match exactly</td></tr></tbody></table>\n<h4>Conversion rules</h4>\n<ul><li>object <-> map convertible if the map has at least the object's required keys (round-tripping can lose data).</li><li>tuple <-> list convertible; list -> tuple only if length matches.</li><li>list/tuple -> set drops duplicates and order; set -> list gives arbitrary order (string sets sort lexically).</li><li>Conversion is recursive; incompatible values (tuple -> string) fail.</li></ul>\n<h4>any</h4>\n<p>A placeholder resolved to one concrete type, not a type itself. Rarely right; use for opaque pass-through (e.g. to <code>jsonencode</code>). <code>[\"a\", 1, \"b\"]</code> becomes <code>list(string)</code>; <code>[\"a\", [], \"b\"]</code> is rejected. Bare <code>list</code>/<code>map</code>/<code>set</code> mean element type <code>any</code>; prefer the full form.</p>\n<h4>optional() object attributes</h4>\n<ul><li><code>optional(type)</code> - attribute may be omitted; becomes <code>null</code>.</li><li><code>optional(type, default)</code> - omitted -> default. With a non-null default, the module never sees <code>null</code> even if the caller passes <code>null</code>.</li><li>Defaults apply top-down in nested types. A caller can use <code>cond ? value : null</code> to leave an optional attribute unset so the default applies.</li><li><code>optional()</code> is valid only inside <code>object</code> type constraints.</li></ul>",
+   "terms": [
+    {
+     "term": "collection type",
+     "def": "list/set/map; all elements share one type."
+    },
+    {
+     "term": "structural type",
+     "def": "object/tuple; each attribute/position has its own type."
+    },
+    {
+     "term": "optional()",
+     "def": "Marks an object attribute optional with optional default."
+    },
+    {
+     "term": "any",
+     "def": "Placeholder resolved to a single concrete type."
+    },
+    {
+     "term": "type conversion",
+     "def": "Automatic recursive coercion between compatible types."
+    }
+   ],
+   "syntax": "<pre><code class=\"lang-hcl\">variable \"buckets\" {\n  type = list(object({\n    name    = string\n    acl     = optional(string, \"private\")\n    website = optional(object({\n      index = optional(string, \"index.html\")\n    }))                                   # null if omitted\n  }))\n}\n\nvariable \"zones\"  { type = tuple([string, number, bool]) }\nvariable \"tags\"   { type = map(string) }\nvariable \"ids\"    { type = set(string) }</code></pre>",
+   "commands": [
+    {
+     "cmd": "terraform console",
+     "desc": "Try type conversions interactively, e.g. tolist([\"a\",\"b\"])."
+    }
+   ],
+   "tips": [
+    "<strong>List vs set:</strong> ordered+dupes vs unordered+unique; for_each needs set/map, not list.",
+    "<strong>object vs map:</strong> object attributes can have different types; map values share one type.",
+    "<strong>tuple vs list:</strong> tuple fixed length, mixed types.",
+    "Omitted <code>optional(T)</code> without default = <code>null</code>.",
+    "Extra keys in a supplied value are discarded when converting to an object type.",
+    "<code>type = any</code> is the default when <code>type</code> is omitted."
+   ],
+   "tables": [],
+   "diagrams": [],
+   "questions": [
+    {
+     "type": "single",
+     "q": "Which type holds unique, unordered values of the same type?",
+     "options": [
+      "list(string)",
+      "set(string)",
+      "tuple([string])",
+      "map(string)"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "set = unordered, unique."
+    },
+    {
+     "type": "single",
+     "q": "What value does an omitted optional(string) attribute (no default) take?",
+     "options": [
+      "\"\"",
+      "null",
+      "error",
+      "\"none\""
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Without a default it is null."
+    },
+    {
+     "type": "tf",
+     "q": "A tuple([string, number]) can hold a value of ['a', 1, 2].",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Tuple length must match exactly."
+    },
+    {
+     "type": "multi",
+     "q": "Which are structural types? (Select all that apply — choose 2)",
+     "options": [
+      "object",
+      "tuple",
+      "list",
+      "set",
+      "map"
+     ],
+     "answer": [
+      0,
+      1
+     ],
+     "explain": "list/set/map are collections."
+    },
+    {
+     "type": "single",
+     "q": "Which is TRUE about optional(string, \"x\") and a caller passing null?",
+     "options": [
+      "Module sees null",
+      "Module sees \"x\"",
+      "Error",
+      "Attribute removed"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "A non-null default means the module never sees null."
+    }
+   ],
+   "flashcards": [
+    {
+     "front": "list vs set vs map",
+     "back": "ordered+dupes | unordered unique | string-keyed, one value type."
+    },
+    {
+     "front": "object vs tuple",
+     "back": "named attrs of mixed types | fixed-length positional mixed types."
+    },
+    {
+     "front": "optional(T, default)",
+     "back": "Optional object attr; default used if omitted; no default -> null."
+    },
+    {
+     "front": "any",
+     "back": "Placeholder; Terraform infers one concrete type; avoid."
+    },
+    {
+     "front": "Primitive types",
+     "back": "string, number, bool."
+    }
+   ],
+   "gaps": ""
+  },
+  {
+   "id": "4e",
+   "title": "Write dynamic configuration using expressions and functions",
+   "new": false,
+   "docs": [
+    {
+     "title": "Functions overview",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/functions"
+    },
+    {
+     "title": "Tutorial: Expressions",
+     "url": "https://developer.hashicorp.com/terraform/tutorials/configuration-language/expressions"
+    },
+    {
+     "title": "Tutorial: Functions",
+     "url": "https://developer.hashicorp.com/terraform/tutorials/configuration-language/functions"
+    },
+    {
+     "title": "count meta-argument",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/meta-arguments/count"
+    },
+    {
+     "title": "for_each meta-argument",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/meta-arguments/for_each"
+    },
+    {
+     "title": "Dynamic blocks",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/expressions/dynamic-blocks"
+    },
+    {
+     "title": "for expressions",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/expressions/for"
+    },
+    {
+     "title": "Splat expressions",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/expressions/splat"
+    },
+    {
+     "title": "Conditional expressions",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/expressions/conditionals"
+    },
+    {
+     "title": "Strings and templates",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/expressions/strings"
+    }
+   ],
+   "concept": "<h4>count vs for_each</h4>\n<table><thead><tr><th></th><th><code>count</code></th><th><code>for_each</code></th></tr></thead><tbody>\n<tr><td>Input</td><td>whole number</td><td>map or set of strings (list needs <code>toset()</code>)</td></tr>\n<tr><td>Identity</td><td>integer index <code>[0]</code>, <code>count.index</code></td><td>key <code>[\"k\"]</code>, <code>each.key</code>/<code>each.value</code></td></tr>\n<tr><td>Reference shape</td><td>list</td><td>map</td></tr>\n<tr><td>Remove a middle item</td><td>later instances shift index -> destroy/recreate</td><td>only that key removed</td></tr>\n<tr><td>Conditional create</td><td><code>count = var.on ? 1 : 0</code></td><td>possible via empty map/set</td></tr>\n<tr><td>Both on one block</td><td colspan=\"2\">not allowed. Both work on <code>resource, data, module, ephemeral</code>.</td></tr></tbody></table>\n<ul><li>Both values must be <strong>known at plan time</strong> (not derived from apply-time attributes). for_each keys cannot come from impure functions (<code>uuid, bcrypt, timestamp</code>) and cannot be <strong>sensitive</strong> (keys appear in output); a <code>for</code> expression can extract non-sensitive keys.</li>\n<li>Use count for near-identical copies; for_each when instances need distinct values or stable identity. A for_each resource can be passed as another's for_each (1:1 chaining).</li></ul>\n<h4>Dynamic blocks</h4>\n<p>Generate repeated <em>nested blocks</em> from a collection inside resource/data/provider/provisioner. Parts: label = nested block type; <code>for_each</code> (collection); optional <code>iterator</code> (defaults to label); optional <code>labels</code>; <code>content</code> body. Iterator has <code>.key</code> and <code>.value</code> (for sets key = value). Nest dynamic blocks (use distinct iterator names). <strong>Cannot</strong> generate meta-argument blocks like <code>lifecycle</code>/<code>provisioner</code>. Use sparingly: write blocks literally where possible.</p>\n<h4>for expressions</h4>\n<p>Transform a list/set/tuple/map/object into a new value. <code>[ ]</code> yields a tuple, <code>{ }</code> yields an object (needs <code>=&gt;</code>). One symbol = value; two = (key|index, value). Optional <code>if</code> filter. Object result with duplicate keys: add <code>...</code> to group into lists. Map/object input is ordered lexically by key; string sets lexically by value. Cannot generate nested blocks (use dynamic).</p>\n<h4>Splat</h4>\n<p><code>list[*].attr</code> = <code>[for o in list : o.attr]</code>. Works on list/set/tuple (not maps/objects, not for_each resources directly). A single non-null non-list value becomes a one-element tuple and <code>null</code> an empty tuple - handy for optional blocks: <code>for_each = var.website[*]</code>. Legacy <code>.*</code> still works; avoid in new code (index binds differently).</p>\n<h4>Conditional expression</h4>\n<p><code>condition ? true_val : false_val</code>. Both branches should be the same type; otherwise Terraform tries to unify (<code>cond ? 12 : \"hello\"</code> -> string); convert explicitly. Combine with <code>&amp;&amp; || !</code>, <code>contains, length, alltrue, anytrue, can(regex())</code>.</p>\n<h4>String templates</h4>\n<p>Interpolation <code>${ expr }</code>; directives <code>%{ if }...%{ else }...%{ endif }</code> and <code>%{ for x in coll }...%{ endfor }</code>. Escape: <code>$${</code> and <code>%%{</code>. Heredoc <code>&lt;&lt;EOT</code> (no escape sequences interpreted); <code>&lt;&lt;-EOT</code> strips common indentation. Strip marker <code>~</code> trims adjacent whitespace/newlines. Use heredocs for directives; use <code>jsonencode/yamlencode</code> rather than heredocs for JSON/YAML.</p>\n<h4>Functions</h4>\n<p>Built-in only; <strong>no user-defined functions</strong> in HCL. Categories: numeric, string, collection, encoding, filesystem, date/time, hash/crypto, IP network, type conversion. Provider-defined functions: <code>provider::&lt;local-name&gt;::func()</code> (local name from <code>required_providers</code>). Use <code>terraform console</code> to experiment. Full function list goes in the later reference file.</p>",
+   "terms": [
+    {
+     "term": "for_each",
+     "def": "Meta-argument creating one instance per map entry/set member."
+    },
+    {
+     "term": "count",
+     "def": "Meta-argument creating N indexed instances."
+    },
+    {
+     "term": "dynamic block",
+     "def": "Generates repeated nested blocks from a collection."
+    },
+    {
+     "term": "for expression",
+     "def": "Builds a tuple/object by transforming a collection."
+    },
+    {
+     "term": "splat",
+     "def": "[*] shorthand extracting an attribute from each element."
+    },
+    {
+     "term": "ternary",
+     "def": "cond ? a : b conditional expression."
+    },
+    {
+     "term": "template directive",
+     "def": "%{if}/%{for} logic inside strings."
+    },
+    {
+     "term": "iterator",
+     "def": "Temp variable name in a dynamic block (defaults to label)."
+    }
+   ],
+   "syntax": "<pre><code class=\"lang-hcl\"># count / for_each\nresource \"aws_instance\" \"a\" { count = var.enabled ? 3 : 0\n  tags = { Name = \"web-${count.index}\" } }\nresource \"aws_s3_bucket\" \"b\" { for_each = toset(var.names)\n  bucket = \"${each.key}-logs\" }\n\n# dynamic block + for + splat + conditional\nresource \"aws_security_group\" \"sg\" {\n  dynamic \"ingress\" {\n    for_each = var.rules                    # map(object)\n    iterator = r\n    content {\n      from_port   = r.value.port\n      to_port     = r.value.port\n      protocol    = \"tcp\"\n      cidr_blocks = r.value.cidrs\n    }\n  }\n}\nlocals {\n  upper   = [for s in var.names : upper(s) if s != \"\"]\n  by_role = { for n, u in var.users : u.role => n... }   # group\n  ids     = aws_instance.a[*].id\n  size    = var.env == \"prod\" ? \"m5.large\" : \"t3.micro\"\n}\n\n# template\nuser_data = <<-EOT\n  %{ for ip in aws_instance.a[*].private_ip ~}\n  server ${ip}\n  %{ endfor ~}\nEOT</code></pre><pre><code class=\"lang-out\">> upper(\"tf\")\n\"TF\"\n> merge({a=1},{b=2})\n{ \"a\" = 1  \"b\" = 2 }\n> lookup({a=1}, \"z\", 0)\n0</code></pre>",
+   "commands": [
+    {
+     "cmd": "terraform console",
+     "desc": "REPL to evaluate expressions/functions (reads state/config)."
+    },
+    {
+     "cmd": "echo 'cidrsubnet(\"10.0.0.0/16\",8,1)' | terraform console",
+     "desc": "One-off expression evaluation."
+    }
+   ],
+   "tips": [
+    "<strong>count</strong> index shifts on removal; <strong>for_each</strong> keys are stable.",
+    "for_each does not accept a list directly - <code>toset(list)</code>; sets of strings or maps only.",
+    "<code>count</code>/<code>for_each</code> must be known at plan; no apply-time IDs, no sensitive for_each values.",
+    "Dynamic blocks cannot build <code>lifecycle</code>, and <code>for</code> cannot build nested blocks.",
+    "<code>[...]</code> for gives a tuple, <code>{...}</code> gives an object; <code>...</code> after value groups duplicate keys.",
+    "Terraform has no user-defined functions; provider-defined ones use <code>provider::name::fn</code>.",
+    "Common key functions: <code>lookup, merge, concat, flatten, toset, tolist, tomap, length, join, split, format, element, try, can, coalesce, cidrsubnet, file, templatefile, jsonencode, base64encode</code>."
+   ],
+   "tables": [
+    {
+     "caption": "Key functions at a glance (full list in reference file)",
+     "headers": [
+      "Function",
+      "Does",
+      "Example"
+     ],
+     "rows": [
+      [
+       "length",
+       "size of list/map/string",
+       "length(var.names)"
+      ],
+      [
+       "lookup",
+       "map value with default",
+       "lookup(m, \"k\", \"d\")"
+      ],
+      [
+       "merge",
+       "combine maps",
+       "merge(a, b)"
+      ],
+      [
+       "concat / flatten",
+       "join lists / flatten nested",
+       "flatten([[1],[2]])"
+      ],
+      [
+       "toset / tolist / tomap",
+       "convert type",
+       "toset(var.l)"
+      ],
+      [
+       "try / can",
+       "fallback / boolean error test",
+       "try(a.b, \"x\"), can(regex(..))"
+      ],
+      [
+       "templatefile",
+       "render file with vars",
+       "templatefile(\"t.tpl\", {x=1})"
+      ],
+      [
+       "file",
+       "read file as string",
+       "file(\"${path.module}/a.txt\")"
+      ],
+      [
+       "cidrsubnet",
+       "carve subnets",
+       "cidrsubnet(\"10.0.0.0/16\",8,1)"
+      ],
+      [
+       "jsonencode",
+       "object -> JSON",
+       "jsonencode({a=1})"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [],
+   "questions": [
+    {
+     "type": "single",
+     "q": "You create 3 buckets with count from a list of names and delete the first name. What happens?",
+     "options": [
+      "Only bucket 0 is destroyed",
+      "Indexes shift, causing several destroy/recreate changes",
+      "Nothing",
+      "Error at init"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "count identity is the index; removing an early item shifts the rest."
+    },
+    {
+     "type": "single",
+     "q": "Which cannot be generated with a dynamic block?",
+     "options": [
+      "ingress rule",
+      "lifecycle block",
+      "tag block",
+      "setting block"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Meta-argument blocks (lifecycle, provisioner) cannot be dynamic."
+    },
+    {
+     "type": "single",
+     "q": "What does [for s in var.l : upper(s)] produce?",
+     "options": [
+      "object",
+      "tuple",
+      "map",
+      "set"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Square brackets yield a tuple (convertible to list)."
+    },
+    {
+     "type": "multi",
+     "q": "Which statements about for_each are correct? (Select all that apply — choose 3)",
+     "options": [
+      "Accepts a map or set of strings",
+      "Keys must be known at plan time",
+      "Sensitive values cannot be used as the for_each value",
+      "Accepts a list directly",
+      "Can be combined with count on the same block"
+     ],
+     "answer": [
+      0,
+      1,
+      2
+     ],
+     "explain": "Lists need toset(); count and for_each cannot coexist."
+    },
+    {
+     "type": "tf",
+     "q": "You can define your own custom functions in HCL.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Not possible; only built-in or provider-defined functions."
+    }
+   ],
+   "flashcards": [
+    {
+     "front": "count vs for_each",
+     "back": "count: integer index, list; for_each: map/set key, map. for_each stable on removal."
+    },
+    {
+     "front": "Dynamic block parts",
+     "back": "label, for_each, iterator, labels, content; not for lifecycle/provisioner."
+    },
+    {
+     "front": "for ... =>  ...",
+     "back": "{for k,v in x : v => k...} groups duplicate keys into lists."
+    },
+    {
+     "front": "Splat on null",
+     "back": "[*] on null gives empty tuple; single value -> 1-elem tuple."
+    },
+    {
+     "front": "Provider-defined function call",
+     "back": "provider::<local_name>::func(...)"
+    },
+    {
+     "front": "Heredoc strip markers",
+     "back": "<<- trims indentation; ~ in %{ ~} / ${ ~} trims whitespace."
+    }
+   ],
+   "gaps": "Tutorial pages (expressions/functions) not individually fetched; notes rely on the language-reference pages. The terminology 'conditional null handling' is not covered on the conditionals page."
+  },
+  {
+   "id": "4f",
+   "title": "Define resource dependencies in configuration",
+   "new": true,
+   "docs": [
+    {
+     "title": "Resource graph (internals v1.12.x)",
+     "url": "https://developer.hashicorp.com/terraform/internals/v1.12.x/graph"
+    },
+    {
+     "title": "depends_on meta-argument",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/meta-arguments/depends_on"
+    },
+    {
+     "title": "lifecycle meta-argument",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/meta-arguments/lifecycle"
+    },
+    {
+     "title": "Tutorial: Dependencies",
+     "url": "https://developer.hashicorp.com/terraform/tutorials/configuration-language/dependencies"
+    }
+   ],
+   "concept": "<p>Terraform builds a <strong>dependency graph</strong> (a DAG) from configuration; it drives plan, refresh, apply, and destroy order. Independent nodes run <strong>in parallel</strong>; a node starts only when everything it depends on has finished. Destroy order is the reverse.</p>\n<h4>Implicit vs explicit</h4>\n<table><thead><tr><th></th><th>Implicit</th><th>Explicit</th></tr></thead><tbody>\n<tr><td>How</td><td>Reference another object's attribute (<code>aws_vpc.main.id</code>); also through locals</td><td><code>depends_on = [aws_x.y]</code></td></tr>\n<tr><td>Created at graph step</td><td>\"parse interpolations\" (step 6)</td><td>\"explicit dependency edges\" (step 3)</td></tr>\n<tr><td>Preference</td><td><strong>preferred</strong>; Terraform can skip changes when the referenced value is unchanged</td><td><strong>last resort</strong>; hidden behavior that is not visible as a data flow</td></tr>\n<tr><td>Cost</td><td>none</td><td>can cause more conservative plans, more <code>(known after apply)</code>, extra replacements, esp. on modules</td></tr></tbody></table>\n<h4>depends_on</h4>\n<ul><li>Use only when a resource depends on another's <em>behavior/side effect</em> without referencing any of its data (e.g. IAM policy must exist before instance boots and calls the API).</li>\n<li>Accepts a <strong>static list of references</strong> to resources or child modules in the same module - not arbitrary expressions.</li>\n<li>Allowed on <code>check, data, ephemeral, module, output, resource</code> blocks. Terraform completes <em>all</em> actions on the dependency (incl. reads) first.</li>\n<li>On a <code>module</code> block: every resource and data source in the module waits - most likely to widen \"known after apply\" and replacements.</li>\n<li>On a <code>data</code> block: defers the read until dependencies finish. On a <code>check</code> scoped data source: stops false warnings while a DB is still being created.</li>\n<li>On an <code>output</code>: rarely needed; add a comment explaining why.</li></ul>\n<h4>Graph construction (internals)</h4>\n<ol><li>Add resource nodes (+ plan/state metadata). 2. Map provisioners. 3. Explicit depends_on edges. 4. Orphans (in state, not in config). 5. Map resources to provider nodes so they wait for provider configuration. 6. Implicit edges from references. 7. Single root node. 8. If a plan: split replaced resources into destroy and create nodes. 9. Validate: no cycles, one root.</li></ol>\n<p>Node types: <em>resource</em> (one per count instance), <em>provider configuration</em>, <em>resource meta-node</em> (grouping only, for count &gt; 1). <code>terraform graph</code> prints it (DOT).</p>\n<h4>Walking and parallelism</h4>\n<p>Depth-first walk, nodes processed in parallel once dependencies are done; a semaphore caps concurrency at <strong>10</strong> by default. <code>-parallelism=N</code> on plan/apply/destroy changes it (advanced; does not manage API rate limits - providers handle those with backoff/retries).</p>\n<h4>Lifecycle rules that affect ordering/dependencies</h4>\n<table><thead><tr><th>Setting</th><th>Effect</th></tr></thead><tbody>\n<tr><td><code>create_before_destroy = true</code></td><td>Create replacement first, then destroy old. Propagates to dependencies (cannot set false on a dependency of a CBD resource). Destroy-time provisioners do not run when true.</td></tr>\n<tr><td><code>prevent_destroy = true</code></td><td>Any plan that would destroy the object errors (also blocks <code>terraform destroy</code>). Does not stop removal of the block from config; use <code>removed</code> block / state rm.</td></tr>\n<tr><td><code>ignore_changes = [attr, tags[\"Name\"]]</code></td><td>Skip listed attributes when planning updates (still used at create). <code>all</code> = never update. Cannot ignore meta-arguments.</td></tr>\n<tr><td><code>replace_triggered_by = [aws_x.y.id]</code></td><td>Force replacement when the referenced managed resource/attribute changes. Only managed resources, not vars/locals (wrap in <code>terraform_data</code>). Use <code>each.key</code>/<code>count.index</code> with multiple instances.</td></tr></tbody></table>\n<p>Lifecycle values must be <strong>literals</strong> (they shape the graph), not variables.</p>\n<div class=\"callout warn\">Circular references (A needs B needs A) fail graph validation with a cycle error. Fix by removing one reference (e.g. separate resources such as security group rules).</div>",
+   "terms": [
+    {
+     "term": "dependency graph",
+     "def": "Directed acyclic graph of resources, providers, and meta-nodes used for ordering."
+    },
+    {
+     "term": "implicit dependency",
+     "def": "Edge inferred from an attribute reference."
+    },
+    {
+     "term": "explicit dependency",
+     "def": "Edge declared with depends_on."
+    },
+    {
+     "term": "parallelism",
+     "def": "Max concurrent graph nodes; default 10; -parallelism flag."
+    },
+    {
+     "term": "create_before_destroy",
+     "def": "Replacement ordering: create new, then destroy old."
+    },
+    {
+     "term": "replace_triggered_by",
+     "def": "Replace this resource when a referenced managed resource changes."
+    },
+    {
+     "term": "terraform_data",
+     "def": "Built-in resource used to wrap values for replace_triggered_by."
+    },
+    {
+     "term": "cycle",
+     "def": "Invalid circular dependency; graph validation error."
+    }
+   ],
+   "syntax": "<pre><code class=\"lang-hcl\">resource \"aws_s3_bucket\" \"logs\" { bucket = \"my-logs\" }\n\nresource \"aws_s3_bucket_policy\" \"p\" {\n  bucket = aws_s3_bucket.logs.id          # implicit\n  policy = data.aws_iam_policy_document.p.json\n}\n\nresource \"aws_instance\" \"app\" {\n  ami           = data.aws_ami.web.id\n  instance_type = \"t3.micro\"\n  depends_on    = [aws_s3_bucket.logs]    # explicit: no attribute used\n\n  lifecycle {\n    create_before_destroy = true\n    prevent_destroy       = false\n    ignore_changes        = [tags[\"Owner\"], user_data]\n    replace_triggered_by  = [aws_iam_role.app.id]\n  }\n}</code></pre><pre><code class=\"lang-sh\">terraform graph | dot -Tsvg > graph.svg\nterraform apply -parallelism=5</code></pre>",
+   "commands": [
+    {
+     "cmd": "terraform graph",
+     "desc": "Print the dependency graph in DOT format."
+    },
+    {
+     "cmd": "terraform graph | dot -Tsvg > graph.svg",
+     "desc": "Render with Graphviz."
+    },
+    {
+     "cmd": "terraform apply -parallelism=5",
+     "desc": "Limit concurrent operations (default 10)."
+    },
+    {
+     "cmd": "terraform plan -replace=aws_instance.app",
+     "desc": "Manually force replacement of one object."
+    }
+   ],
+   "tips": [
+    "Implicit (reference) first; <code>depends_on</code> last resort - <strong>exam favourite</strong>.",
+    "<code>depends_on</code> takes a list of resource/module references, not arbitrary expressions or attribute values.",
+    "Parallelism default is <strong>10</strong>.",
+    "<code>prevent_destroy</code> also blocks <code>terraform destroy</code> - and does not protect against deleting the block from config.",
+    "<code>create_before_destroy</code> propagates to dependencies; destroy-time provisioners are skipped when true.",
+    "<code>replace_triggered_by</code> accepts only managed resources/attributes; wrap variables in <code>terraform_data</code>.",
+    "Lifecycle arguments must be literal values, no variables/expressions.",
+    "<code>ignore_changes = all</code> means Terraform can create/destroy but never update."
+   ],
+   "tables": [
+    {
+     "caption": "Where depends_on is valid",
+     "headers": [
+      "Block",
+      "Effect"
+     ],
+     "rows": [
+      [
+       "resource",
+       "wait for listed deps (incl. their reads)"
+      ],
+      [
+       "module",
+       "all resources/data in module wait; broadest side effects"
+      ],
+      [
+       "data",
+       "read deferred until deps done"
+      ],
+      [
+       "output",
+       "output evaluated after deps; rarely needed"
+      ],
+      [
+       "check / ephemeral",
+       "valid per docs list"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "caption": "Dependency graph: implicit edges (references) vs explicit edge (depends_on)",
+     "svg": "<svg viewBox=\"0 0 640 260\" role=\"img\" aria-label=\"Dependency graph: provider, vpc, subnet, instance, bucket with implicit and explicit edges\">\n<defs><marker id=\"ar\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0 0L10 5L0 10z\" fill=\"var(--muted)\"/></marker></defs>\n<rect x=\"10\" y=\"100\" width=\"110\" height=\"44\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--line)\"/><text x=\"65\" y=\"127\" text-anchor=\"middle\" fill=\"var(--ink)\" font-size=\"13\" font-family=\"inherit\">provider aws</text>\n<rect x=\"170\" y=\"100\" width=\"110\" height=\"44\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--accent)\"/><text x=\"225\" y=\"127\" text-anchor=\"middle\" fill=\"var(--ink)\" font-size=\"13\" font-family=\"inherit\">aws_vpc.main</text>\n<rect x=\"330\" y=\"40\" width=\"130\" height=\"44\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--accent)\"/><text x=\"395\" y=\"67\" text-anchor=\"middle\" fill=\"var(--ink)\" font-size=\"13\" font-family=\"inherit\">aws_subnet.s</text>\n<rect x=\"500\" y=\"40\" width=\"130\" height=\"44\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--accent)\"/><text x=\"565\" y=\"67\" text-anchor=\"middle\" fill=\"var(--ink)\" font-size=\"13\" font-family=\"inherit\">aws_instance.app</text>\n<rect x=\"330\" y=\"180\" width=\"130\" height=\"44\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--warn)\"/><text x=\"395\" y=\"207\" text-anchor=\"middle\" fill=\"var(--ink)\" font-size=\"13\" font-family=\"inherit\">aws_s3_bucket.logs</text>\n<line x1=\"170\" y1=\"122\" x2=\"122\" y2=\"122\" stroke=\"var(--muted)\" stroke-width=\"2\" marker-end=\"url(#ar)\"/>\n<line x1=\"330\" y1=\"62\" x2=\"282\" y2=\"105\" stroke=\"var(--ok)\" stroke-width=\"2\" marker-end=\"url(#ar)\"/>\n<line x1=\"500\" y1=\"62\" x2=\"462\" y2=\"62\" stroke=\"var(--ok)\" stroke-width=\"2\" marker-end=\"url(#ar)\"/>\n<line x1=\"565\" y1=\"86\" x2=\"462\" y2=\"190\" stroke=\"var(--warn)\" stroke-width=\"2\" stroke-dasharray=\"6 4\" marker-end=\"url(#ar)\"/>\n<text x=\"320\" y=\"20\" text-anchor=\"middle\" fill=\"var(--ink)\" font-size=\"12\" font-family=\"inherit\">arrow = \"depends on\" (must finish first)</text>\n<text x=\"25\" y=\"190\" fill=\"var(--ok)\" font-size=\"12\" font-family=\"inherit\">solid green = implicit (attribute reference)</text>\n<text x=\"25\" y=\"210\" fill=\"var(--warn)\" font-size=\"12\" font-family=\"inherit\">dashed orange = explicit (depends_on)</text>\n<text x=\"25\" y=\"230\" fill=\"var(--muted)\" font-size=\"12\" font-family=\"inherit\">grey = resource waits for provider config</text>\n</svg>"
+    }
+   ],
+   "questions": [
+    {
+     "type": "single",
+     "q": "An instance needs an S3 bucket to exist first but uses none of its attributes. Best solution?",
+     "options": [
+      "Add a local referencing the bucket name",
+      "depends_on = [aws_s3_bucket.logs]",
+      "Use count",
+      "Reorder blocks in the file"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "No data flows between them, so explicit depends_on is appropriate."
+    },
+    {
+     "type": "single",
+     "q": "What is the default number of concurrent graph nodes Terraform processes?",
+     "options": [
+      "1",
+      "5",
+      "10",
+      "Unlimited"
+     ],
+     "answer": [
+      2
+     ],
+     "explain": "Default parallelism is 10; -parallelism changes it."
+    },
+    {
+     "type": "tf",
+     "q": "Terraform orders resources by the order they appear in .tf files.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Order comes from the dependency graph, not file order."
+    },
+    {
+     "type": "multi",
+     "q": "Which statements about depends_on are true? (Select all that apply — choose 3)",
+     "options": [
+      "It accepts a list of resource or module references",
+      "It is recommended over expression references",
+      "On a module block it makes all resources in the module wait",
+      "It can lead to more (known after apply) values",
+      "It accepts any arbitrary expression"
+     ],
+     "answer": [
+      0,
+      2,
+      3
+     ],
+     "explain": "References preferred; arbitrary expressions are not allowed."
+    },
+    {
+     "type": "single",
+     "q": "Which lifecycle setting forces a resource to be replaced when another managed resource changes?",
+     "options": [
+      "ignore_changes",
+      "prevent_destroy",
+      "replace_triggered_by",
+      "create_before_destroy"
+     ],
+     "answer": [
+      2
+     ],
+     "explain": "replace_triggered_by."
+    }
+   ],
+   "flashcards": [
+    {
+     "front": "Implicit vs explicit dependency",
+     "back": "Implicit = attribute reference; explicit = depends_on (last resort)."
+    },
+    {
+     "front": "terraform graph",
+     "back": "Outputs the dependency graph in DOT format."
+    },
+    {
+     "front": "Default parallelism",
+     "back": "10 concurrent nodes; -parallelism=N."
+    },
+    {
+     "front": "create_before_destroy",
+     "back": "Create replacement first; propagates to dependencies."
+    },
+    {
+     "front": "prevent_destroy",
+     "back": "Errors on plans that destroy; also blocks terraform destroy."
+    },
+    {
+     "front": "replace_triggered_by",
+     "back": "Replace when referenced managed resource/attr changes; wrap vars in terraform_data."
+    }
+   ],
+   "gaps": "The graph page has no 1.12-specific lifecycle details; lifecycle rules come from the lifecycle meta-argument page."
+  },
+  {
+   "id": "4g",
+   "title": "Validate configuration using custom conditions",
+   "new": true,
+   "docs": [
+    {
+     "title": "Validate your configuration (v1.12.x)",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/validate"
+    },
+    {
+     "title": "Tutorial: Checks",
+     "url": "https://developer.hashicorp.com/terraform/tutorials/configuration-language/checks"
+    },
+    {
+     "title": "Tutorial: Custom conditions",
+     "url": "https://developer.hashicorp.com/terraform/tutorials/configuration-language/custom-conditions"
+    },
+    {
+     "title": "lifecycle (pre/postconditions)",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/meta-arguments/lifecycle"
+    }
+   ],
+   "concept": "<p>Four custom-condition mechanisms let you encode assumptions and guarantees. Each requires an <code>error_message</code> (any string expression; full sentences recommended) and a boolean <code>condition</code>.</p>\n<table><thead><tr><th>Mechanism</th><th>Introduced</th><th>Where</th><th>Runs</th><th>On failure</th></tr></thead><tbody>\n<tr><td>Input variable validation</td><td>0.13+</td><td><code>validation</code> in <code>variable</code></td><td>at plan, first</td><td>error, stops</td></tr>\n<tr><td>Precondition</td><td>1.2+</td><td><code>lifecycle</code> of resource, data, ephemeral; <code>output</code></td><td>after plan start, <em>before</em> object is created/read</td><td>error, blocks that object</td></tr>\n<tr><td>Postcondition</td><td>1.2+</td><td><code>lifecycle</code> of resource, data, ephemeral (can use <code>self</code>)</td><td>after apply / data read</td><td>error, blocks downstream; does <em>not</em> undo</td></tr>\n<tr><td><code>check</code> block</td><td>1.5+</td><td>top-level <code>check \"name\" { assert {...} }</code>, optional scoped <code>data</code></td><td>last step of plan/apply; HCP health assessments</td><td><strong>warning only</strong>, never blocks</td></tr></tbody></table>\n<h4>Details</h4>\n<ul><li><strong>Variable validation</strong>: format, ranges, naming (e.g. <code>startswith</code>/<code>length</code>/<code>can(regex())</code>). A condition may reference only the variable itself (and in newer versions other objects; in these notes treat it as the variable under test).</li>\n<li><strong>Precondition</strong>: assumptions about inputs/dependencies (e.g. chosen AMI architecture). Take precedence over provider argument errors. Evaluated per instance after count/for_each so <code>count.index</code>/<code>each.key</code> work. On <code>output</code> blocks it stops the value from being exposed or saved to state.</li>\n<li><strong>Postcondition</strong>: guarantees about the result (<code>self.instance_state == \"running\"</code>, EBS volume encrypted). A failed one halts processing and blocks actions on dependants; changes already made stay.</li>\n<li>Do not put the same condition on both a <code>resource</code> and a <code>data</code> block for the same object.</li>\n<li><strong>check</strong>: contains an optional <em>scoped data source</em> (only visible inside that check) plus one or more <code>assert</code> blocks. Good for dynamic/external conditions (HTTP 200, certificate expiry); the docs recommend checks for those over postconditions. Scoped data source errors only produce warnings too.</li>\n<li>Values known at plan are evaluated during plan; unknown ones (e.g. an ID assigned by AWS) are deferred to apply.</li>\n<li><strong>HCP Terraform continuous validation</strong>: with health checks enabled, checks, preconditions and postconditions are re-evaluated regularly (e.g. alert before a certificate expires).</li></ul>\n<h4>Which to choose</h4>\n<p>Pre = \"is the input OK to build with?\" Post = \"did the result meet the guarantee?\" Check = \"is the whole system still healthy?\" (non-blocking). Variable validation = \"is this argument well-formed?\" A single postcondition can be easier to report on than many preconditions across several dependencies; duplicating conditions across modules lets each verify the other.</p>\n<div class=\"callout tip\">1.12 semantics: variable validation runs first (before the plan proper); preconditions/postconditions block; <code>check</code> never blocks (warning). Nothing in this objective was removed or changed in 1.12 - all four are valid in the 1.12 docs.</div>",
+   "terms": [
+    {
+     "term": "validation block",
+     "def": "condition + error_message inside a variable; checks the input at plan."
+    },
+    {
+     "term": "precondition",
+     "def": "Assumption checked before an object is created/read."
+    },
+    {
+     "term": "postcondition",
+     "def": "Guarantee checked after apply/read; blocks dependants on failure."
+    },
+    {
+     "term": "check block",
+     "def": "Top-level assertions evaluated last; warning-only."
+    },
+    {
+     "term": "scoped data source",
+     "def": "data block nested in a check, usable only by its assertions."
+    },
+    {
+     "term": "self",
+     "def": "Reference to the object itself inside a postcondition."
+    },
+    {
+     "term": "continuous validation",
+     "def": "HCP Terraform re-evaluating conditions on a schedule via health checks."
+    }
+   ],
+   "syntax": "<pre><code class=\"lang-hcl\">variable \"image_id\" {\n  type = string\n  validation {\n    condition     = length(var.image_id) > 4 && substr(var.image_id, 0, 4) == \"ami-\"\n    error_message = \"image_id must start with \\\"ami-\\\".\"\n  }\n}\n\nresource \"aws_instance\" \"web\" {\n  ami           = var.image_id\n  instance_type = \"t3.micro\"\n  lifecycle {\n    precondition {\n      condition     = data.aws_ami.web.architecture == \"x86_64\"\n      error_message = \"AMI must be x86_64.\"\n    }\n    postcondition {\n      condition     = self.instance_state == \"running\"\n      error_message = \"Instance must be running.\"\n    }\n  }\n}\n\noutput \"sg_ports\" {\n  value = aws_security_group.web.id\n  precondition {\n    condition     = contains([80, 443], aws_security_group.web.ingress[0].from_port)\n    error_message = \"Security group must allow 80 or 443.\"\n  }\n}\n\ncheck \"health\" {\n  data \"http\" \"site\" { url = \"https://www.terraform.io\" }\n  assert {\n    condition     = data.http.site.status_code == 200\n    error_message = \"${data.http.site.url} returned ${data.http.site.status_code}.\"\n  }\n}</code></pre><pre><code class=\"lang-out\">Warning: Check block assertion failed\n\n  on main.tf line 40, in check \"health\":\n  error_message: https://www.terraform.io returned 503.</code></pre>",
+   "commands": [
+    {
+     "cmd": "terraform validate",
+     "desc": "Static syntax/type check; does NOT evaluate runtime conditions needing values."
+    },
+    {
+     "cmd": "terraform plan",
+     "desc": "Evaluates variable validation, preconditions, and (known) checks."
+    },
+    {
+     "cmd": "terraform apply",
+     "desc": "Evaluates postconditions and checks after changes."
+    }
+   ],
+   "tips": [
+    "<strong>check blocks warn, never block</strong>; preconditions/postconditions/variable validation error.",
+    "Order: variable validation -> precondition -> action -> postcondition -> check.",
+    "Postcondition failure does not roll back changes already made; it stops dependants.",
+    "Precondition = inputs/assumptions; postcondition = outputs/guarantees (<code>self</code>).",
+    "Preconditions/postconditions live in <code>lifecycle</code> of resource/data/ephemeral; on <code>output</code> only precondition exists.",
+    "A <code>check</code> has scoped data sources, invisible outside the check.",
+    "Versions: validation 0.13, pre/post 1.2, check 1.5.",
+    "Do not duplicate a condition on both a resource and a data block for the same object."
+   ],
+   "tables": [
+    {
+     "caption": "Custom conditions compared",
+     "headers": [
+      "",
+      "Blocks run?",
+      "Can reference self?",
+      "Typical target"
+     ],
+     "rows": [
+      [
+       "variable validation",
+       "yes (error)",
+       "no, the variable",
+       "input format/range"
+      ],
+      [
+       "precondition",
+       "yes (error)",
+       "no",
+       "inputs/dependencies before create"
+      ],
+      [
+       "postcondition",
+       "yes (error, no rollback)",
+       "yes",
+       "result of resource/data"
+      ],
+      [
+       "check/assert",
+       "no (warning)",
+       "no",
+       "overall infrastructure health"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "caption": "Order of custom-condition evaluation",
+     "svg": "<svg viewBox=\"0 0 660 190\" role=\"img\" aria-label=\"Order of validation: variable validation, precondition, resource action, postcondition, check blocks\">\n<defs><marker id=\"a2\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0 0L10 5L0 10z\" fill=\"var(--muted)\"/></marker></defs>\n<rect x=\"5\" y=\"50\" width=\"112\" height=\"60\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--accent)\"/><text x=\"61\" y=\"76\" text-anchor=\"middle\" fill=\"var(--ink)\" font-size=\"12\" font-family=\"inherit\">variable</text><text x=\"61\" y=\"94\" text-anchor=\"middle\" fill=\"var(--ink)\" font-size=\"12\" font-family=\"inherit\">validation</text>\n<rect x=\"140\" y=\"50\" width=\"112\" height=\"60\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--accent)\"/><text x=\"196\" y=\"76\" text-anchor=\"middle\" fill=\"var(--ink)\" font-size=\"12\" font-family=\"inherit\">precondition</text><text x=\"196\" y=\"94\" text-anchor=\"middle\" fill=\"var(--muted)\" font-size=\"11\" font-family=\"inherit\">before create</text>\n<rect x=\"275\" y=\"50\" width=\"112\" height=\"60\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--line)\"/><text x=\"331\" y=\"76\" text-anchor=\"middle\" fill=\"var(--ink)\" font-size=\"12\" font-family=\"inherit\">plan / apply</text><text x=\"331\" y=\"94\" text-anchor=\"middle\" fill=\"var(--muted)\" font-size=\"11\" font-family=\"inherit\">action runs</text>\n<rect x=\"410\" y=\"50\" width=\"112\" height=\"60\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--accent)\"/><text x=\"466\" y=\"76\" text-anchor=\"middle\" fill=\"var(--ink)\" font-size=\"12\" font-family=\"inherit\">postcondition</text><text x=\"466\" y=\"94\" text-anchor=\"middle\" fill=\"var(--muted)\" font-size=\"11\" font-family=\"inherit\">after result</text>\n<rect x=\"545\" y=\"50\" width=\"112\" height=\"60\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--warn)\"/><text x=\"601\" y=\"76\" text-anchor=\"middle\" fill=\"var(--ink)\" font-size=\"12\" font-family=\"inherit\">check block</text><text x=\"601\" y=\"94\" text-anchor=\"middle\" fill=\"var(--muted)\" font-size=\"11\" font-family=\"inherit\">last, warns</text>\n<line x1=\"117\" y1=\"80\" x2=\"138\" y2=\"80\" stroke=\"var(--muted)\" stroke-width=\"2\" marker-end=\"url(#a2)\"/><line x1=\"252\" y1=\"80\" x2=\"273\" y2=\"80\" stroke=\"var(--muted)\" stroke-width=\"2\" marker-end=\"url(#a2)\"/><line x1=\"387\" y1=\"80\" x2=\"408\" y2=\"80\" stroke=\"var(--muted)\" stroke-width=\"2\" marker-end=\"url(#a2)\"/><line x1=\"522\" y1=\"80\" x2=\"543\" y2=\"80\" stroke=\"var(--muted)\" stroke-width=\"2\" marker-end=\"url(#a2)\"/>\n<text x=\"5\" y=\"30\" fill=\"var(--bad)\" font-size=\"12\" font-family=\"inherit\">red-ish: failure ERRORS and stops (first four)</text>\n<text x=\"5\" y=\"150\" fill=\"var(--warn)\" font-size=\"12\" font-family=\"inherit\">check: failure = WARNING only, run continues</text>\n<text x=\"5\" y=\"172\" fill=\"var(--muted)\" font-size=\"12\" font-family=\"inherit\">Postcondition failure does not roll back; it blocks dependents.</text>\n</svg>"
+    }
+   ],
+   "questions": [
+    {
+     "type": "single",
+     "q": "A check block assertion fails during apply. What happens?",
+     "options": [
+      "Apply stops and rolls back",
+      "A warning is shown and apply continues",
+      "Apply stops but nothing rolls back",
+      "The state is deleted"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Check blocks do not block operations."
+    },
+    {
+     "type": "single",
+     "q": "Which runs first?",
+     "options": [
+      "postcondition",
+      "check block",
+      "variable validation",
+      "output precondition"
+     ],
+     "answer": [
+      2
+     ],
+     "explain": "Variable validation runs at the start of planning."
+    },
+    {
+     "type": "tf",
+     "q": "A failed postcondition automatically reverts resource changes Terraform already made.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "It halts processing and blocks dependants but does not undo."
+    },
+    {
+     "type": "single",
+     "q": "You need a guarantee that the created instance is running, referencing the object itself. Use:",
+     "options": [
+      "precondition",
+      "postcondition with self",
+      "check with data",
+      "variable validation"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Postconditions can reference self."
+    },
+    {
+     "type": "multi",
+     "q": "Which blocks allow a precondition? (Select all that apply — choose 3)",
+     "options": [
+      "resource",
+      "data",
+      "output",
+      "variable",
+      "check"
+     ],
+     "answer": [
+      0,
+      1,
+      2
+     ],
+     "explain": "Variables use validation; checks use assert."
+    }
+   ],
+   "flashcards": [
+    {
+     "front": "Which custom condition is non-blocking?",
+     "back": "check block (assert) - warning only."
+    },
+    {
+     "front": "Order of evaluation",
+     "back": "variable validation -> precondition -> action -> postcondition -> check."
+    },
+    {
+     "front": "Versions",
+     "back": "validation 0.13+, precondition/postcondition 1.2+, check 1.5+."
+    },
+    {
+     "front": "Postcondition semantics",
+     "back": "After apply/read; self allowed; failure blocks dependants, no rollback."
+    },
+    {
+     "front": "Scoped data source",
+     "back": "data block inside a check, only visible to its assertions."
+    },
+    {
+     "front": "Continuous validation",
+     "back": "HCP Terraform health checks re-run checks/conditions regularly."
+    }
+   ],
+   "gaps": "The validate page does not say which objects a variable validation condition may reference; one phrase in concept hedges this. Tutorial pages (checks, custom-conditions) not separately fetched."
+  },
+  {
+   "id": "4h",
+   "title": "Understand best practices for managing sensitive data, including secrets management with Vault",
+   "new": true,
+   "docs": [
+    {
+     "title": "Manage sensitive data (v1.12.x)",
+     "url": "https://developer.hashicorp.com/terraform/language/v1.12.x/manage-sensitive-data"
+    },
+    {
+     "title": "Vault provider (Registry)",
+     "url": "https://registry.terraform.io/providers/hashicorp/vault/latest/docs"
+    },
+    {
+     "title": "Tutorial: RDS upgrade (write-only/ephemeral example)",
+     "url": "https://developer.hashicorp.com/terraform/tutorials/aws/rds-upgrade"
+    },
+    {
+     "title": "Tutorial: Sensitive values in state",
+     "url": "https://developer.hashicorp.com/terraform/tutorials/configuration-language/sensitive-variables#sensitive-values-in-state"
+    },
+    {
+     "title": "Tutorial: Vault dynamic AWS credentials",
+     "url": "https://developer.hashicorp.com/terraform/tutorials/secrets/secrets-vault"
+    }
+   ],
+   "concept": "<p>Terraform secrets (cloud keys, tokens, DB passwords) can leak through <strong>config files, CLI output, plan files, and state</strong>. The toolbox, from weakest to strongest guarantee:</p>\n<table><thead><tr><th>Technique</th><th>Since</th><th>Hides from CLI/UI</th><th>Kept out of state/plan</th></tr></thead><tbody>\n<tr><td><code>sensitive = true</code> (variable/output; provider-marked attrs)</td><td>0.14/0.15 era (docs say 0.15+)</td><td>yes</td><td><strong>NO - plaintext in state and plan</strong></td></tr>\n<tr><td><code>ephemeral = true</code> variable / child-module output</td><td><strong>1.10</strong></td><td>no (add sensitive too)</td><td>yes</td></tr>\n<tr><td><code>ephemeral</code> resource block</td><td><strong>1.10</strong> (ephemeral values)</td><td>-</td><td>yes</td></tr>\n<tr><td>Write-only argument (<code>*_wo</code>)</td><td><strong>1.11</strong></td><td>-</td><td>yes (value discarded after use)</td></tr>\n<tr><td><code>sensitive</code> + <code>ephemeral</code> together</td><td>1.10</td><td>yes</td><td>yes</td></tr></tbody></table>\n<h4>1. Sensitive: display-only protection</h4>\n<ul><li>Redacts as <code>(sensitive value)</code> in plan/apply, HCP UI. Any expression referencing a sensitive value is sensitive too; an output that uses one <strong>must</strong> be marked sensitive.</li>\n<li>Values <strong>are stored in plaintext in state and plan files</strong> (Terraform needs them to detect changes). <code>terraform output -json/-raw</code> prints them in clear. Local state is a plaintext file: keep it out of Git.</li></ul>\n<h4>2. Ephemeral values (1.10+)</h4>\n<p>Exist only during a run; omitted from state and plan. Three entry points: <code>ephemeral = true</code> on a variable; <code>ephemeral = true</code> on a <strong>child module</strong> output (the root module cannot have ephemeral outputs); and the <code>ephemeral</code> block (provider-defined ephemeral resources, referenced <code>ephemeral.TYPE.NAME.ATTR</code>; open at plan/apply, closed after use, never persisted). They can be referenced <strong>only</strong> in: <code>locals</code>, ephemeral variables, ephemeral child outputs, write-only arguments, <code>ephemeral</code> blocks, <code>provider</code> configuration, <code>provisioner</code>/<code>connection</code> blocks. Anything derived from one is ephemeral. They support <code>count/for_each/depends_on/lifecycle</code> conditions.</p>\n<h4>3. Write-only arguments (1.11+)</h4>\n<p>Provider-defined resource arguments (names usually end <code>_wo</code>) that receive a value during the operation and are <strong>never stored</strong>. Because Terraform cannot detect changes to them, a companion <code>*_wo_version</code> argument is incremented to trigger an update. They can accept ephemeral values. If you must keep a generated secret, write it to a secrets manager resource.</p>\n<h4>4. Protect state when secrets do land there</h4>\n<ul><li>Use <strong>remote state</strong>, <strong>encrypted at rest</strong> (HCP Terraform encrypts state, supports bring-your-own keys, TLS in transit; S3 backend <code>encrypt = true</code>; GCS customer-supplied/managed keys), <strong>restrict access</strong>, enable <strong>audit logs</strong>.</li>\n<li>Never commit <code>*.tfvars</code> with secrets or <code>terraform.tfstate</code> to version control (<code>.gitignore</code>).</li>\n<li>Passing secrets: <code>TF_VAR_name</code> env var (lingers in shell history/environment), secret <code>-var-file</code>, or <strong>HCP Terraform workspace variables</strong> (encrypted; sensitive ones are write-only: settable, never viewable).</li></ul>\n<h4>5. Secrets management with HashiCorp Vault</h4>\n<ul><li>Goal: <strong>no long-lived static credentials</strong> on developer machines or in config. Terraform's <strong>Vault provider</strong> reads secrets and can request <em>dynamic, short-lived credentials</em> at run time.</li>\n<li>Tutorial pattern: Vault admin mounts the <strong>AWS secrets engine</strong> and a role (permissions, TTL); the Terraform operator uses data source <code>vault_aws_access_credentials</code> to get temporary keys and feeds them to the <code>aws</code> provider. Vault creates a temporary IAM user per run and revokes at lease expiry (tutorial TTL: 120 s). Removing a permission from the role makes the next plan fail with 403 - central access control.</li>\n<li>Trade-off: apply longer than TTL fails; longer TTL widens the exposure window.</li>\n<li>Caveat: data sources and resources from the Vault provider store what they read <strong>in state</strong> unless an ephemeral equivalent is used (1.10+) - so state security still matters.</li>\n<li><strong>Dynamic provider credentials in HCP Terraform</strong> (workload identity/OIDC-style trust with the cloud or Vault) avoid storing static keys in workspace variables at all.</li></ul>\n<div class=\"callout warn\"><strong>Trap:</strong> \"sensitive = true protects the secret\" is false for storage. It is cosmetic. Only ephemeral values / write-only args keep secrets out of state; encryption + access control protect what remains.</div>",
+   "terms": [
+    {
+     "term": "sensitive",
+     "def": "Argument redacting display; value remains in state/plan."
+    },
+    {
+     "term": "ephemeral value",
+     "def": "Value that exists only during a run; never written to state/plan (1.10+)."
+    },
+    {
+     "term": "ephemeral resource",
+     "def": "Provider-defined resource opened/closed per run; block ephemeral TYPE NAME."
+    },
+    {
+     "term": "write-only argument",
+     "def": "Resource argument (_wo) that receives a value but never stores it (1.11+)."
+    },
+    {
+     "term": "_wo_version",
+     "def": "Companion argument bumped to trigger an update of a write-only value."
+    },
+    {
+     "term": "dynamic credentials",
+     "def": "Short-lived credentials generated per run (Vault secrets engine / HCP dynamic provider credentials)."
+    },
+    {
+     "term": "Vault provider",
+     "def": "hashicorp/vault; reads secrets and generates dynamic credentials."
+    },
+    {
+     "term": "state encryption at rest",
+     "def": "Protect stored state: HCP Terraform, S3 encrypt, GCS keys."
+    }
+   ],
+   "syntax": "<pre><code class=\"lang-hcl\"># 1) sensitive only: redacted in CLI, STILL in state\nvariable \"db_password\" {\n  type      = string\n  sensitive = true\n}\n\n# 2) ephemeral variable + sensitive (1.10+): not in state/plan\nvariable \"api_token\" {\n  type      = string\n  sensitive = true\n  ephemeral = true\n}\nprovider \"example\" { api_token = var.api_token }\n\n# 3) ephemeral resource -> write-only argument (1.10 / 1.11)\nephemeral \"random_password\" \"db\" {\n  length = 16\n}\nresource \"aws_db_instance\" \"main\" {\n  instance_class      = \"db.t3.micro\"\n  allocated_storage   = 20\n  engine              = \"postgres\"\n  username            = \"admin\"\n  skip_final_snapshot = true\n  password_wo         = ephemeral.random_password.db.result\n  password_wo_version = 1          # bump to change the password\n}\n\n# child-module ephemeral output (root module cannot)\noutput \"token\" {\n  value     = ephemeral.auth_provider.main.token\n  ephemeral = true\n  sensitive = true\n}\n\n# 4) Vault dynamic AWS credentials\ndata \"vault_aws_access_credentials\" \"creds\" {\n  backend = \"aws\"\n  role    = \"terraform\"\n}\nprovider \"aws\" {\n  access_key = data.vault_aws_access_credentials.creds.access_key\n  secret_key = data.vault_aws_access_credentials.creds.secret_key\n}</code></pre><pre><code class=\"lang-sh\">terraform output -raw db_password      # prints secret in clear\nexport TF_VAR_db_password='...'\nterraform apply -var-file=secret.tfvars</code></pre>",
+   "commands": [
+    {
+     "cmd": "terraform output -raw NAME",
+     "desc": "Prints even sensitive values unredacted."
+    },
+    {
+     "cmd": "terraform state show aws_db_instance.main",
+     "desc": "Shows attributes; reveals non-ephemeral secrets stored in state."
+    },
+    {
+     "cmd": "terraform apply -var-file=secret.tfvars",
+     "desc": "Pass secrets from an untracked file."
+    },
+    {
+     "cmd": "export TF_VAR_db_password=...",
+     "desc": "Set a sensitive variable via environment (lingers in env/history)."
+    }
+   ],
+   "tips": [
+    "<strong>Sensitive values ARE stored in state</strong> (plaintext) and plan files. This is the #1 trap.",
+    "Versions: <strong>ephemeral = 1.10</strong>; <strong>write-only arguments = 1.11</strong>; sensitive = 0.15+ (per docs).",
+    "Ephemeral outputs only in <strong>child modules</strong>, not root.",
+    "Ephemeral values can't feed ordinary resource arguments - only write-only args, provider/provisioner config, locals, ephemeral blocks/vars/outputs.",
+    "Write-only arguments: bump <code>_wo_version</code> to push a change; Terraform cannot diff them.",
+    "State best practice: remote + encrypted at rest + access control + audit logs; never commit state/tfvars.",
+    "Vault gives <strong>dynamic, short-lived credentials</strong>; the Vault provider reads secrets (they can land in state unless read with ephemeral resources).",
+    "HCP workspace variables marked sensitive are write-only (not viewable via UI/API).",
+    "Never hard-code secrets in <code>.tf</code> files; they end up in version control and state."
+   ],
+   "tables": [
+    {
+     "caption": "sensitive vs ephemeral vs write-only",
+     "headers": [
+      "",
+      "sensitive",
+      "ephemeral",
+      "write-only argument"
+     ],
+     "rows": [
+      [
+       "Hides from CLI",
+       "yes",
+       "no (combine with sensitive)",
+       "n/a"
+      ],
+      [
+       "In state/plan",
+       "YES",
+       "no",
+       "no (only _wo_version)"
+      ],
+      [
+       "Introduced",
+       "0.15+",
+       "1.10",
+       "1.11"
+      ],
+      [
+       "Where",
+       "variable, output, provider attr",
+       "variable, child output, ephemeral block",
+       "managed resource args (provider-defined)"
+      ],
+      [
+       "Use for",
+       "display redaction",
+       "run-time secrets",
+       "pass secret to resource without storing"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "caption": "Secret flow: sensitive vs ephemeral + write-only",
+     "svg": "<svg viewBox=\"0 0 680 280\" role=\"img\" aria-label=\"Flow of ordinary versus ephemeral values into state and plan files\">\n<defs><marker id=\"a3\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0 0L10 5L0 10z\" fill=\"var(--muted)\"/></marker></defs>\n<text x=\"10\" y=\"22\" fill=\"var(--ink)\" font-size=\"13\" font-family=\"inherit\" font-weight=\"bold\">A. Normal / sensitive value</text>\n<rect x=\"10\" y=\"34\" width=\"120\" height=\"44\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--line)\"/><text x=\"70\" y=\"61\" text-anchor=\"middle\" fill=\"var(--ink)\" font-size=\"12\" font-family=\"inherit\">var (sensitive)</text>\n<rect x=\"200\" y=\"34\" width=\"130\" height=\"44\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--line)\"/><text x=\"265\" y=\"61\" text-anchor=\"middle\" fill=\"var(--ink)\" font-size=\"12\" font-family=\"inherit\">resource arg</text>\n<rect x=\"400\" y=\"34\" width=\"130\" height=\"44\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--bad)\"/><text x=\"465\" y=\"54\" text-anchor=\"middle\" fill=\"var(--ink)\" font-size=\"12\" font-family=\"inherit\">state + plan file</text><text x=\"465\" y=\"70\" text-anchor=\"middle\" fill=\"var(--bad)\" font-size=\"11\" font-family=\"inherit\">PLAINTEXT secret</text>\n<line x1=\"130\" y1=\"56\" x2=\"198\" y2=\"56\" stroke=\"var(--muted)\" stroke-width=\"2\" marker-end=\"url(#a3)\"/><line x1=\"330\" y1=\"56\" x2=\"398\" y2=\"56\" stroke=\"var(--muted)\" stroke-width=\"2\" marker-end=\"url(#a3)\"/>\n<text x=\"545\" y=\"52\" fill=\"var(--muted)\" font-size=\"11\" font-family=\"inherit\">CLI shows</text><text x=\"545\" y=\"68\" fill=\"var(--muted)\" font-size=\"11\" font-family=\"inherit\">(sensitive value)</text>\n<text x=\"10\" y=\"122\" fill=\"var(--ink)\" font-size=\"13\" font-family=\"inherit\" font-weight=\"bold\">B. Ephemeral value (1.10+) into write-only argument (1.11+)</text>\n<rect x=\"10\" y=\"136\" width=\"130\" height=\"44\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--accent)\"/><text x=\"75\" y=\"156\" text-anchor=\"middle\" fill=\"var(--ink)\" font-size=\"12\" font-family=\"inherit\">ephemeral</text><text x=\"75\" y=\"171\" text-anchor=\"middle\" fill=\"var(--ink)\" font-size=\"11\" font-family=\"inherit\">resource / var</text>\n<rect x=\"200\" y=\"136\" width=\"130\" height=\"44\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--accent)\"/><text x=\"265\" y=\"156\" text-anchor=\"middle\" fill=\"var(--ink)\" font-size=\"12\" font-family=\"inherit\">write-only arg</text><text x=\"265\" y=\"171\" text-anchor=\"middle\" fill=\"var(--ink)\" font-size=\"11\" font-family=\"inherit\">password_wo</text>\n<rect x=\"400\" y=\"136\" width=\"130\" height=\"44\" rx=\"8\" fill=\"var(--surface)\" stroke=\"var(--ok)\"/><text x=\"465\" y=\"156\" text-anchor=\"middle\" fill=\"var(--ink)\" font-size=\"12\" font-family=\"inherit\">state + plan file</text><text x=\"465\" y=\"171\" text-anchor=\"middle\" fill=\"var(--ok)\" font-size=\"11\" font-family=\"inherit\">value NOT stored</text>\n<line x1=\"140\" y1=\"158\" x2=\"198\" y2=\"158\" stroke=\"var(--muted)\" stroke-width=\"2\" marker-end=\"url(#a3)\"/><line x1=\"330\" y1=\"158\" x2=\"398\" y2=\"158\" stroke=\"var(--muted)\" stroke-width=\"2\" stroke-dasharray=\"6 4\" marker-end=\"url(#a3)\"/>\n<text x=\"540\" y=\"152\" fill=\"var(--muted)\" font-size=\"11\" font-family=\"inherit\">dashed = value dropped;</text><text x=\"540\" y=\"168\" fill=\"var(--muted)\" font-size=\"11\" font-family=\"inherit\">only _wo_version stored</text>\n<text x=\"10\" y=\"222\" fill=\"var(--ink)\" font-size=\"12\" font-family=\"inherit\">Allowed consumers of ephemeral values: locals, ephemeral vars/child outputs,</text>\n<text x=\"10\" y=\"240\" fill=\"var(--ink)\" font-size=\"12\" font-family=\"inherit\">write-only args, ephemeral blocks, provider config, provisioner/connection.</text>\n<text x=\"10\" y=\"262\" fill=\"var(--bad)\" font-size=\"12\" font-family=\"inherit\">A normal resource argument CANNOT take an ephemeral value.</text>\n</svg>"
+    }
+   ],
+   "questions": [
+    {
+     "type": "single",
+     "q": "A variable is declared with sensitive = true. Where can its value still be read in plaintext?",
+     "options": [
+      "Plan output on the terminal",
+      "The state file",
+      "terraform fmt output",
+      "Nowhere"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Sensitive redacts display only; state and plan files hold the value."
+    },
+    {
+     "type": "single",
+     "q": "Which Terraform version introduced write-only arguments?",
+     "options": [
+      "0.15",
+      "1.10",
+      "1.11",
+      "1.12"
+     ],
+     "answer": [
+      2
+     ],
+     "explain": "Ephemeral values arrived in 1.10; write-only arguments in 1.11."
+    },
+    {
+     "type": "tf",
+     "q": "The root module may declare an output with ephemeral = true.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Only child module outputs can be ephemeral."
+    },
+    {
+     "type": "multi",
+     "q": "Which can reference an ephemeral value? (Select all that apply — choose 4)",
+     "options": [
+      "provider configuration",
+      "write-only resource argument",
+      "locals",
+      "ephemeral block",
+      "a normal resource argument"
+     ],
+     "answer": [
+      0,
+      1,
+      2,
+      3
+     ],
+     "explain": "Ordinary managed resource arguments cannot take ephemeral values."
+    },
+    {
+     "type": "single",
+     "q": "How do you make Terraform update a write-only argument's value?",
+     "options": [
+      "Change the value; Terraform detects it",
+      "Increment the companion _wo_version argument",
+      "Run terraform refresh",
+      "Mark as sensitive"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Terraform cannot detect changes to write-only values."
+    }
+   ],
+   "flashcards": [
+    {
+     "front": "sensitive = true protects state?",
+     "back": "No. Redacts CLI/UI only; value is in state and plan."
+    },
+    {
+     "front": "Ephemeral values: version and effect",
+     "back": "1.10+; never written to state or plan; limited reference contexts."
+    },
+    {
+     "front": "Write-only arguments",
+     "back": "1.11+; *_wo args not stored; bump *_wo_version to update."
+    },
+    {
+     "front": "Where is ephemeral output allowed?",
+     "back": "Child module outputs only."
+    },
+    {
+     "front": "Vault + Terraform",
+     "back": "Vault provider reads secrets / issues short-lived dynamic credentials (e.g. AWS secrets engine)."
+    },
+    {
+     "front": "State protection checklist",
+     "back": "Remote backend, encryption at rest, access control, audit logs, never in Git."
+    }
+   ],
+   "gaps": "Vault provider registry page fetch returned only a header/summary (no body), so Vault specifics come from the secrets-vault tutorial (vault_aws_access_credentials, AWS secrets engine); ephemeral Vault resources not verified. The RDS upgrade tutorial and the HCP dynamic provider credentials docs were not fetched, so the dynamic-credentials-in-HCP line is general and not doc-verified. The manage-sensitive-data page states sensitive as 0.15+ and does not itself discuss Vault."
+  }
+ ]
+}

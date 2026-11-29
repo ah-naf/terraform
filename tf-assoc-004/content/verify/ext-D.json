@@ -1,0 +1,144 @@
+[
+ {
+  "type": "replace",
+  "file": "content/ext/04b-ext.json",
+  "sub": "4e",
+  "old": "provider::NAME::FUNC (1.8+), ephemeralasnull (1.10+), issensitive (1.8+)",
+  "new": "provider::terraform::encode_tfvars decode_tfvars encode_expr (built-in provider functions); provider-defined functions use provider::NAME::FUNC (1.8+)",
+  "reason": "ephemeralasnull and issensitive are listed under Type Conversion, not Terraform-specific",
+  "source": "https://developer.hashicorp.com/terraform/language/functions",
+  "confidence": "high"
+ },
+ {
+  "type": "replace",
+  "file": "content/ext/04b-ext.json",
+  "sub": "4e",
+  "old": "can nonsensitive sensitive tobool tolist tomap tonumber toset tostring try type",
+  "new": "can ephemeralasnull (1.10+) issensitive nonsensitive sensitive tobool tolist tomap tonumber toset tostring try type",
+  "reason": "omitted ephemeralasnull and issensitive from Type Conversion",
+  "source": "https://developer.hashicorp.com/terraform/language/functions",
+  "confidence": "medium"
+ },
+ {
+  "type": "replace",
+  "file": "content/ext/04b-ext.json",
+  "sub": "4e",
+  "old": "filebase64sha256 filemd5",
+  "new": "filebase64sha256 filebase64sha512 filemd5",
+  "reason": "omitted function",
+  "source": "https://developer.hashicorp.com/terraform/language/functions",
+  "confidence": "high"
+ },
+ {
+  "type": "replace",
+  "file": "content/ext/04b-ext.json",
+  "sub": "4e",
+  "old": "Map/object input iterated in lexical key order; set order is not guaranteed stable meaning",
+  "new": "Map/object input iterated in lexical key order; set of strings in lexical value order; sets of other types have arbitrary order that may change",
+  "reason": "imprecise/garbled set ordering",
+  "source": "https://developer.hashicorp.com/terraform/language/v1.12.x/expressions/for",
+  "confidence": "high"
+ },
+ {
+  "type": "replace",
+  "file": "content/ext/04b-ext.json",
+  "sub": "4e",
+  "old": "Valid on resource, data, module, ephemeral (and provider via alias patterns not allowed)",
+  "new": "Valid on resource, data, module and ephemeral blocks; not on provider blocks",
+  "reason": "garbled text",
+  "source": "https://developer.hashicorp.com/terraform/language/v1.12.x/block/ephemeral",
+  "confidence": "medium"
+ },
+ {
+  "type": "replace",
+  "file": "content/ext/04b-ext.json",
+  "sub": "4f",
+  "old": "Config to graph; add explicit edges; parse interpolations; provider/proxy nodes; transform; walk",
+  "new": "Resource nodes from config; map provisioners; depends_on edges (step 3); orphans from state; provider nodes and edges; parse interpolations into edges (step 6); root node; split destroy/create nodes; validate no cycles; walk",
+  "reason": "no proxy-node/transform step in docs; step list differs",
+  "source": "https://developer.hashicorp.com/terraform/internals/graph",
+  "confidence": "high"
+ },
+ {
+  "type": "replace",
+  "file": "content/ext/04b-ext.json",
+  "sub": "4f",
+  "old": "<code>-draw-cycles</code>, <code>-module-depth</code> (deprecated).",
+  "new": "<code>-draw-cycles</code> (only with a real -type).",
+  "reason": "-module-depth not in 1.12 graph docs; -plan implies -type=apply",
+  "source": "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/graph",
+  "confidence": "high"
+ },
+ {
+  "type": "replace",
+  "file": "content/ext/04b-ext.json",
+  "sub": "4f",
+  "old": "default plan",
+  "new": "default: simplified resources-only graph when -type omitted",
+  "reason": "default is not plan",
+  "source": "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/graph",
+  "confidence": "high"
+ },
+ {
+  "type": "replace",
+  "file": "content/ext/04b-ext.json",
+  "sub": "4h",
+  "old": "Value ends up in state",
+  "new": "Data source: value ends up in state; ephemeral vault_kv_secret_v2 resource is not stored",
+  "reason": "Vault provider has ephemeral variants",
+  "source": "https://github.com/hashicorp/terraform-provider-vault/tree/main/website/docs/ephemeral-resources",
+  "confidence": "high"
+ },
+ {
+  "type": "replace",
+  "file": "content/ext/04b-ext.json",
+  "sub": "4h",
+  "old": "data source with backend, role",
+  "new": "data source (stored in state) or ephemeral resource (not stored); args backend, role",
+  "reason": "ephemeral vault_aws_access_credentials exists, not stored in state",
+  "source": "https://github.com/hashicorp/terraform-provider-vault/blob/main/website/docs/ephemeral-resources/aws_access_credentials.html.md",
+  "confidence": "high"
+ },
+ {
+  "type": "verified",
+  "file": "content/ext/04b-ext.json",
+  "sub": "4h",
+  "old": "Dynamic secrets short TTL; data source copies go to state (unverified detail for ephemeral variants)",
+  "new": "Dynamic secrets short TTL; data source copies go to state; ephemeral resource variants are not stored",
+  "source": "https://registry.terraform.io/providers/hashicorp/vault/latest/docs",
+  "confidence": "high"
+ },
+ {
+  "type": "verified",
+  "file": "content/ext/04b-ext.json",
+  "sub": "4h",
+  "old": "Provider creates child token by default (unverified default in this run)",
+  "new": "Provider creates child token by default (skip_child_token defaults false; env TERRAFORM_VAULT_SKIP_CHILD_TOKEN)",
+  "source": "https://registry.terraform.io/providers/hashicorp/vault/latest/docs",
+  "confidence": "high"
+ },
+ {
+  "type": "unresolved",
+  "file": "content/ext/04b-ext.json",
+  "sub": "4g",
+  "note": "Version labels pre/postcondition 1.2, check 1.5, validation 0.13 not shown on fetched 1.12 pages (check page does not state a version); believed correct"
+ },
+ {
+  "type": "unresolved",
+  "file": "content/ext/04b-ext.json",
+  "sub": "4g",
+  "note": "Variable validation row claim terraform validate can evaluate with default not confirmed"
+ },
+ {
+  "type": "unresolved",
+  "file": "content/ext/04b-ext.json",
+  "sub": "4f",
+  "note": "replace_triggered_by same-module restriction not stated; docs say only managed resources/instances/attributes, not locals/variables"
+ },
+ {
+  "type": "unresolved",
+  "file": "content/ext/04b-ext.json",
+  "sub": "4f",
+  "note": "removed block 1.7 and replace_triggered_by 1.2 not confirmed on fetched pages"
+ }
+]

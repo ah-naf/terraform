@@ -1,0 +1,1866 @@
+{
+ "subs": {
+  "1a": {
+   "breakdowns": [
+    {
+     "title": "Declarative docker example",
+     "block": 0,
+     "lang": "hcl",
+     "code": "",
+     "items": [
+      {
+       "part": "terraform {",
+       "does": "Settings block for Terraform itself (not infrastructure). Holds required_version, required_providers, backend/cloud."
+      },
+      {
+       "part": "required_providers {",
+       "does": "Declares which provider plugins this module needs. One argument per provider; the key is the module-local name."
+      },
+      {
+       "part": "docker = {",
+       "does": "Local name <code>docker</code>. Resources named <code>docker_*</code> are matched to it by their first word."
+      },
+      {
+       "part": "source  = \"kreuzwerker/docker\"",
+       "does": "Global source address <code>namespace/type</code>; hostname omitted so it defaults to registry.terraform.io. Omit it and Terraform assumes <code>hashicorp/docker</code>, which would be wrong here."
+      },
+      {
+       "part": "version = \"~&gt; 3.0\"",
+       "does": "Version constraint: any 3.x (&gt;= 3.0, &lt; 4.0). Optional, but omitting it accepts any version."
+      },
+      {
+       "part": "resource \"docker_image\" \"nginx\" {",
+       "does": "Resource block: type <code>docker_image</code> (provider is inferred from prefix), local name <code>nginx</code>. Declares the desired end state: this image should exist."
+      },
+      {
+       "part": "name = \"nginx:latest\"",
+       "does": "Argument passed to the provider; the image to pull. You state WHAT, not the pull commands (declarative)."
+      },
+      {
+       "part": "resource \"docker_container\" \"web\" {",
+       "does": "Second resource: a container named by label <code>web</code>."
+      },
+      {
+       "part": "name  = \"web\"",
+       "does": "Container name argument (not the Terraform label)."
+      },
+      {
+       "part": "image = docker_image.nginx.image_id",
+       "does": "Reference to another resource's attribute. Creates an implicit dependency: image is created first, container second. Value is unknown until the image exists."
+      },
+      {
+       "part": "# reference creates an implicit dependency",
+       "does": "HCL comment (# starts a line comment); no effect on behaviour."
+      }
+     ]
+    },
+    {
+     "title": "Core workflow commands",
+     "block": 1,
+     "lang": "sh",
+     "code": "",
+     "items": [
+      {
+       "part": "terraform init",
+       "does": "Downloads providers into .terraform/, writes .terraform.lock.hcl, initializes backend. Must run first (and after provider/backend/module changes)."
+      },
+      {
+       "part": "terraform plan",
+       "does": "Compares configuration, state and real infrastructure; shows proposed create/update/destroy. Changes nothing."
+      },
+      {
+       "part": "terraform apply",
+       "does": "Shows a plan, asks for <code>yes</code>, then executes API calls and updates state. <code>-auto-approve</code> skips the prompt."
+      }
+     ]
+    },
+    {
+     "title": "Plan summary line",
+     "block": 2,
+     "lang": "out",
+     "code": "",
+     "items": [
+      {
+       "part": "Plan: 2 to add, 0 to change, 0 to destroy.",
+       "does": "Summary of the plan: both resources are new (2 add), nothing existing is modified or destroyed. Output of <code>plan</code> (and shown before <code>apply</code> confirmation)."
+      }
+     ]
+    }
+   ],
+   "options": [
+    {
+     "title": "IaC: what it is and the concepts to know",
+     "headers": [
+      "Concept",
+      "Meaning",
+      "Variants / examples",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "Infrastructure as Code",
+       "Managing and provisioning infrastructure through machine-readable definition files instead of manual console/CLI steps",
+       "Terraform HCL, CloudFormation, Pulumi, Ansible, ARM/Bicep",
+       "Terraform is cloud-agnostic IaC using providers"
+      ],
+      [
+       "Declarative",
+       "You describe the desired end state; the tool works out the steps",
+       "Terraform, CloudFormation",
+       "Terraform is declarative"
+      ],
+      [
+       "Imperative (procedural)",
+       "You write the ordered steps/commands to execute",
+       "Shell scripts, SDK scripts, some Ansible playbooks",
+       "Not how Terraform works; order is derived from the dependency graph"
+      ],
+      [
+       "Desired state vs current state",
+       "Config = desired; state + real API = current; plan = the diff",
+       "Plan computes create / update / destroy / no-op",
+       "Drift is detected by refresh"
+      ],
+      [
+       "Idempotency",
+       "Applying the same config again changes nothing if reality already matches",
+       "Second <code>terraform apply</code> shows 'No changes'",
+       "Key advantage over imperative scripts"
+      ],
+      [
+       "Immutable vs mutable infrastructure",
+       "Replace resources vs patch in place",
+       "Terraform often destroys and recreates when an argument forces replacement",
+       "Plan shows <code>-/+</code> (replace) or <code>~</code> (update in place)"
+      ],
+      [
+       "Configuration language",
+       "HCL (HashiCorp Configuration Language); JSON syntax also accepted (<code>.tf.json</code>)",
+       "Files <code>*.tf</code>, <code>*.tf.json</code>",
+       "Human-readable, version-controlled text"
+      ],
+      [
+       "Version control",
+       "IaC files are text so they live in Git",
+       "Review, history, rollback",
+       "Enables collaboration"
+      ],
+      [
+       "Provisioning vs configuration management",
+       "Terraform provisions infrastructure; tools like Ansible configure software inside machines",
+       "Packer builds images, Terraform deploys",
+       "Terraform is not primarily a config-management tool"
+      ]
+     ]
+    },
+    {
+     "title": "Core workflow commands shown in the example",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "<code>terraform init</code>",
+       "Initialize working dir, install providers, create lock file",
+       "Run once and after changes to providers/modules/backend",
+       "Safe to rerun"
+      ],
+      [
+       "<code>terraform plan</code>",
+       "Preview changes",
+       "<code>-out=FILE</code> saves a plan",
+       "Does not modify infrastructure"
+      ],
+      [
+       "<code>terraform apply</code>",
+       "Execute changes",
+       "Prompts unless <code>-auto-approve</code> or a saved plan file is given",
+       "Updates state"
+      ],
+      [
+       "<code>terraform destroy</code>",
+       "Remove everything managed",
+       "Equivalent to <code>apply -destroy</code>",
+       "Prompts for confirmation"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "index": 0,
+     "steps": [
+      "Config (.tf) -&gt; the files you write; declares desired state (resources, providers, variables). Nothing is created by this box alone.",
+      "Arrow Config -&gt; Terraform Core -&gt; Core reads and parses the configuration, builds the dependency graph and computes the plan.",
+      "Terraform Core -&gt; State file (down arrow) -&gt; Core compares desired config with the recorded state (and refreshed reality) and writes the state after apply to map config addresses to real object IDs.",
+      "Terraform Core -&gt; Provider plugin -&gt; Core talks RPC to a separate provider process; the provider translates the resource operations into API calls.",
+      "Provider plugin -&gt; Remote API -&gt; The provider calls the real service (cloud, SaaS, on-prem) that creates/updates/destroys the actual objects.",
+      "Top caption -&gt; summarizes the comparison: desired state (config) vs recorded state, then API calls only for the difference."
+     ],
+     "legend": "Blue-outlined boxes = workflow components; green box = state storage; grey arrows = direction of data/calls."
+    }
+   ],
+   "gaps": "Official docs do not formally enumerate 'immutable vs mutable' or 'idempotency' rows as Terraform-specific terms; they are general IaC concepts included for exam context (unverified against the 1.12 intro page wording). | Unconfirmed in 1.12 docs: Immutable: intro page says 'Terraform takes an immutable approach to infrastructure'; 'idempotency' term not used there (concept only)."
+  },
+  "1b": {
+   "breakdowns": [
+    {
+     "title": "Implicit ordering and parallelism",
+     "block": 0,
+     "lang": "hcl",
+     "code": "",
+     "items": [
+      {
+       "part": "resource \"aws_vpc\" \"main\" {",
+       "does": "VPC resource, local name <code>main</code>. Root of the dependency tree; created first."
+      },
+      {
+       "part": "cidr_block = \"10.0.0.0/16\"",
+       "does": "IP range of the VPC (required argument). One-line block form is valid HCL for a single argument."
+      },
+      {
+       "part": "resource \"aws_subnet\" \"a\" {",
+       "does": "Subnet A."
+      },
+      {
+       "part": "vpc_id     = aws_vpc.main.id",
+       "does": "Reference to the VPC's id. Creates an implicit dependency edge subnet.a -&gt; vpc.main, so the VPC is created before the subnet."
+      },
+      {
+       "part": "cidr_block = \"10.0.1.0/24\"",
+       "does": "Subnet range inside the VPC range."
+      },
+      {
+       "part": "resource \"aws_subnet\" \"b\" {",
+       "does": "Subnet B; has the same dependency but no relation to subnet A."
+      },
+      {
+       "part": "# created in parallel with subnet a",
+       "does": "Because A and B only depend on the VPC, Terraform's graph walk creates them concurrently (default parallelism 10, <code>-parallelism=n</code>)."
+      }
+     ]
+    },
+    {
+     "title": "Standardization via module",
+     "block": 1,
+     "lang": "hcl",
+     "code": "",
+     "items": [
+      {
+       "part": "module \"network\" {",
+       "does": "Module call, label <code>network</code>. Reuses a packaged, tested configuration (standardization, reuse)."
+      },
+      {
+       "part": "source  = \"terraform-aws-modules/vpc/aws\"",
+       "does": "Registry module address <code>namespace/name/provider</code>. Resolved from registry.terraform.io."
+      },
+      {
+       "part": "version = \"~&gt; 5.0\"",
+       "does": "Module version constraint (registry modules only): any 5.x. Not recorded in the lock file, so use exact versions to pin precisely."
+      }
+     ]
+    }
+   ],
+   "options": [
+    {
+     "title": "Advantages of IaC / Terraform (every benefit to know)",
+     "headers": [
+      "Advantage",
+      "What it means",
+      "How Terraform delivers it",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "Automation",
+       "Provisioning without manual clicks",
+       "<code>terraform apply</code> executes all API calls",
+       "Reduces human error"
+      ],
+      [
+       "Speed and efficiency",
+       "Environments created in minutes",
+       "Parallel resource creation via the graph",
+       "Default parallelism 10"
+      ],
+      [
+       "Consistency / repeatability",
+       "Same code gives same result every time",
+       "Declarative config, idempotent applies",
+       "Avoids snowflake servers"
+      ],
+      [
+       "Version control and history",
+       "Infra changes tracked in Git",
+       "Config is text files; lock file committed",
+       "Enables review and rollback by reverting code"
+      ],
+      [
+       "Collaboration",
+       "Teams share and review infra code",
+       "Remote state, HCP Terraform, VCS workflows",
+       "State locking prevents concurrent writes"
+      ],
+      [
+       "Documentation / self-describing",
+       "Code documents the infrastructure",
+       "Readable HCL",
+       "Config is the source of truth"
+      ],
+      [
+       "Reusability / standardization",
+       "Common patterns packaged",
+       "Modules, public/private registry",
+       "Version modules"
+      ],
+      [
+       "Predictability (plan before apply)",
+       "Preview exactly what will change",
+       "<code>terraform plan</code>, saved plans",
+       "Plan is the review step"
+      ],
+      [
+       "Dependency management",
+       "Correct ordering automatically",
+       "Resource graph from references; <code>depends_on</code> for hidden deps",
+       "Implicit vs explicit dependencies"
+      ],
+      [
+       "Cost reduction / lifecycle",
+       "Easy teardown of temp environments",
+       "<code>terraform destroy</code>",
+       "Cleans only what Terraform manages"
+      ],
+      [
+       "Drift detection / reconciliation",
+       "Notice real-world changes",
+       "Refresh during plan, <code>-refresh-only</code>",
+       "Apply restores desired state"
+      ],
+      [
+       "Policy and security (governance)",
+       "Enforce rules before provisioning",
+       "Sentinel/OPA, custom conditions in HCP Terraform",
+       "HCP feature, covered in objective 8"
+      ],
+      [
+       "Multi-cloud/service coverage",
+       "Same workflow for many platforms",
+       "Providers",
+       "See 1c"
+      ]
+     ]
+    },
+    {
+     "title": "Workflow pieces in the diagram and example",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "Write",
+       "Author configuration",
+       "<code>.tf</code> files, modules",
+       "Version-controlled"
+      ],
+      [
+       "Plan",
+       "Preview diff",
+       "<code>terraform plan</code>",
+       "No changes made"
+      ],
+      [
+       "Apply",
+       "Execute in dependency order",
+       "<code>terraform apply</code>",
+       "Prompts for approval"
+      ],
+      [
+       "Implicit dependency",
+       "Created by an attribute reference",
+       "<code>aws_vpc.main.id</code>",
+       "Preferred over depends_on"
+      ],
+      [
+       "Explicit dependency",
+       "Forced ordering",
+       "<code>depends_on = [...]</code>",
+       "Use only when the dependency is not visible through a reference"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "index": 0,
+     "steps": [
+      "Write -&gt; you define resources in configuration files (the desired state); label under box: 'define resources'.",
+      "Arrow Write -&gt; Plan -&gt; the written config is handed to Terraform to compare against state.",
+      "Plan -&gt; a preview diff of what will be created/changed/destroyed; nothing is changed yet (label: 'preview diff').",
+      "Arrow Plan -&gt; Apply -&gt; after review/approval the plan is executed.",
+      "Apply -&gt; executes API calls in dependency order, parallel where possible (label: 'execute in order'), then updates state. Loop: change the code and repeat."
+     ],
+     "legend": ""
+    }
+   ],
+   "gaps": "The list of advantages is assembled from intro 'Why Terraform' and general IaC practice; HashiCorp does not publish a single fixed list of benefits."
+  },
+  "1c": {
+   "breakdowns": [
+    {
+     "title": "AWS + Azure in one configuration",
+     "block": 0,
+     "lang": "hcl",
+     "code": "",
+     "items": [
+      {
+       "part": "required_providers {",
+       "does": "Declares both provider plugins in one module; Terraform installs both on init."
+      },
+      {
+       "part": "aws     = { source = \"hashicorp/aws\",     version = \"~&gt; 5.0\" }",
+       "does": "Local name aws -&gt; registry.terraform.io/hashicorp/aws, any 5.x. Single-line object form is valid."
+      },
+      {
+       "part": "azurerm = { source = \"hashicorp/azurerm\", version = \"~&gt; 4.0\" }",
+       "does": "Azure Resource Manager provider, any 4.x. Local name <code>azurerm</code> matches resource prefix <code>azurerm_</code>."
+      },
+      {
+       "part": "provider \"aws\"     { region = \"us-east-1\" }",
+       "does": "Configures the default AWS provider: all aws_* resources use this region. Credentials come from env vars/profile, not shown."
+      },
+      {
+       "part": "provider \"azurerm\" { features {} }",
+       "does": "Configures Azure. <code>features {}</code> is a REQUIRED (possibly empty) block in azurerm; omitting it is an error. Auth via az CLI/env."
+      },
+      {
+       "part": "resource \"aws_instance\" \"app\" {",
+       "does": "EC2 instance in AWS."
+      },
+      {
+       "part": "ami           = \"ami-12345678\"",
+       "does": "Image ID (region specific). Placeholder value."
+      },
+      {
+       "part": "instance_type = \"t3.micro\"",
+       "does": "Instance size."
+      },
+      {
+       "part": "resource \"azurerm_dns_a_record\" \"app\" {",
+       "does": "DNS A record in Azure DNS, a different cloud."
+      },
+      {
+       "part": "name                = \"app\"",
+       "does": "Record name (host part)."
+      },
+      {
+       "part": "zone_name           = \"example.com\"",
+       "does": "Existing DNS zone."
+      },
+      {
+       "part": "resource_group_name = \"rg-dns\"",
+       "does": "Resource group that holds the zone (required by azurerm)."
+      },
+      {
+       "part": "ttl                 = 300",
+       "does": "Cache time in seconds."
+      },
+      {
+       "part": "records             = [aws_instance.app.public_ip]",
+       "does": "Cross-cloud reference: AWS attribute feeds Azure resource. Terraform orders AWS instance first, then DNS. Shows the single workflow/graph spanning clouds."
+      }
+     ]
+    }
+   ],
+   "options": [
+    {
+     "title": "How Terraform handles multi-cloud, hybrid, service-agnostic",
+     "headers": [
+      "Mechanism",
+      "What it does",
+      "Example",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "Providers",
+       "Plugins that translate resource config into API calls for one platform",
+       "aws, azurerm, google, kubernetes, vsphere, github",
+       "Terraform core is platform-agnostic; providers add platform knowledge"
+      ],
+      [
+       "Multi-cloud",
+       "Manage resources on several clouds from one configuration and one workflow",
+       "AWS + Azure + GCP in one root module",
+       "One language, one workflow; resources are still cloud-specific, not portable"
+      ],
+      [
+       "Hybrid cloud",
+       "Same workflow for public cloud and on-prem",
+       "vSphere, OpenStack, Kubernetes providers",
+       "Same write/plan/apply"
+      ],
+      [
+       "Service-agnostic (any API)",
+       "Any service with an API can have a provider: SaaS, DNS, monitoring, VCS",
+       "github, datadog, cloudflare, PagerDuty",
+       "Not limited to compute"
+      ],
+      [
+       "Terraform Registry",
+       "Public registry of providers and modules",
+       "registry.terraform.io",
+       "Providers also tiered: official, partner, community"
+      ],
+      [
+       "Modules",
+       "Reusable configuration packages that can wrap multi-cloud patterns",
+       "<code>module</code> block",
+       "Registry or local/Git sources"
+      ],
+      [
+       "Cross-provider references",
+       "One resource's output feeds another provider's resource",
+       "Example above",
+       "Graph spans providers"
+      ],
+      [
+       "Single workflow",
+       "Same CLI steps regardless of platform",
+       "init, plan, apply",
+       "Skills transfer between clouds"
+      ],
+      [
+       "Multiple provider configurations",
+       "Same provider several times via <code>alias</code>",
+       "<code>provider = aws.west</code>",
+       "See 2c"
+      ],
+      [
+       "Shared state / HCP Terraform",
+       "Central state and runs across teams and clouds",
+       "Remote backend or HCP Terraform",
+       "Collaboration across environments"
+      ]
+     ]
+    },
+    {
+     "title": "Provider tiers on the Registry",
+     "headers": [
+      "Tier",
+      "Maintained by",
+      "Notes",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "Official",
+       "HashiCorp",
+       "Namespace <code>hashicorp</code>",
+       "e.g. hashicorp/aws"
+      ],
+      [
+       "Partner",
+       "Technology partner under HashiCorp partner program",
+       "Verified badge",
+       "e.g. mongodb/mongodbatlas"
+      ],
+      [
+       "Community",
+       "Individuals/others",
+       "Unverified",
+       "Review before use"
+      ],
+      [
+       "Archived",
+       "No longer maintained",
+       "Listed for history",
+       "(unverified for 1.12 docs wording)"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "index": 0,
+     "steps": [
+      "Center box 'One Terraform workflow (write/plan/apply)' -&gt; the single Terraform core process, graph and state used for everything.",
+      "Left boxes AWS / Azure / GCP provider -&gt; public cloud provider plugins, each translating resources for its cloud (multi-cloud).",
+      "Right boxes Kubernetes / On-prem (vSphere) / SaaS -&gt; container platform, private datacenter (hybrid cloud) and SaaS APIs (service-agnostic).",
+      "Arrows -&gt; Terraform core drives each provider via RPC; providers call their platform's API. Arrow direction shows the workflow reaching out to each platform."
+     ],
+     "legend": "All boxes blue outline; arrows grey."
+    }
+   ],
+   "gaps": "Tier list wording (including 'Archived') taken from Registry docs from memory; not fetched for 1.12. | Unconfirmed in 1.12 docs: Provider tier 'Archived' row not confirmed: providers/requirements page has no tier info; registry docs not fetched."
+  },
+  "2a": {
+   "breakdowns": [
+    {
+     "title": "terraform and required_providers block",
+     "block": 0,
+     "lang": "hcl",
+     "code": "",
+     "items": [
+      {
+       "part": "terraform {",
+       "does": "Block for Terraform behaviour settings."
+      },
+      {
+       "part": "required_version = \"&gt;= 1.12.0\"",
+       "does": "Constrains the Terraform CLI version that may run this configuration; error if the running CLI doesn't match. Separate from provider versions."
+      },
+      {
+       "part": "required_providers {",
+       "does": "One argument per provider needed."
+      },
+      {
+       "part": "random = {",
+       "does": "Local name <code>random</code>."
+      },
+      {
+       "part": "source  = \"hashicorp/random\"",
+       "does": "Source address <code>[hostname/]namespace/type</code>; shorthand for registry.terraform.io/hashicorp/random."
+      },
+      {
+       "part": "version = \"~&gt; 3.6\"",
+       "does": "Pessimistic constraint: &gt;= 3.6.0 and &lt; 4.0.0 (rightmost component may increase: minor/patch float)."
+      },
+      {
+       "part": "local = {",
+       "does": "Local name <code>local</code>."
+      },
+      {
+       "part": "version = \"&gt;= 2.4, &lt; 3.0\"",
+       "does": "Multiple conditions separated by a comma are ANDed: at least 2.4 and below 3.0."
+      },
+      {
+       "part": "resource \"random_pet\" \"name\" {}",
+       "does": "Empty resource body is valid; random_pet prefix selects the <code>random</code> provider."
+      }
+     ]
+    },
+    {
+     "title": "Lock file entry",
+     "block": 1,
+     "lang": "hcl",
+     "code": "",
+     "items": [
+      {
+       "part": "provider \"registry.terraform.io/hashicorp/random\" {",
+       "does": "Lock entry keyed by the fully-qualified source address (always with hostname)."
+      },
+      {
+       "part": "version     = \"3.6.3\"",
+       "does": "The exact version selected. On later <code>init</code> this exact version is reused even if newer ones exist."
+      },
+      {
+       "part": "constraints = \"~&gt; 3.6\"",
+       "does": "Constraints that were in effect when selected; informational record, not used to decide installs."
+      },
+      {
+       "part": "hashes = [",
+       "does": "Checksums considered valid for this version across platforms; any installed package must match one."
+      },
+      {
+       "part": "\"h1:...\"",
+       "does": "h1 = hash scheme 1: SHA256 of package contents; current preferred scheme."
+      },
+      {
+       "part": "\"zh:...\"",
+       "does": "zh = zip hash: legacy SHA256 of the official zip from the registry."
+      }
+     ]
+    },
+    {
+     "title": "Install/upgrade commands",
+     "block": 2,
+     "lang": "sh",
+     "code": "",
+     "items": [
+      {
+       "part": "terraform init",
+       "does": "Installs providers matching constraints (or locked versions) and creates/updates the lock file."
+      },
+      {
+       "part": "terraform init -upgrade",
+       "does": "Ignores locked versions; installs newest matching the constraints and updates the lock file."
+      },
+      {
+       "part": "terraform providers lock -platform=linux_amd64 -platform=darwin_arm64 -platform=windows_amd64",
+       "does": "Pre-records checksums (zh and h1) for other platforms without installing them; use when teammates/CI use different OS/arch. Repeat <code>-platform</code> per target."
+      },
+      {
+       "part": "terraform providers",
+       "does": "Tree of providers required by config and state."
+      },
+      {
+       "part": "terraform version",
+       "does": "Prints Terraform version and the installed provider versions (also <code>terraform -version</code>)."
+      }
+     ]
+    },
+    {
+     "title": "Version output",
+     "block": 3,
+     "lang": "out",
+     "code": "",
+     "items": [
+      {
+       "part": "Terraform v1.12.2",
+       "does": "CLI version."
+      },
+      {
+       "part": "+ provider registry.terraform.io/hashicorp/random v3.6.3",
+       "does": "Installed provider and its exact version (full source address)."
+      }
+     ]
+    }
+   ],
+   "options": [
+    {
+     "title": "required_providers arguments",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "<code>source</code>",
+       "Global address of the provider",
+       "<code>[hostname/]namespace/type</code>; hostname defaults <code>registry.terraform.io</code>; if omitted: <code>hashicorp/&lt;local name&gt;</code>",
+       "Needed for non-HashiCorp providers"
+      ],
+      [
+       "<code>version</code>",
+       "Version constraint",
+       "Optional; omitted = any version accepted",
+       "Recommended on every provider"
+      ],
+      [
+       "<code>configuration_aliases</code>",
+       "Declares extra provider configurations a child module expects",
+       "List like <code>[aws.replica]</code>",
+       "Used in modules (see 2c)"
+      ],
+      [
+       "Key (local name)",
+       "Module-local identifier",
+       "Unique per module; normally equals the type",
+       "Resource prefix selects provider by first word"
+      ]
+     ]
+    },
+    {
+     "title": "Source address parts",
+     "headers": [
+      "Part",
+      "Meaning",
+      "Default",
+      "Example"
+     ],
+     "rows": [
+      [
+       "HOSTNAME",
+       "Registry host (optional)",
+       "<code>registry.terraform.io</code>",
+       "<code>app.terraform.io</code> for private registry"
+      ],
+      [
+       "NAMESPACE",
+       "Publishing organization",
+       "none",
+       "<code>hashicorp</code>, <code>kreuzwerker</code>"
+      ],
+      [
+       "TYPE",
+       "Platform/system name",
+       "none",
+       "<code>aws</code>, <code>docker</code>"
+      ],
+      [
+       "Built-in",
+       "<code>terraform.io/builtin/terraform</code>",
+       "Provides terraform_remote_state; never declare",
+       "Do not require <code>hashicorp/terraform</code>"
+      ]
+     ]
+    },
+    {
+     "title": "Version constraint operators",
+     "headers": [
+      "Operator",
+      "Meaning",
+      "Example",
+      "Matches"
+     ],
+     "rows": [
+      [
+       "<code>=</code> (or none)",
+       "Exactly this version",
+       "<code>= 3.6.3</code>",
+       "3.6.3 only"
+      ],
+      [
+       "<code>!=</code>",
+       "Excludes one version",
+       "<code>!= 3.6.1</code>",
+       "anything except 3.6.1"
+      ],
+      [
+       "<code>&gt;</code>",
+       "Greater than",
+       "<code>&gt; 3.6</code>",
+       "3.6.1, 4.0 ..."
+      ],
+      [
+       "<code>&gt;=</code>",
+       "Greater than or equal",
+       "<code>&gt;= 3.6</code>",
+       "3.6, 3.7, 4.0"
+      ],
+      [
+       "<code>&lt;</code>",
+       "Less than",
+       "<code>&lt; 4.0</code>",
+       "3.9, not 4.0"
+      ],
+      [
+       "<code>&lt;=</code>",
+       "Less than or equal",
+       "<code>&lt;= 3.6.3</code>",
+       "up to and incl. 3.6.3"
+      ],
+      [
+       "<code>~&gt;</code>",
+       "Pessimistic: only rightmost component increments",
+       "<code>~&gt; 3.6</code> ; <code>~&gt; 3.6.0</code>",
+       "3.6 to &lt;4.0 ; 3.6.0 to &lt;3.7.0"
+      ],
+      [
+       "<code>,</code> (comma)",
+       "AND of several conditions",
+       "<code>&gt;= 2.4, &lt; 3.0</code>",
+       "2.4 up to but excluding 3.0"
+      ]
+     ]
+    },
+    {
+     "title": "Terraform settings in terraform block (version-related)",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "<code>required_version</code>",
+       "Allowed Terraform CLI versions",
+       "Same constraint syntax",
+       "Not for providers"
+      ],
+      [
+       "<code>required_providers</code>",
+       "Provider requirements",
+       "Map of local name -&gt; object",
+       "Also used for module requirements"
+      ]
+     ]
+    },
+    {
+     "title": "Lock file (.terraform.lock.hcl) fields",
+     "headers": [
+      "Field",
+      "Meaning",
+      "Created by",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "Location",
+       "Root module working directory",
+       "<code>terraform init</code>",
+       "Commit to VCS"
+      ],
+      [
+       "<code>provider</code> label",
+       "Fully-qualified source address",
+       "init",
+       "Includes hostname"
+      ],
+      [
+       "<code>version</code>",
+       "Exact selected version",
+       "init / <code>-upgrade</code>",
+       "Reused on next init"
+      ],
+      [
+       "<code>constraints</code>",
+       "Constraints in effect at selection",
+       "init",
+       "Informational"
+      ],
+      [
+       "<code>hashes</code>",
+       "Valid checksums (<code>h1:</code>, <code>zh:</code>)",
+       "init / <code>providers lock</code>",
+       "Installed package must match one or init fails"
+      ],
+      [
+       "Modules",
+       "Not tracked",
+       "n/a",
+       "Only providers are locked"
+      ]
+     ]
+    },
+    {
+     "title": "Init flags that affect providers",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "<code>-upgrade</code>",
+       "Ignore lock file selections; pick newest allowed",
+       "off",
+       "Updates lock file; also updates modules"
+      ],
+      [
+       "<code>-lockfile=readonly</code>",
+       "Do not update the lock file; fail if it would change",
+       "default: lock file may be updated",
+       "Used in CI for reproducibility"
+      ],
+      [
+       "<code>-plugin-dir=PATH</code>",
+       "Use only providers from PATH; do not contact registry",
+       "Disables registry installs",
+       "Air-gapped installs"
+      ],
+      [
+       "<code>-backend=false</code>",
+       "Skip backend init",
+       "",
+       "Not provider specific"
+      ],
+      [
+       "<code>-get-plugins</code>",
+       "Removed legacy flag",
+       "",
+       "Removed in 0.15 (superseded by provider_installation and plugin_cache_dir in 0.13)"
+      ]
+     ]
+    },
+    {
+     "title": "terraform providers subcommands",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "<code>terraform providers</code>",
+       "Show providers required by config and state",
+       "",
+       "Tree"
+      ],
+      [
+       "<code>terraform providers lock</code>",
+       "Write checksums for several platforms",
+       "<code>-platform=OS_ARCH</code> repeatable; <code>-fs-mirror=DIR</code>; <code>-net-mirror=URL</code>",
+       "Mirror modes populate from mirror"
+      ],
+      [
+       "<code>terraform providers mirror DIR</code>",
+       "Download providers into a local mirror dir",
+       "<code>-platform=OS_ARCH</code>",
+       "Creates layout for filesystem mirror"
+      ],
+      [
+       "<code>terraform providers schema -json</code>",
+       "Dump provider schemas",
+       "<code>-json</code> required",
+       "Tooling"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "index": 0,
+     "steps": [
+      "required_providers + constraints -&gt; init reads the source and version constraints from every module.",
+      "Diamond 'entry in lock file?' -&gt; decides whether a previously selected version exists in .terraform.lock.hcl.",
+      "Yes: reuse locked version -&gt; Terraform installs exactly the locked version even if newer ones exist.",
+      "No (or -upgrade): newest matching constraints -&gt; picks the newest available version satisfying the constraints.",
+      "Install to .terraform/ + write .terraform.lock.hcl -&gt; plugin binaries are downloaded and verified against checksums; the lock file records version, constraints and hashes."
+     ],
+     "legend": "Blue = input, orange diamond = decision, grey = branches, green = result."
+    }
+   ],
+   "gaps": "-lockfile=readonly and -plugin-dir flag wording, and `providers mirror/schema` details, were not in fetched pages (from CLI init docs knowledge); `-get-plugins` row is unverified. | Unconfirmed in 1.12 docs: terraform providers mirror/schema flags not covered by fetched pages."
+  },
+  "2b": {
+   "breakdowns": [
+    {
+     "title": "Default provider configs and implicit use",
+     "block": 0,
+     "lang": "hcl",
+     "code": "",
+     "items": [
+      {
+       "part": "local = { source = \"hashicorp/local\", version = \"~&gt; 2.5\" }",
+       "does": "Declares the local provider."
+      },
+      {
+       "part": "random = { source = \"hashicorp/random\", version = \"~&gt; 3.6\" }",
+       "does": "Declares the random provider."
+      },
+      {
+       "part": "variable \"dir\" { default = \"out\" }",
+       "does": "Input variable with a default; used below in a resource, not in required_providers."
+      },
+      {
+       "part": "provider \"local\" {}",
+       "does": "Explicit empty provider configuration; optional because providers with no required settings get an implied empty configuration."
+      },
+      {
+       "part": "provider \"random\" {}",
+       "does": "Same: empty default config."
+      },
+      {
+       "part": "resource \"random_pet\" \"p\" { length = 2 }",
+       "does": "First word of the type <code>random</code> selects the default <code>random</code> provider; length = number of words."
+      },
+      {
+       "part": "filename = \"${var.dir}/${random_pet.p.id}.txt\"",
+       "does": "String interpolation. Uses variable and resource attribute; creates dependency on random_pet.p."
+      },
+      {
+       "part": "content  = \"hello\"",
+       "does": "File contents."
+      }
+     ]
+    },
+    {
+     "title": "Provider configured from a variable",
+     "block": 1,
+     "lang": "hcl",
+     "code": "",
+     "items": [
+      {
+       "part": "variable \"region\" { type = string }",
+       "does": "No default: value must be supplied (tfvars, -var, env TF_VAR_region)."
+      },
+      {
+       "part": "provider \"aws\" {",
+       "does": "Provider configuration block; label is the local name."
+      },
+      {
+       "part": "region = var.region",
+       "does": "Provider arguments may use variables and other expressions that do not depend on resources not yet created."
+      },
+      {
+       "part": "# access keys come from AWS_ACCESS_KEY_ID ...",
+       "does": "Credentials should come from env vars/profile, not hard-coded in config (secrets would land in VCS)."
+      }
+     ]
+    },
+    {
+     "title": "init output",
+     "block": 2,
+     "lang": "out",
+     "code": "",
+     "items": [
+      {
+       "part": "Initializing provider plugins...",
+       "does": "init begins provider installation."
+      },
+      {
+       "part": "Finding hashicorp/random versions matching \"~&gt; 3.6\"...",
+       "does": "Queries the registry for versions satisfying the constraint."
+      },
+      {
+       "part": "Installing hashicorp/random v3.6.3...",
+       "does": "Downloads the chosen version into .terraform/providers."
+      },
+      {
+       "part": "Installed hashicorp/random v3.6.3 (signed by HashiCorp)",
+       "does": "Signature verified; 'signed by HashiCorp' indicates official tier."
+      },
+      {
+       "part": "Terraform has been successfully initialized!",
+       "does": "Directory ready for plan/apply."
+      }
+     ]
+    }
+   ],
+   "options": [
+    {
+     "title": "Provider block: arguments and meta-arguments",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "Label (<code>provider \"name\"</code>)",
+       "Local name of the provider",
+       "Must match a local name in required_providers or implied",
+       "Required"
+      ],
+      [
+       "<code>alias</code>",
+       "Extra named configuration of the same provider",
+       "Any identifier; omitted = default configuration",
+       "Referenced as <code>aws.west</code>"
+      ],
+      [
+       "<code>version</code>",
+       "Legacy provider version constraint in provider block",
+       "Deprecated since 0.13",
+       "Use required_providers instead"
+      ],
+      [
+       "Provider-specific arguments",
+       "e.g. <code>region</code>, <code>profile</code>, endpoints",
+       "Defined by each provider's schema",
+       "See provider docs"
+      ],
+      [
+       "<code>for_each</code> / <code>count</code> / <code>depends_on</code>",
+       "NOT supported in provider blocks (1.12)",
+       "",
+       "Do not use; use alias + modules"
+      ],
+      [
+       "<code>features {}</code>",
+       "Required block of azurerm",
+       "",
+       "Provider-specific example"
+      ]
+     ]
+    },
+    {
+     "title": "How resources pick a provider",
+     "headers": [
+      "Rule",
+      "Behaviour",
+      "Example",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "Implicit",
+       "First word of resource type = local provider name",
+       "<code>random_pet</code> -&gt; <code>random</code>",
+       "Uses default configuration"
+      ],
+      [
+       "Default configuration",
+       "Provider block without alias, or implied empty one",
+       "<code>provider \"aws\" {}</code>",
+       "Created automatically if none has required args"
+      ],
+      [
+       "Explicit <code>provider</code> meta-argument",
+       "Selects an aliased config or non-matching local name",
+       "<code>provider = aws.west</code>",
+       "Written without quotes"
+      ],
+      [
+       "Module providers",
+       "Child modules inherit default provider configs; others passed via <code>providers</code>",
+       "",
+       "Providers in child modules are discouraged"
+      ]
+     ]
+    },
+    {
+     "title": "How Terraform uses providers (workflow roles)",
+     "headers": [
+      "Step",
+      "Who",
+      "What happens",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "Install",
+       "<code>terraform init</code>",
+       "Downloads plugin binaries, records locks",
+       "Providers distributed separately from Terraform core"
+      ],
+      [
+       "Launch",
+       "Core",
+       "Starts each provider as a separate process",
+       "RPC (gRPC)"
+      ],
+      [
+       "Configure",
+       "Core -&gt; provider",
+       "Passes provider block arguments",
+       "Variables allowed"
+      ],
+      [
+       "Schema",
+       "Provider -&gt; core",
+       "Declares resource/data source types and arguments",
+       "Used for validate"
+      ],
+      [
+       "CRUD calls",
+       "Core -&gt; provider",
+       "Plan/apply call read/create/update/delete",
+       "Provider makes API calls"
+      ],
+      [
+       "Authentication sources",
+       "Provider",
+       "Env vars, shared config, arguments",
+       "Avoid hard-coding secrets"
+      ]
+     ]
+    },
+    {
+     "title": "What providers supply",
+     "headers": [
+      "Item",
+      "Meaning",
+      "Example",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "Resource types",
+       "Managed objects",
+       "<code>aws_instance</code>",
+       "Lifecycle managed"
+      ],
+      [
+       "Data sources",
+       "Read-only lookups",
+       "<code>data \"aws_ami\"</code>",
+       "Read each plan"
+      ],
+      [
+       "Functions",
+       "Provider-defined functions (1.8+)",
+       "<code>provider::name::fn()</code>",
+       "Version-labelled feature"
+      ],
+      [
+       "Ephemeral resources",
+       "Short-lived values (1.10+)",
+       "",
+       "Version-labelled feature"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "index": 0,
+     "steps": [
+      "Terraform Core -&gt; the terraform CLI binary: parses config, builds graph, manages state, plans, manages plugins.",
+      "RPC arrows (separate processes) -&gt; core launches each provider as its own process and communicates over RPC.",
+      "provider: random / provider: aws / provider: aws (alias west) -&gt; one process per provider configuration; aliased configs of the same plugin are separate configured instances.",
+      "API calls arrows -&gt; providers call the remote service API (green box: Remote API (AWS))."
+     ],
+     "legend": "Blue = core, grey outline = providers, green = remote service."
+    }
+   ],
+   "gaps": "Provider-defined functions (1.8+) and ephemeral resources (1.10+) are noted from release knowledge, not fetched. Provider blocks not supporting count/for_each in 1.12 is from provider docs knowledge (unverified). | Unconfirmed in 1.12 docs: 'for_each/count/depends_on NOT supported in provider blocks (1.12)': block/provider page lists only provider-specific args, alias, version; does not state it. Also 'version deprecated since 0.13': page says deprecated, not since when."
+  },
+  "2c": {
+   "breakdowns": [
+    {
+     "title": "Multiple different providers",
+     "block": 0,
+     "lang": "hcl",
+     "code": "",
+     "items": [
+      {
+       "part": "random = { source = \"hashicorp/random\", version = \"~&gt; 3.6\" }",
+       "does": "Provider 1."
+      },
+      {
+       "part": "local  = { source = \"hashicorp/local\",  version = \"~&gt; 2.5\" }",
+       "does": "Provider 2."
+      },
+      {
+       "part": "null   = { source = \"hashicorp/null\",   version = \"~&gt; 3.2\" }",
+       "does": "Provider 3."
+      },
+      {
+       "part": "resource \"random_pet\" \"n\" { length = 2 }",
+       "does": "Generates a name using <code>random</code>."
+      },
+      {
+       "part": "filename = \"${path.module}/${random_pet.n.id}.txt\"",
+       "does": "<code>path.module</code> = directory of this module. Depends on random_pet."
+      },
+      {
+       "part": "content  = \"hi\"",
+       "does": "File content."
+      },
+      {
+       "part": "resource \"null_resource\" \"after\" {",
+       "does": "Resource from <code>null</code> provider; does nothing itself."
+      },
+      {
+       "part": "triggers   = { file = local_file.f.filename }",
+       "does": "Map of values; changes force replacement. Referencing local_file creates a dependency, so it runs after it."
+      }
+     ]
+    },
+    {
+     "title": "Same provider, two regions via alias",
+     "block": 1,
+     "lang": "hcl",
+     "code": "",
+     "items": [
+      {
+       "part": "aws = { source = \"hashicorp/aws\", version = \"~&gt; 5.0\" }",
+       "does": "Installs one aws plugin used by all configurations."
+      },
+      {
+       "part": "provider \"aws\" {",
+       "does": "Default configuration (no alias)."
+      },
+      {
+       "part": "region = \"us-east-1\"",
+       "does": "Region for default config."
+      },
+      {
+       "part": "alias  = \"west\"",
+       "does": "Names a second configuration; referenced as <code>aws.west</code>. Alias must be unique per provider."
+      },
+      {
+       "part": "region = \"us-west-2\"",
+       "does": "Region for aliased config."
+      },
+      {
+       "part": "resource \"aws_s3_bucket\" \"east\" { bucket = \"demo-east-123\" }",
+       "does": "No provider argument -&gt; default configuration (us-east-1). Bucket names are globally unique."
+      },
+      {
+       "part": "provider = aws.west",
+       "does": "Meta-argument: this resource uses the aliased config. Unquoted <code>&lt;provider&gt;.&lt;alias&gt;</code> reference."
+      },
+      {
+       "part": "bucket   = \"demo-west-123\"",
+       "does": "Bucket name."
+      }
+     ]
+    },
+    {
+     "title": "Passing providers to a module",
+     "block": 2,
+     "lang": "hcl",
+     "code": "",
+     "items": [
+      {
+       "part": "module \"app_west\" {",
+       "does": "Module call."
+      },
+      {
+       "part": "source = \"./modules/app\"",
+       "does": "Local path module."
+      },
+      {
+       "part": "providers = {",
+       "does": "Module meta-argument mapping child provider names to parent configurations."
+      },
+      {
+       "part": "aws = aws.west",
+       "does": "Key = child's provider (default <code>aws</code>), value = root's aliased config. Omit <code>providers</code> and child inherits root's default configs."
+      },
+      {
+       "part": "configuration_aliases = [aws.replica]",
+       "does": "In the child's required_providers: declares it expects an extra configuration <code>aws.replica</code>; caller must pass it (<code>aws.replica = aws.east</code>)."
+      },
+      {
+       "part": "source                = \"hashicorp/aws\"",
+       "does": "Child's source address (must match)."
+      }
+     ]
+    },
+    {
+     "title": "Naming conflict resolution",
+     "block": 3,
+     "lang": "hcl",
+     "code": "",
+     "items": [
+      {
+       "part": "hashicorp-http = { source = \"hashicorp/http\", version = \"~&gt; 3.0\" }",
+       "does": "Compound local name <code>namespace-type</code> avoids two providers with the same type colliding."
+      },
+      {
+       "part": "mycorp-http    = { source = \"mycorp/http\",    version = \"~&gt; 1.0\" }",
+       "does": "Second provider with the same type name, different local name."
+      },
+      {
+       "part": "data \"http\" \"x\" {",
+       "does": "Data source named by type <code>http</code>; prefix <code>http</code> doesn't match either local name."
+      },
+      {
+       "part": "provider = hashicorp-http",
+       "does": "Explicit provider meta-argument required because implicit selection would not match."
+      }
+     ]
+    }
+   ],
+   "options": [
+    {
+     "title": "Multiple provider configuration: every element",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "<code>alias</code>",
+       "Names an additional provider configuration",
+       "string identifier",
+       "Default config has no alias"
+      ],
+      [
+       "<code>provider</code> meta-argument (resource/data)",
+       "Chooses configuration",
+       "<code>provider = aws.west</code>",
+       "Unquoted"
+      ],
+      [
+       "<code>providers</code> (module arg)",
+       "Map child provider -&gt; parent configuration",
+       "<code>{ aws = aws.west }</code>",
+       "Child default config key is the plain name"
+      ],
+      [
+       "<code>configuration_aliases</code>",
+       "Child declares expected aliases",
+       "<code>[aws.replica]</code>",
+       "In child's required_providers"
+      ],
+      [
+       "Implicit inheritance",
+       "Child modules inherit default (non-aliased) configurations automatically",
+       "",
+       "Aliased configs not inherited"
+      ],
+      [
+       "Multiple different providers",
+       "Declare each in required_providers",
+       "",
+       "Each installed by init"
+      ],
+      [
+       "Unique local names",
+       "Needed when type names clash",
+       "<code>hashicorp-http</code>",
+       "Then use <code>provider =</code> on resources"
+      ],
+      [
+       "Legacy <code>version</code> in provider block",
+       "Deprecated",
+       "",
+       "Use required_providers"
+      ],
+      [
+       "No <code>count/for_each</code> on providers",
+       "Cannot dynamically create configurations",
+       "",
+       "Use aliases explicitly"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "index": 0,
+     "steps": [
+      "aws_s3_bucket.east -&gt; resource with no provider argument; uses the default provider configuration.",
+      "aws_s3_bucket.west (provider = aws.west) -&gt; explicitly selects the aliased configuration.",
+      "provider \"aws\" default: us-east-1 -&gt; the unaliased configuration.",
+      "provider \"aws\" alias west: us-west-2 -&gt; second configuration of the same plugin.",
+      "hashicorp/aws plugin -&gt; one installed binary (green); both configurations are instances of it, each with its own region and credentials. Arrows show resource -&gt; configuration -&gt; plugin."
+     ],
+     "legend": "Blue outlines = provider configurations; green = installed plugin."
+    }
+   ],
+   "gaps": "Not fetched: 1.12 module provider inheritance text; details from block/provider and modules docs knowledge. | Unconfirmed in 1.12 docs: Provider-block features{} for azurerm not in HashiCorp docs (provider-specific)."
+  },
+  "2d": {
+   "breakdowns": [
+    {
+     "title": "Configuration producing state",
+     "block": 0,
+     "lang": "hcl",
+     "code": "",
+     "items": [
+      {
+       "part": "random = { source = \"hashicorp/random\", version = \"~&gt; 3.6\" }",
+       "does": "Provider requirement."
+      },
+      {
+       "part": "resource \"random_pet\" \"demo\" { length = 2 }",
+       "does": "Resource whose generated value must be remembered: without state it would be regenerated each run."
+      },
+      {
+       "part": "output \"pet\" { value = random_pet.demo.id }",
+       "does": "Root output; its value is stored in state <code>outputs</code>."
+      }
+     ]
+    },
+    {
+     "title": "State inspection commands",
+     "block": 1,
+     "lang": "sh",
+     "code": "",
+     "items": [
+      {
+       "part": "terraform init &amp;&amp; terraform apply -auto-approve",
+       "does": "Init, then apply without confirmation prompt; creates the state."
+      },
+      {
+       "part": "terraform state list",
+       "does": "Lists resource addresses in state."
+      },
+      {
+       "part": "terraform state show random_pet.demo",
+       "does": "Shows stored attributes of one resource."
+      },
+      {
+       "part": "terraform show",
+       "does": "Human-readable render of state (or of a plan file given as argument)."
+      },
+      {
+       "part": "terraform plan -refresh-only",
+       "does": "Compares state with real infrastructure only; proposes updating state, no infra changes."
+      },
+      {
+       "part": "terraform apply -refresh-only",
+       "does": "Writes refreshed real-world values to state after approval; replaces deprecated <code>terraform refresh</code>."
+      }
+     ]
+    },
+    {
+     "title": "state list output",
+     "block": 2,
+     "lang": "out",
+     "code": "",
+     "items": [
+      {
+       "part": "random_pet.demo",
+       "does": "Address of the tracked resource: <code>&lt;type&gt;.&lt;name&gt;</code>."
+      }
+     ]
+    },
+    {
+     "title": "State file shape",
+     "block": 3,
+     "lang": "hcl",
+     "code": "",
+     "items": [
+      {
+       "part": "\"version\": 4",
+       "does": "State format version."
+      },
+      {
+       "part": "\"terraform_version\": \"1.12.2\"",
+       "does": "Terraform that last wrote the state."
+      },
+      {
+       "part": "\"serial\": 3",
+       "does": "Increments on every state change; used to detect stale copies."
+      },
+      {
+       "part": "\"lineage\": \"6a4f...\"",
+       "does": "Unique id created with the state; stays the same through its life; mismatch means a different state."
+      },
+      {
+       "part": "\"outputs\": {...}",
+       "does": "Saved output values and types (sensitive ones stored in plain text)."
+      },
+      {
+       "part": "\"resources\": [",
+       "does": "All managed/data objects."
+      },
+      {
+       "part": "\"mode\": \"managed\"",
+       "does": "<code>managed</code> = resource block; <code>data</code> = data source."
+      },
+      {
+       "part": "\"type\": \"random_pet\", \"name\": \"demo\"",
+       "does": "Config address parts."
+      },
+      {
+       "part": "\"provider\": \"provider[\\\"registry.terraform.io/hashicorp/random\\\"]\"",
+       "does": "Fully-qualified provider that manages it."
+      },
+      {
+       "part": "\"instances\": [ { \"attributes\": {...} } ]",
+       "does": "One entry per instance (count/for_each add <code>index_key</code>); <code>attributes</code> hold all values returned by the provider. Secrets show here."
+      }
+     ]
+    }
+   ],
+   "options": [
+    {
+     "title": "What state is and does",
+     "headers": [
+      "Purpose",
+      "Detail",
+      "Mechanism",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "Mapping config to real objects",
+       "Links <code>aws_instance.web</code> to its real ID",
+       "Resource addresses and IDs",
+       "Required to update/destroy the right object"
+      ],
+      [
+       "Metadata",
+       "Dependencies, provider per resource",
+       "In state file",
+       "Lets Terraform order deletion of removed resources"
+      ],
+      [
+       "Performance",
+       "Caches attributes so large infra isn't fully queried each plan",
+       "Refresh still happens by default; <code>-refresh=false</code> skips",
+       "Useful for huge estates"
+      ],
+      [
+       "Syncing/collaboration",
+       "Shared state via remote backend",
+       "Locking, versioning in backends",
+       "Local default is terraform.tfstate"
+      ],
+      [
+       "Sensitive data",
+       "State stores values in plain text",
+       "Encrypt backend, restrict access",
+       "Do not commit to VCS"
+      ],
+      [
+       "Format",
+       "JSON (do not edit by hand)",
+       "Use <code>terraform state</code> commands",
+       "Version 4"
+      ]
+     ]
+    },
+    {
+     "title": "State file fields",
+     "headers": [
+      "Field",
+      "Meaning",
+      "Changes when",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "<code>version</code>",
+       "State format version",
+       "Terraform upgrades format",
+       "4"
+      ],
+      [
+       "<code>terraform_version</code>",
+       "Writer version",
+       "Every write",
+       "Older CLI may refuse newer state"
+      ],
+      [
+       "<code>serial</code>",
+       "Monotonic counter",
+       "Every change",
+       "Detects stale state"
+      ],
+      [
+       "<code>lineage</code>",
+       "UUID for this state",
+       "Never (new state = new lineage)",
+       "Prevents mixing states"
+      ],
+      [
+       "<code>outputs</code>",
+       "Root module outputs",
+       "Apply",
+       "Plain text values"
+      ],
+      [
+       "<code>resources</code>",
+       "Resource instances with attributes",
+       "Apply/refresh",
+       "Contains secrets"
+      ],
+      [
+       "<code>check_results</code>",
+       "Results of checks (if used)",
+       "Plan/apply",
+       "(unverified)"
+      ]
+     ]
+    },
+    {
+     "title": "State-related commands",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "<code>terraform state list</code>",
+       "List addresses",
+       "Optional address/<code>-id</code> filter",
+       "Read-only"
+      ],
+      [
+       "<code>terraform state show ADDR</code>",
+       "Show one resource",
+       "",
+       "Read-only"
+      ],
+      [
+       "<code>terraform state mv</code>",
+       "Rename/move addresses",
+       "<code>-dry-run</code>",
+       "Backs up state"
+      ],
+      [
+       "<code>terraform state rm</code>",
+       "Remove from state without destroying",
+       "<code>-dry-run</code>",
+       "Resource becomes unmanaged"
+      ],
+      [
+       "<code>terraform state pull / push</code>",
+       "Fetch / upload raw state",
+       "",
+       "push is dangerous"
+      ],
+      [
+       "<code>terraform state replace-provider</code>",
+       "Change provider source in state",
+       "",
+       "Rare"
+      ],
+      [
+       "<code>terraform show</code>",
+       "Readable state or plan",
+       "<code>-json</code>",
+       "Machine readable"
+      ],
+      [
+       "<code>terraform output</code>",
+       "Read outputs from state",
+       "<code>-json</code>, <code>-raw</code>",
+       "Reads only root outputs"
+      ],
+      [
+       "<code>terraform plan -refresh-only</code>",
+       "Detect drift",
+       "",
+       "No infra change"
+      ],
+      [
+       "<code>terraform apply -refresh-only</code>",
+       "Accept drift into state",
+       "<code>-auto-approve</code>",
+       "Replaces <code>terraform refresh</code>"
+      ],
+      [
+       "<code>-refresh=false</code>",
+       "Skip refresh in plan/apply",
+       "",
+       "Faster, risks stale view"
+      ],
+      [
+       "<code>-state=PATH</code>",
+       "Local backend only: custom state file",
+       "default terraform.tfstate",
+       "Legacy; flag affects local backend"
+      ]
+     ]
+    },
+    {
+     "title": "State storage options",
+     "headers": [
+      "Option",
+      "Description",
+      "Locking",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "Local (default)",
+       "terraform.tfstate in working dir",
+       "Local file lock",
+       "Not for teams"
+      ],
+      [
+       "Remote backend (s3, azurerm, gcs, etc.)",
+       "State in remote store",
+       "Backend dependent (e.g. S3 lockfile / DynamoDB)",
+       "Shared, can be encrypted"
+      ],
+      [
+       "HCP Terraform / <code>cloud</code> block",
+       "Managed remote state",
+       "Automatic",
+       "Versioned history"
+      ],
+      [
+       "Backup",
+       "terraform.tfstate.backup on local",
+       "",
+       "Previous state"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "index": 0,
+     "steps": [
+      "Configuration (.tf) -&gt; desired state input to plan.",
+      "State (tfstate) -&gt; what Terraform last recorded about managed objects; arrow into plan.",
+      "Real infrastructure -&gt; refresh (read) arrow brings its current attributes to plan so drift is detected.",
+      "terraform plan -&gt; compares desired vs known (state refreshed) and builds the proposed changes.",
+      "terraform apply -&gt; executes the plan; create/update/destroy arrow goes to real infrastructure.",
+      "Dashed arrow apply -&gt; State -&gt; after apply, the new real values are written back to state."
+     ],
+     "legend": "Blue = config, grey = state/apply, orange = plan, green = real infrastructure; dashed = state write."
+    }
+   ],
+   "gaps": "check_results and some state subcommand flags not verified in the 1.12 state docs; backend locking specifics belong to objective 6. | Unconfirmed in 1.12 docs: check_results state field and state subcommand flags not confirmed (state file docs not in assigned pages)."
+  }
+ }
+}

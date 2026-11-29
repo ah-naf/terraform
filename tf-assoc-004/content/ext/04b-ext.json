@@ -1,0 +1,1423 @@
+{
+ "subs": {
+  "4e": {
+   "breakdowns": [
+    {
+     "title": "count / for_each / dynamic / for / splat / conditional / template",
+     "block": 0,
+     "code": "",
+     "lang": "hcl",
+     "items": [
+      {
+       "part": "count = var.enabled ? 3 : 0",
+       "does": "<code>count</code> makes N instances addressed by integer index. The conditional picks 3 when enabled is true, else 0 (resource not created). Must be a whole number known at plan time."
+      },
+      {
+       "part": "tags = { Name = \"web-${count.index}\" }",
+       "does": "<code>count.index</code> is the 0-based instance number; <code>${...}</code> interpolates it into a string (web-0, web-1, web-2). <code>count.index</code> exists only in blocks that set <code>count</code>."
+      },
+      {
+       "part": "for_each = toset(var.names)",
+       "does": "<code>for_each</code> needs a map or set of strings. <code>toset()</code> converts a list because a raw list is rejected. Duplicates collapse in a set. Cannot be combined with <code>count</code> on the same block."
+      },
+      {
+       "part": "bucket = \"${each.key}-logs\"",
+       "does": "<code>each.key</code> is the map key / set member; <code>each.value</code> is the value (for a set, key = value). Instances are addressed <code>aws_s3_bucket.b[\"name\"]</code>, so removing one name only destroys that bucket."
+      },
+      {
+       "part": "dynamic \"ingress\" {",
+       "does": "Generates repeated nested <code>ingress</code> blocks. The label is the nested block type to generate. Cannot be used for meta-argument blocks such as <code>lifecycle</code>."
+      },
+      {
+       "part": "for_each = var.rules",
+       "does": "Collection to iterate (list, set, map, object). One generated block per element. Must be known at plan time."
+      },
+      {
+       "part": "iterator = r",
+       "does": "Optional name of the temporary iteration variable. Default is the dynamic block label (<code>ingress</code>). Needed to avoid clashes when dynamic blocks are nested."
+      },
+      {
+       "part": "content { ... }",
+       "does": "Required body of each generated block. Inside it use <code>r.key</code> and <code>r.value</code>. Only arguments of the target block type go here."
+      },
+      {
+       "part": "from_port = r.value.port",
+       "does": "Reads the <code>port</code> attribute of the current element via the iterator."
+      },
+      {
+       "part": "upper = [for s in var.names : upper(s) if s != \"\"]",
+       "does": "<code>[ ]</code> produces a tuple (list). Each element s is transformed with <code>upper()</code>; the trailing <code>if</code> filters out empty strings."
+      },
+      {
+       "part": "by_role = { for n, u in var.users : u.role =&gt; n... }",
+       "does": "<code>{ }</code> produces an object/map: key <code>u.role</code>, value <code>n</code>. The <code>...</code> after the value enables grouping so duplicate keys collect into lists instead of raising a duplicate-key error."
+      },
+      {
+       "part": "ids = aws_instance.a[*].id",
+       "does": "Splat expression: shorthand for <code>[for i in aws_instance.a : i.id]</code>. Returns a list of all ids. Works with count (list). With for_each use <code>values(aws_instance.b)[*].id</code>."
+      },
+      {
+       "part": "size = var.env == \"prod\" ? \"m5.large\" : \"t3.micro\"",
+       "does": "Conditional <code>condition ? true_val : false_val</code>. Both results must be convertible to one type; only the chosen branch is used."
+      },
+      {
+       "part": "user_data = &lt;&lt;-EOT",
+       "does": "Heredoc string. <code>&lt;&lt;-</code> strips common leading indentation. <code>EOT</code> is the user chosen terminator (must be alone on its line)."
+      },
+      {
+       "part": "%{ for ip in aws_instance.a[*].private_ip ~}",
+       "does": "Template directive loop. The <code>~</code> strip marker removes the whitespace/newline adjacent to the directive, so no blank lines are emitted."
+      },
+      {
+       "part": "server ${ip}",
+       "does": "Interpolation inside the loop body: renders one line per ip."
+      },
+      {
+       "part": "%{ endfor ~}",
+       "does": "Closes the template for-loop. Missing it is a syntax error. Other directive: <code>%{ if cond } ... %{ else } ... %{ endif }</code>."
+      }
+     ]
+    },
+    {
+     "title": "terraform console function output",
+     "block": 1,
+     "code": "",
+     "lang": "out",
+     "items": [
+      {
+       "part": "&gt; upper(\"tf\")",
+       "does": "<code>&gt;</code> is the <code>terraform console</code> prompt. Evaluates an expression read-only against current state/config."
+      },
+      {
+       "part": "\"TF\"",
+       "does": "String function result, printed as a quoted string."
+      },
+      {
+       "part": "&gt; merge({a=1},{b=2})",
+       "does": "<code>merge</code> combines maps/objects; later arguments override earlier keys."
+      },
+      {
+       "part": "{ \"a\" = 1  \"b\" = 2 }",
+       "does": "Result is an object with both keys."
+      },
+      {
+       "part": "&gt; lookup({a=1}, \"z\", 0)",
+       "does": "<code>lookup(map, key, default)</code>: key z is absent so the third argument is returned."
+      },
+      {
+       "part": "0",
+       "does": "Default value returned. Without the default Terraform errors on a missing key."
+      }
+     ]
+    }
+   ],
+   "options": [
+    {
+     "title": "Expression kinds (all)",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "Literal / reference",
+       "Constants, <code>var.x</code>, <code>local.x</code>, <code>aws_x.y.attr</code>, <code>module.m.out</code>, <code>data.t.n.attr</code>, <code>each.*</code>, <code>count.index</code>, <code>self</code>, <code>path.*</code>, <code>terraform.workspace</code>",
+       "n/a",
+       "Named values; <code>path.module/root/cwd</code>, <code>terraform.workspace</code> are valid"
+      ],
+      [
+       "Operators",
+       "Arithmetic, comparison, logical",
+       "see operators table",
+       "Operate on number/bool only"
+      ],
+      [
+       "Conditional",
+       "<code>cond ? a : b</code>",
+       "cond must be bool",
+       "Result types unified; no short-circuit side effects"
+      ],
+      [
+       "Function call",
+       "<code>name(args...)</code>; expansion <code>f(list...)</code>",
+       "built-in only",
+       "No user-defined functions; provider-defined functions <code>provider::NAME::FUNC()</code> (1.8+)"
+      ],
+      [
+       "for expression",
+       "Transform collection to tuple or object",
+       "<code>[for..]</code> / <code>{for..}</code>",
+       "Optional <code>if</code> filter, <code>...</code> grouping"
+      ],
+      [
+       "Splat",
+       "<code>[*]</code> / legacy <code>.*</code>",
+       "list/set/tuple",
+       "Attribute-only traversal after it"
+      ],
+      [
+       "dynamic block",
+       "Generate nested blocks",
+       "for_each, iterator, labels, content",
+       "Not for meta-arguments"
+      ],
+      [
+       "String template",
+       "<code>${ }</code> interpolation and <code>%{ }</code> directives",
+       "in quoted/heredoc strings",
+       "<code>$${</code> and <code>%%{</code> escape literals"
+      ],
+      [
+       "Index / attribute access",
+       "<code>list[0]</code>, <code>map[\"k\"]</code>, <code>obj.attr</code>",
+       "n/a",
+       "Negative indexes not supported; use <code>element()</code> for wrap-around"
+      ]
+     ]
+    },
+    {
+     "title": "Operators by precedence (highest first)",
+     "headers": [
+      "Level",
+      "Operators",
+      "Operand type",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "1",
+       "<code>!</code>  <code>-</code> (unary)",
+       "bool / number",
+       "Logical not, negation"
+      ],
+      [
+       "2",
+       "<code>*</code>  <code>/</code>  <code>%</code>",
+       "number",
+       "Modulo is <code>%</code>"
+      ],
+      [
+       "3",
+       "<code>+</code>  <code>-</code>",
+       "number",
+       "No string concat with +; use interpolation or <code>join</code>/<code>format</code>"
+      ],
+      [
+       "4",
+       "<code>&gt;</code>  <code>&gt;=</code>  <code>&lt;</code>  <code>&lt;=</code>",
+       "number",
+       "Return bool"
+      ],
+      [
+       "5",
+       "<code>==</code>  <code>!=</code>",
+       "any",
+       "Different types are never equal (<code>1 == \"1\"</code> is false)"
+      ],
+      [
+       "6",
+       "<code>&amp;&amp;</code>",
+       "bool",
+       "Logical AND"
+      ],
+      [
+       "7",
+       "<code>||</code>",
+       "bool",
+       "Logical OR; use parentheses to change order"
+      ]
+     ]
+    },
+    {
+     "title": "count vs for_each meta-arguments",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "count",
+       "N instances",
+       "whole number &gt;= 0, known at plan",
+       "<code>count.index</code>; list-shaped addressing <code>[0]</code>"
+      ],
+      [
+       "for_each",
+       "One instance per element",
+       "map or set(string)",
+       "<code>each.key</code>, <code>each.value</code>; keys must be plan-time known, non-sensitive"
+      ],
+      [
+       "Both on one block",
+       "Not allowed",
+       "error",
+       "Valid on resource, data, module and ephemeral blocks; not on provider blocks"
+      ],
+      [
+       "Unknown at plan",
+       "Error if depends on apply-time attributes",
+       "n/a",
+       "Fix with a static key set or two-step apply (-target)"
+      ]
+     ]
+    },
+    {
+     "title": "dynamic block arguments (all)",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "label (<code>dynamic \"name\"</code>)",
+       "Nested block type to generate",
+       "string",
+       "Required"
+      ],
+      [
+       "for_each",
+       "Collection to iterate",
+       "list/set/map/object",
+       "Required; if empty, zero blocks"
+      ],
+      [
+       "iterator",
+       "Name for the per-element variable",
+       "identifier; default = label",
+       "Optional; use when nesting"
+      ],
+      [
+       "labels",
+       "List of labels for the generated block (for block types that take labels)",
+       "list(string)",
+       "Optional; e.g. provisioner-like typed blocks"
+      ],
+      [
+       "content",
+       "Body of each generated block",
+       "block",
+       "Required; refer to <code>ITERATOR.key</code> / <code>ITERATOR.value</code>"
+      ],
+      [
+       "Limits",
+       "Cannot generate meta-argument blocks (<code>lifecycle</code>, <code>provisioner</code>)",
+       "n/a",
+       "Works in resource, data, provider, provisioner blocks"
+      ]
+     ]
+    },
+    {
+     "title": "for expression forms",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "<code>[for v in coll : expr]</code>",
+       "Tuple result",
+       "input list/set/tuple/map/object",
+       "Brackets decide output type"
+      ],
+      [
+       "<code>[for i, v in list : expr]</code>",
+       "Index (or key) plus value",
+       "n/a",
+       "With map input first var is the key"
+      ],
+      [
+       "<code>{for k, v in coll : key_expr =&gt; val_expr}</code>",
+       "Object result",
+       "keys must be unique",
+       "Duplicate keys error unless <code>...</code> used"
+      ],
+      [
+       "<code>... </code> after value",
+       "Group values with same key into a list",
+       "only in object for",
+       "<code>{for k,v in x : v.role =&gt; k...}</code>"
+      ],
+      [
+       "<code>if cond</code>",
+       "Filter elements",
+       "bool",
+       "Placed after the <code>:</code> expression"
+      ],
+      [
+       "Result ordering",
+       "Map/object input iterated in lexical key order; set of strings in lexical value order; sets of other types have arbitrary order that may change",
+       "n/a",
+       "Convert to list with <code>sort</code> if order matters"
+      ]
+     ]
+    },
+    {
+     "title": "Splat expressions",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "<code>list[*].attr</code>",
+       "Attribute-only splat; maps over list/set/tuple, collects attr",
+       "list",
+       "Equal to <code>[for x in list : x.attr]</code>"
+      ],
+      [
+       "<code>.*</code> legacy",
+       "Older splat syntax",
+       "list",
+       "Still valid; keep for old code"
+      ],
+      [
+       "<code>[*]</code> on a single value",
+       "Non-list value is treated as a one-element list; null becomes empty list",
+       "n/a",
+       "Handy with optional single blocks"
+      ],
+      [
+       "Chained after splat",
+       "<code>a[*].b[0].c</code>",
+       "applies to each element",
+       "Index right after <code>[*]</code> applies per element"
+      ],
+      [
+       "With for_each resources",
+       "Not a list, so splat does not apply directly",
+       "use <code>values(res)[*].attr</code>",
+       "Common trap"
+      ]
+     ]
+    },
+    {
+     "title": "String templates",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "<code>${ expr }</code>",
+       "Interpolation",
+       "any expression converting to string",
+       "Whole-value <code>\"${var.x}\"</code> is a legacy style; prefer <code>var.x</code>"
+      ],
+      [
+       "<code>%{ if cond }...%{ else }...%{ endif }</code>",
+       "Conditional directive",
+       "cond bool",
+       "<code>else</code> optional"
+      ],
+      [
+       "<code>%{ for x in coll }...%{ endfor }</code>",
+       "Loop directive",
+       "list/map",
+       "<code>%{ for k, v in map }</code> also valid"
+      ],
+      [
+       "<code>~</code> strip marker",
+       "<code>${~ x ~}</code> / <code>%{~ ... ~}</code> strips adjacent whitespace",
+       "before and/or after",
+       "Keeps heredoc output tidy"
+      ],
+      [
+       "<code>&lt;&lt;EOT</code> / <code>&lt;&lt;-EOT</code>",
+       "Heredoc; <code>-</code> strips indentation",
+       "terminator on own line",
+       "Directives work inside heredocs"
+      ],
+      [
+       "Escapes",
+       "<code>$${</code> gives literal <code>${</code>, <code>%%{</code> gives literal <code>%{</code>",
+       "n/a",
+       "<code>\\n</code>, <code>\\t</code>, <code>\\\"</code>, <code>\\\\</code>, <code>\\uNNNN</code> also"
+      ]
+     ]
+    },
+    {
+     "title": "Built-in function categories (key examples)",
+     "headers": [
+      "Category",
+      "Functions",
+      "Example",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "Numeric",
+       "abs ceil floor log max min parseint pow signum",
+       "<code>max(5,12,9)</code> = 12",
+       "<code>max(var.list...)</code> uses expansion"
+      ],
+      [
+       "String",
+       "chomp endswith format formatlist indent join lower regex regexall replace split startswith strcontains strrev substr templatestring(1.9+) title trim trimprefix trimsuffix trimspace upper",
+       "<code>join(\",\", [\"a\",\"b\"])</code> = \"a,b\"",
+       "<code>startswith</code>/<code>endswith</code>/<code>strcontains</code> are newer helpers"
+      ],
+      [
+       "Collection",
+       "alltrue anytrue chunklist coalesce coalescelist compact concat contains distinct element flatten index keys length lookup matchkeys merge one range reverse setintersection setproduct setsubtract setunion slice sort sum transpose values zipmap",
+       "<code>flatten([[1],[2,3]])</code> = [1,2,3]",
+       "<code>lookup</code> default arg; <code>one()</code> collapses 0-or-1 list"
+      ],
+      [
+       "Encoding",
+       "base64decode base64encode base64gzip csvdecode jsondecode jsonencode textdecodebase64 textencodebase64 urlencode yamldecode yamlencode",
+       "<code>jsonencode({a=1})</code>",
+       "jsonencode preferred for IAM policies"
+      ],
+      [
+       "Filesystem",
+       "abspath basename dirname file fileexists fileset filebase64 pathexpand templatefile",
+       "<code>file(\"${path.module}/x\")</code>",
+       "<code>templatefile(path, vars)</code> renders templates"
+      ],
+      [
+       "Date and Time",
+       "formatdate plantimestamp timeadd timecmp timestamp",
+       "<code>timeadd(timestamp(),\"1h\")</code>",
+       "<code>timestamp()</code> is impure (changes each run); <code>plantimestamp</code> fixed at plan"
+      ],
+      [
+       "Hash and Crypto",
+       "base64sha256 base64sha512 bcrypt filebase64sha256 filebase64sha512 filemd5 filesha1 filesha256 filesha512 md5 rsadecrypt sha1 sha256 sha512 uuid uuidv5",
+       "<code>filemd5(\"f\")</code> for change detection",
+       "<code>uuid</code>/<code>bcrypt</code> are impure"
+      ],
+      [
+       "IP Network",
+       "cidrhost cidrnetmask cidrsubnet cidrsubnets",
+       "<code>cidrsubnet(\"10.0.0.0/16\",8,2)</code> = 10.0.2.0/24",
+       "Common subnet carving"
+      ],
+      [
+       "Type Conversion",
+       "can ephemeralasnull (1.10+) issensitive nonsensitive sensitive tobool tolist tomap tonumber toset tostring try type",
+       "<code>try(var.x.y, \"d\")</code>",
+       "<code>can()</code> used in validation; <code>try</code> returns first non-error"
+      ],
+      [
+       "Terraform-specific",
+       "provider::terraform::encode_tfvars decode_tfvars encode_expr (built-in provider functions); provider-defined functions use provider::NAME::FUNC (1.8+)",
+       "<code>provider::aws::arn_parse(arn)</code>",
+       "Provider-defined functions need required_providers entry"
+      ],
+      [
+       "Not available",
+       "User-defined functions",
+       "n/a",
+       "Only built-ins and provider-defined"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [],
+   "gaps": "Written from Terraform 1.12 docs knowledge; page text not re-fetched in this run. Exact function list varies slightly by version (templatestring 1.9+, ephemeralasnull 1.10+, issensitive 1.8+ labelled but not re-verified). No diagrams exist in 4e."
+  },
+  "4f": {
+   "breakdowns": [
+    {
+     "title": "depends_on and lifecycle on a resource",
+     "block": 0,
+     "code": "",
+     "lang": "hcl",
+     "items": [
+      {
+       "part": "resource \"aws_s3_bucket\" \"logs\" { bucket = \"my-logs\" }",
+       "does": "Independent root node in the graph. Nothing references it yet, so the instance below adds an explicit edge."
+      },
+      {
+       "part": "bucket = aws_s3_bucket.logs.id",
+       "does": "Reference to another resource's attribute creates an implicit dependency: bucket policy is created after the bucket and destroyed before it."
+      },
+      {
+       "part": "policy = data.aws_iam_policy_document.p.json",
+       "does": "Referencing a data source also creates an implicit edge; the data source is read first."
+      },
+      {
+       "part": "ami = data.aws_ami.web.id",
+       "does": "Another implicit dependency (read of the data source before the instance)."
+      },
+      {
+       "part": "depends_on = [aws_s3_bucket.logs]",
+       "does": "Explicit dependency for a hidden/behavioural dependency when no attribute is referenced. Static list of resource/module references only; no expressions. Use as last resort (can cause more <code>known after apply</code>)."
+      },
+      {
+       "part": "lifecycle {",
+       "does": "Meta-argument block. Arguments must be literal values, not variables/references (except replace_triggered_by and conditions)."
+      },
+      {
+       "part": "create_before_destroy = true",
+       "does": "When replacement is needed, create the new object first then destroy the old. Propagates to dependencies. Beware unique-name conflicts."
+      },
+      {
+       "part": "prevent_destroy = false",
+       "does": "If true, any plan that would destroy this object errors. Does not stop destroy when the block is deleted from config. false is default."
+      },
+      {
+       "part": "ignore_changes = [tags[\"Owner\"], user_data]",
+       "does": "Terraform ignores drift/config changes to these attributes after creation. Entries are attribute paths, not expressions; <code>all</code> ignores everything."
+      },
+      {
+       "part": "replace_triggered_by = [aws_iam_role.app.id]",
+       "does": "Forces replacement of this resource when the referenced resource or attribute changes (1.2+). References must be to resources/attributes in the same module."
+      }
+     ]
+    },
+    {
+     "title": "graph and parallelism commands",
+     "block": 1,
+     "code": "",
+     "lang": "sh",
+     "items": [
+      {
+       "part": "terraform graph",
+       "does": "Prints the dependency graph in DOT language to stdout. Flags: <code>-type=plan|plan-refresh-only|plan-destroy|apply</code>, <code>-plan=FILE</code>, <code>-draw-cycles</code> (only with a real -type)."
+      },
+      {
+       "part": "| dot -Tsvg &gt; graph.svg",
+       "does": "Pipes DOT into Graphviz <code>dot</code> to render an SVG. Terraform itself does not render images."
+      },
+      {
+       "part": "terraform apply -parallelism=5",
+       "does": "Limits concurrent graph node operations to 5. Default is 10. Also valid on <code>plan</code> and <code>destroy</code>."
+      }
+     ]
+    }
+   ],
+   "options": [
+    {
+     "title": "depends_on rules",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "Syntax",
+       "<code>depends_on = [ref, ref]</code>",
+       "static list of references",
+       "No expressions, no <code>for</code>, no function calls"
+      ],
+      [
+       "Targets",
+       "Resources or modules in the same module",
+       "n/a",
+       "Cannot reference variables/locals directly"
+      ],
+      [
+       "Allowed on",
+       "check, data, ephemeral, module, output, resource",
+       "n/a",
+       "Not on provider/variable/locals"
+      ],
+      [
+       "Effect on data source",
+       "Delays read until dependencies finish (plan shows <code>known after apply</code>)",
+       "n/a",
+       "Avoid unless needed"
+      ],
+      [
+       "Effect on module",
+       "All resources/data in module wait",
+       "n/a",
+       "Widest blast radius"
+      ],
+      [
+       "Effect on output",
+       "Output waits for listed objects",
+       "n/a",
+       "Use when output must wait for a side effect"
+      ],
+      [
+       "Implicit preferred",
+       "Reference attributes instead",
+       "n/a",
+       "depends_on hides data flow"
+      ]
+     ]
+    },
+    {
+     "title": "Lifecycle arguments (all)",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "create_before_destroy",
+       "Create replacement before destroying old",
+       "bool, default false",
+       "Cascades to dependencies; fails with unique-name resources"
+      ],
+      [
+       "prevent_destroy",
+       "Error on any plan that destroys the object",
+       "bool, default false",
+       "Safety net only; deleting the block still destroys"
+      ],
+      [
+       "ignore_changes",
+       "Ignore listed attribute changes",
+       "list of attribute paths or <code>all</code>",
+       "Cannot be an expression; applies to updates not creation; <code>all</code> ignores all"
+      ],
+      [
+       "replace_triggered_by",
+       "Replace when referenced objects change",
+       "list of resource/attribute references",
+       "1.2+; reference to a resource replaces on any change or replacement"
+      ],
+      [
+       "precondition",
+       "Assumption checked before create/read",
+       "condition + error_message",
+       "1.2+; see 4g"
+      ],
+      [
+       "postcondition",
+       "Guarantee checked after create/read",
+       "condition + error_message",
+       "1.2+; can use <code>self</code>"
+      ],
+      [
+       "Literal-only rule",
+       "Values must be known without evaluating other objects",
+       "n/a",
+       "No variables in the first three"
+      ],
+      [
+       "Related: -replace flag",
+       "<code>terraform apply -replace=ADDR</code> forces replacement from CLI",
+       "n/a",
+       "Replaces deprecated taint"
+      ],
+      [
+       "Related: removed block",
+       "<code>removed { from=..  lifecycle { destroy=false } }</code> (1.7+)",
+       "n/a",
+       "Stop managing without destroying"
+      ]
+     ]
+    },
+    {
+     "title": "ignore_changes value forms",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "<code>[tags]</code>",
+       "Ignore whole attribute",
+       "attribute name",
+       "Other attributes still managed"
+      ],
+      [
+       "<code>[tags[\"Owner\"]]</code>",
+       "Ignore one map key",
+       "index path",
+       "Works for maps and lists"
+      ],
+      [
+       "<code>[ingress[0]]</code>",
+       "Ignore one list element",
+       "index path",
+       "Index by position"
+      ],
+      [
+       "<code>all</code>",
+       "Ignore every attribute",
+       "keyword, no brackets quoting issues: <code>ignore_changes = all</code>",
+       "Resource is then effectively create-only"
+      ]
+     ]
+    },
+    {
+     "title": "Dependency graph walk",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "Parallelism",
+       "Independent nodes run concurrently",
+       "-parallelism=N, default 10",
+       "Applies to plan, apply, destroy"
+      ],
+      [
+       "Destroy order",
+       "Reverse of create order",
+       "n/a",
+       "Dependents destroyed first"
+      ],
+      [
+       "Graph build steps",
+       "Resource nodes from config; map provisioners; depends_on edges (step 3); orphans from state; provider nodes and edges; parse interpolations into edges (step 6); root node; split destroy/create nodes; validate no cycles; walk",
+       "n/a",
+       "Cycles are errors"
+      ],
+      [
+       "terraform graph -type",
+       "plan, plan-refresh-only, plan-destroy, apply",
+       "default: simplified resources-only graph when -type omitted",
+       "-draw-cycles highlights cycles"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "index": 0,
+     "steps": [
+      "provider aws box (left) -> the provider configuration node; every resource waits for it (grey arrows) before any API call.",
+      "aws_vpc.main -> arrow to provider: the VPC needs the provider configured first.",
+      "aws_subnet.s -> solid arrow to aws_vpc.main: implicit dependency because it references the VPC id; created after the VPC, destroyed before it.",
+      "aws_instance.app -> solid arrow to aws_subnet.s: implicit dependency via subnet_id reference.",
+      "aws_s3_bucket.logs (bottom) -> dashed arrow from aws_instance.app: explicit depends_on because the instance needs the bucket to exist but reads no attribute of it.",
+      "Walk order: provider, then vpc and bucket in parallel (independent), then subnet, then instance (instance waits for both subnet and bucket). Destroy reverses: instance first, then subnet/bucket, vpc last."
+     ],
+     "legend": "Arrow means depends on (must finish first); solid green = implicit via reference; dashed orange = explicit depends_on; grey = waits for provider configuration."
+    }
+   ],
+   "gaps": "Written from Terraform 1.12 docs knowledge; not re-fetched. Exact graph-step numbering (3, 6) comes from the existing notes, not re-verified. The -module-depth flag status is unverified. | Unconfirmed in 1.12 docs: replace_triggered_by same-module restriction not stated; docs say only managed resources/instances/attributes, not locals/variables | Unconfirmed in 1.12 docs: removed block 1.7 and replace_triggered_by 1.2 not confirmed on fetched pages"
+  },
+  "4g": {
+   "breakdowns": [
+    {
+     "title": "variable validation, pre/postcondition, output precondition, check block",
+     "block": 0,
+     "code": "",
+     "lang": "hcl",
+     "items": [
+      {
+       "part": "variable \"image_id\" {",
+       "does": "Input variable declaration; validation lives inside it."
+      },
+      {
+       "part": "validation {",
+       "does": "Block that validates the input value at plan start. Multiple validation blocks allowed per variable."
+      },
+      {
+       "part": "condition = length(var.image_id) &gt; 4 &amp;&amp; substr(var.image_id, 0, 4) == \"ami-\"",
+       "does": "Boolean expression; true means valid. <code>&amp;&amp;</code> short-circuits are not guaranteed, so guard with length first or use <code>can()</code>/<code>startswith</code>. May only refer to this variable (before 1.9) and later to other objects (1.9+)."
+      },
+      {
+       "part": "error_message = \"image_id must start with \\\"ami-\\\".\"",
+       "does": "Text shown on failure. Must be a string; should be a full sentence ending in period or question mark. Escape inner quotes."
+      },
+      {
+       "part": "lifecycle { precondition { ... } }",
+       "does": "Condition evaluated before the resource is created/updated; failure stops processing for that object."
+      },
+      {
+       "part": "data.aws_ami.web.architecture == \"x86_64\"",
+       "does": "Precondition checks an assumption about an input/dependency. Can use count.index/each.key."
+      },
+      {
+       "part": "postcondition { ... }",
+       "does": "Evaluated after the object is created/read; failure errors and blocks dependents but does not roll back."
+      },
+      {
+       "part": "self.instance_state == \"running\"",
+       "does": "<code>self</code> refers to the resource's own attributes; allowed only in postconditions (and provisioner/connection)."
+      },
+      {
+       "part": "output \"sg_ports\" { value = ... precondition {...} }",
+       "does": "Output precondition (1.2+) blocks exposing/saving the value if the check fails. Outputs do not have postconditions."
+      },
+      {
+       "part": "contains([80, 443], aws_security_group.web.ingress[0].from_port)",
+       "does": "<code>contains(list, value)</code> returns bool."
+      },
+      {
+       "part": "check \"health\" {",
+       "does": "Top-level block (1.5+), named. Failure only warns."
+      },
+      {
+       "part": "data \"http\" \"site\" { url = \"...\" }",
+       "does": "Scoped data source: exists only inside the check block, so its failures are warnings, not errors; not addressable elsewhere."
+      },
+      {
+       "part": "assert { condition = ...; error_message = ... }",
+       "does": "Assertion evaluated last in plan/apply; multiple assert blocks allowed."
+      },
+      {
+       "part": "${data.http.site.url} returned ${data.http.site.status_code}.",
+       "does": "Interpolation inside error_message uses values from scoped data."
+      }
+     ]
+    },
+    {
+     "title": "failed check output",
+     "block": 1,
+     "code": "",
+     "lang": "out",
+     "items": [
+      {
+       "part": "Warning: Check block assertion failed",
+       "does": "Check failures are warnings; the run exits successfully (exit 0)."
+      },
+      {
+       "part": "on main.tf line 40, in check \"health\":",
+       "does": "Location pointer to the check block."
+      },
+      {
+       "part": "error_message: https://www.terraform.io returned 503.",
+       "does": "Rendered message from error_message."
+      }
+     ]
+    }
+   ],
+   "options": [
+    {
+     "title": "Custom condition arguments",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "condition",
+       "Boolean expression; true = pass",
+       "bool (required)",
+       "Use <code>can()</code> to turn errors into false"
+      ],
+      [
+       "error_message",
+       "Text on failure",
+       "string (required)",
+       "Can interpolate; full sentence recommended"
+      ],
+      [
+       "validation block",
+       "In <code>variable</code>",
+       "0.13+",
+       "Multiple allowed"
+      ],
+      [
+       "precondition",
+       "In <code>lifecycle</code> of resource/data/ephemeral; also in <code>output</code>",
+       "1.2+",
+       "Not in module/check blocks"
+      ],
+      [
+       "postcondition",
+       "In <code>lifecycle</code> of resource/data/ephemeral",
+       "1.2+",
+       "Not on outputs"
+      ],
+      [
+       "check block",
+       "<code>check \"name\" { data {...} assert {...} }</code>",
+       "1.5+",
+       "Name is a label; multiple assert allowed"
+      ],
+      [
+       "self",
+       "Reference to own resource",
+       "postcondition only",
+       "Not allowed in preconditions"
+      ]
+     ]
+    },
+    {
+     "title": "Comparison: when evaluated and effect of failure",
+     "headers": [
+      "Mechanism",
+      "When evaluated",
+      "Failure effect",
+      "Notes"
+     ],
+     "rows": [
+      [
+       "Variable validation",
+       "Plan start, when variable value is known",
+       "Error; stops run",
+       "Input only; <code>terraform validate</code> can evaluate with default"
+      ],
+      [
+       "Precondition",
+       "Before the object is planned/created/read",
+       "Error; blocks the object (and downstream)",
+       "Takes precedence over provider errors"
+      ],
+      [
+       "Postcondition",
+       "After create/update/read",
+       "Error; blocks downstream; no rollback",
+       "Can use <code>self</code>"
+      ],
+      [
+       "Output precondition",
+       "Before output is produced",
+       "Error; value not exposed or saved",
+       "1.2+"
+      ],
+      [
+       "check assert",
+       "End of plan/apply (after all else)",
+       "Warning only; run continues",
+       "1.5+; HCP Terraform health assessments run checks continuously"
+      ],
+      [
+       "Check scoped data",
+       "Inside check",
+       "Warning on data failure",
+       "Not usable outside check"
+      ]
+     ]
+    },
+    {
+     "title": "Where conditions may run / limits",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "Unknown values at plan",
+       "Condition deferred until apply if unknown",
+       "n/a",
+       "Postcondition on computed attrs evaluated at apply"
+      ],
+      [
+       "validate command",
+       "Checks syntax and internal consistency",
+       "n/a",
+       "Does not run API or evaluate unknown values"
+      ],
+      [
+       "Resource with count/for_each",
+       "Evaluated per instance",
+       "n/a",
+       "count.index/each.key allowed"
+      ],
+      [
+       "Data source postcondition",
+       "Evaluated after read",
+       "n/a",
+       "Failed read can defer to apply"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "index": 0,
+     "steps": [
+      "variable validation -> runs first at plan start on input values; failure is an error and stops everything.",
+      "precondition -> evaluated before a resource/data is created or read; failure blocks that object.",
+      "plan / apply action runs -> the provider creates, updates or reads the object.",
+      "postcondition -> evaluated right after the object exists; failure halts downstream but does not undo the object.",
+      "check block -> last step of the run; failure produces a warning only, run continues.",
+      "Left to right is the evaluation order; first four boxes can stop the run (error), the last only warns."
+     ],
+     "legend": "Accent outline = custom condition; red-ish = failure errors and stops; check = warning only; postcondition failure does not roll back."
+    }
+   ],
+   "gaps": "Written from 1.12 docs knowledge; not re-fetched. The statement that variable validation can reference other objects from 1.9 on is recalled, not re-verified in this run. | Unconfirmed in 1.12 docs: Version labels pre/postcondition 1.2, check 1.5, validation 0.13 not shown on fetched 1.12 pages (check page does not state a version); believed correct | Unconfirmed in 1.12 docs: Variable validation row claim terraform validate can evaluate with default not confirmed"
+  },
+  "4h": {
+   "breakdowns": [
+    {
+     "title": "sensitive, ephemeral, write-only, Vault",
+     "block": 0,
+     "code": "",
+     "lang": "hcl",
+     "items": [
+      {
+       "part": "sensitive = true",
+       "does": "Variable/output argument. Redacts value in CLI/UI output as (sensitive value). The value is STILL stored in plaintext in state and plan files."
+      },
+      {
+       "part": "ephemeral = true",
+       "does": "On a variable (1.10+): value exists only during the run, not persisted to state or plan. Can only be used in ephemeral contexts (write-only args, provider config, locals, ephemeral outputs)."
+      },
+      {
+       "part": "provider \"example\" { api_token = var.api_token }",
+       "does": "Provider configuration is an allowed consumer of ephemeral values."
+      },
+      {
+       "part": "ephemeral \"random_password\" \"db\" { length = 16 }",
+       "does": "Ephemeral resource block (1.10+): opened during plan/apply and closed afterward; its result is never stored."
+      },
+      {
+       "part": "password_wo = ephemeral.random_password.db.result",
+       "does": "Write-only argument (1.11+): accepts ephemeral values, sent to provider but never stored in state/plan. Names end in <code>_wo</code>."
+      },
+      {
+       "part": "password_wo_version = 1",
+       "does": "Because the value is not stored, Terraform cannot detect changes; incrementing this number triggers an update that resends the value."
+      },
+      {
+       "part": "output \"token\" { ephemeral = true ... }",
+       "does": "Ephemeral output allowed only in child modules; root module cannot declare ephemeral outputs."
+      },
+      {
+       "part": "data \"vault_aws_access_credentials\" \"creds\"",
+       "does": "Reads dynamic short-lived AWS credentials from Vault. Result is stored in state (data source) unless an ephemeral resource variant is used."
+      },
+      {
+       "part": "backend = \"aws\"",
+       "does": "Mount path of the Vault AWS secrets engine."
+      },
+      {
+       "part": "role = \"terraform\"",
+       "does": "Vault role to generate credentials for."
+      },
+      {
+       "part": "access_key = data.vault_aws_access_credentials.creds.access_key",
+       "does": "Feeds temporary keys into the aws provider so no static keys are in code."
+      }
+     ]
+    },
+    {
+     "title": "CLI handling of secrets",
+     "block": 1,
+     "code": "",
+     "lang": "sh",
+     "items": [
+      {
+       "part": "terraform output -raw db_password",
+       "does": "Prints raw value, bypassing sensitive redaction; avoid in shared logs."
+      },
+      {
+       "part": "export TF_VAR_db_password='...'",
+       "does": "Env var named <code>TF_VAR_&lt;name&gt;</code> supplies a variable value without writing it to files; still shell history risk."
+      },
+      {
+       "part": "terraform apply -var-file=secret.tfvars",
+       "does": "Loads variable values from a file; keep it out of VCS (.gitignore)."
+      }
+     ]
+    }
+   ],
+   "options": [
+    {
+     "title": "Secret-protection techniques",
+     "headers": [
+      "Technique",
+      "Version",
+      "Hidden from CLI",
+      "In state/plan?"
+     ],
+     "rows": [
+      [
+       "sensitive = true",
+       "0.14/0.15+",
+       "yes",
+       "YES, plaintext"
+      ],
+      [
+       "ephemeral variable",
+       "1.10+",
+       "no (combine with sensitive)",
+       "no"
+      ],
+      [
+       "ephemeral output (child module)",
+       "1.10+",
+       "no (combine with sensitive)",
+       "no"
+      ],
+      [
+       "ephemeral resource block",
+       "1.10+",
+       "no",
+       "no"
+      ],
+      [
+       "write-only argument (_wo)",
+       "1.11+",
+       "n/a",
+       "no"
+      ],
+      [
+       "ephemeral + sensitive",
+       "1.10+",
+       "yes",
+       "no"
+      ]
+     ]
+    },
+    {
+     "title": "Ephemeral values: allowed consumers",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "locals",
+       "Can hold ephemeral values",
+       "n/a",
+       "Local becomes ephemeral"
+      ],
+      [
+       "Ephemeral variables / child module outputs",
+       "Yes",
+       "n/a",
+       "Not root outputs"
+      ],
+      [
+       "Write-only arguments",
+       "Yes (<code>_wo</code>)",
+       "n/a",
+       "Main use"
+      ],
+      [
+       "Ephemeral resource blocks",
+       "Yes",
+       "n/a",
+       "Chaining ephemerals"
+      ],
+      [
+       "Provider configuration",
+       "Yes",
+       "n/a",
+       "Token for provider auth"
+      ],
+      [
+       "Provisioner / connection blocks",
+       "Yes",
+       "n/a",
+       "Not stored"
+      ],
+      [
+       "Normal resource arguments",
+       "NO",
+       "n/a",
+       "Plan error"
+      ],
+      [
+       "Non-ephemeral outputs",
+       "NO",
+       "n/a",
+       "Error"
+      ]
+     ]
+    },
+    {
+     "title": "Write-only argument rules",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "_wo suffix",
+       "Name pattern for write-only args (e.g. <code>password_wo</code>)",
+       "provider-defined",
+       "Provider must support it"
+      ],
+      [
+       "_wo_version",
+       "Companion integer; change to force resend",
+       "number",
+       "Only version stored in state"
+      ],
+      [
+       "Readable?",
+       "Cannot be read back; value is null in state",
+       "n/a",
+       "1.11+"
+      ],
+      [
+       "Accepts",
+       "Ephemeral or normal values",
+       "n/a",
+       "Normal values are also not stored"
+      ]
+     ]
+    },
+    {
+     "title": "Sensitive behaviour details",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "Propagation",
+       "Any expression using a sensitive value is sensitive",
+       "n/a",
+       "Output using it must be marked sensitive"
+      ],
+      [
+       "output -raw / -json",
+       "Prints clear value",
+       "n/a",
+       "Use cautiously"
+      ],
+      [
+       "Plan file",
+       "Contains sensitive values in clear",
+       "n/a",
+       "Protect plan files"
+      ],
+      [
+       "nonsensitive()",
+       "Strips sensitivity mark",
+       "function",
+       "Use only if safe"
+      ],
+      [
+       "sensitive() function",
+       "Marks a value sensitive",
+       "function",
+       "Complements variable flag"
+      ],
+      [
+       "Local state",
+       "Plaintext JSON file",
+       "n/a",
+       "Keep out of Git; use remote encrypted backend"
+      ]
+     ]
+    },
+    {
+     "title": "Ways to supply secrets",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "TF_VAR_name env var",
+       "Sets variable",
+       "string; JSON for complex",
+       "Not written to disk"
+      ],
+      [
+       "-var / -var-file",
+       "CLI or file",
+       "n/a",
+       "Exclude file from VCS"
+      ],
+      [
+       "*.auto.tfvars / terraform.tfvars",
+       "Auto loaded",
+       "n/a",
+       "Do not commit secrets"
+      ],
+      [
+       "HCP Terraform variable",
+       "Mark Sensitive to write-only in UI/API",
+       "terraform or env category",
+       "Cannot be read back after save"
+      ],
+      [
+       "Vault provider",
+       "Dynamic/static secrets from Vault",
+       "data sources or ephemeral resources",
+       "Dynamic secrets short TTL; data source copies go to state; ephemeral resource variants are not stored"
+      ],
+      [
+       "Dynamic provider credentials (HCP)",
+       "OIDC workload identity to cloud",
+       "n/a",
+       "No static keys"
+      ]
+     ]
+    },
+    {
+     "title": "Vault provider options (key)",
+     "headers": [
+      "Option",
+      "What it does",
+      "Values / default",
+      "Exam note"
+     ],
+     "rows": [
+      [
+       "address",
+       "Vault server URL",
+       "env VAULT_ADDR",
+       "Required"
+      ],
+      [
+       "token / auth_login",
+       "Auth method",
+       "env VAULT_TOKEN",
+       "Prefer auth_login (AppRole/OIDC)"
+      ],
+      [
+       "namespace",
+       "Enterprise namespace",
+       "env VAULT_NAMESPACE",
+       "Optional"
+      ],
+      [
+       "skip_child_token",
+       "Do not create child token",
+       "bool, default false",
+       "Provider creates child token by default (skip_child_token defaults false; env TERRAFORM_VAULT_SKIP_CHILD_TOKEN)"
+      ],
+      [
+       "vault_kv_secret_v2",
+       "Read KV v2 secret",
+       "data source",
+       "Data source: value ends up in state; ephemeral vault_kv_secret_v2 resource is not stored"
+      ],
+      [
+       "vault_aws_access_credentials",
+       "Dynamic AWS creds",
+       "data source (stored in state) or ephemeral resource (not stored); args backend, role",
+       "Lease expires; rotate"
+      ]
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "index": 0,
+     "steps": [
+      "A: var (sensitive) -> arrow into a resource argument: the value is passed as a normal argument.",
+      "A: resource arg -> state + plan file: the value is written in PLAINTEXT to state and plan; only the CLI display is redacted (labelled CLI shows (sensitive value)).",
+      "B: ephemeral resource/var -> arrow into write-only arg (password_wo): the ephemeral value is opened during the run and given to the provider.",
+      "B: write-only arg -> state + plan file with dashed arrow: the value is dropped; only the _wo_version number is stored.",
+      "Footer: ephemeral values may flow only into locals, ephemeral vars/child outputs, write-only arguments, ephemeral blocks, provider config and provisioner/connection; a normal resource argument cannot take them."
+     ],
+     "legend": "Red outline / label = plaintext secret stored; dashed arrow = value dropped; row A = sensitive, row B = ephemeral + write-only."
+    }
+   ],
+   "gaps": "Written from docs knowledge, not re-fetched. Unverified: exact Vault provider defaults (skip_child_token), whether ephemeral Vault resources exist in the provider version you use, and HCP variable behaviours beyond the sensitive flag."
+  }
+ }
+}

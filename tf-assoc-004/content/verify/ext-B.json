@@ -1,0 +1,110 @@
+[
+ {
+  "type": "replace",
+  "file": "content/ext/03-ext.json",
+  "sub": "3a",
+  "old": "Speculative plan = plan not intended to be applied (plan without -out).",
+  "new": "Speculative plan = plan run only to preview changes, not intended to be applied.",
+  "reason": "Core-workflow page defines it as a preview that does not modify infrastructure; says nothing about -out",
+  "source": "https://developer.hashicorp.com/terraform/intro/v1.12.x/core-workflow",
+  "confidence": "medium"
+ },
+ {
+  "type": "verified",
+  "file": "content/ext/03-ext.json",
+  "sub": "3b",
+  "old": "(unverified)",
+  "new": "Not documented",
+  "source": "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/init",
+  "confidence": "high",
+  "reason": "init page lists no -test-directory or -ignore-remote-version"
+ },
+ {
+  "type": "verified",
+  "file": "content/ext/03-ext.json",
+  "sub": "3c",
+  "old": "(unverified)",
+  "new": "Not documented",
+  "source": "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/validate",
+  "confidence": "high",
+  "reason": "validate page lists only -json and -no-color"
+ },
+ {
+  "type": "verified",
+  "file": "content/ext/03-ext.json",
+  "sub": "3d",
+  "old": "(unverified)",
+  "new": "Not documented",
+  "source": "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/plan",
+  "confidence": "high",
+  "reason": "-concise absent; only -compact-warnings exists on 1.12 plan page"
+ },
+ {
+  "type": "verified",
+  "file": "content/ext/06-ext.json",
+  "sub": "6a",
+  "old": "Optional; docs page states no default (unverified; commonly terraform.tfstate.d)",
+  "new": "Optional; the 1.12 local backend page states no default",
+  "source": "https://developer.hashicorp.com/terraform/language/v1.12.x/backend/local",
+  "confidence": "high",
+  "reason": ""
+ },
+ {
+  "type": "verified",
+  "file": "content/ext/06-ext.json",
+  "sub": "6c",
+  "old": "Default workspace is named default; cannot delete it (unverified on fetched page)",
+  "new": "Default workspace is named default; cannot delete it",
+  "source": "https://developer.hashicorp.com/terraform/language/v1.12.x/state/workspaces",
+  "confidence": "high",
+  "reason": ""
+ },
+ {
+  "type": "verified",
+  "file": "content/ext/06-ext.json",
+  "sub": "6c",
+  "old": "Use in names/tags (unverified on fetched page)",
+  "new": "Use in names/tags",
+  "source": "https://developer.hashicorp.com/terraform/language/v1.12.x/state/workspaces",
+  "confidence": "high",
+  "reason": ""
+ },
+ {
+  "type": "verified",
+  "file": "content/ext/06-ext.json",
+  "sub": "6c",
+  "old": "(unverified)",
+  "new": "Verified on subcommand pages: new -lock -lock-timeout -state=path; delete -force -lock -lock-timeout; select -or-create",
+  "source": "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/workspace/new",
+  "confidence": "high",
+  "reason": "also workspace/delete and workspace/select pages"
+ },
+ {
+  "type": "verified",
+  "file": "content/ext/06-ext.json",
+  "sub": "6d",
+  "old": "Detail on separate page (unverified)",
+  "new": "Detail on separate page (refactor guide links to it)",
+  "source": "https://developer.hashicorp.com/terraform/language/v1.12.x/state/refactor",
+  "confidence": "medium",
+  "reason": ""
+ },
+ {
+  "type": "unresolved",
+  "file": "content/ext/03-ext.json",
+  "sub": "3d",
+  "note": "Plan symbols <=, +/-, -/+ and (known after apply) are not defined on the 1.12 plan page (they are real plan output conventions); plan exit codes without -detailed-exitcode not documented"
+ },
+ {
+  "type": "unresolved",
+  "file": "content/ext/03-ext.json",
+  "sub": "3c",
+  "note": "validate exit codes not documented on 1.12 page"
+ },
+ {
+  "type": "unresolved",
+  "file": "content/ext/06-ext.json",
+  "sub": "6b",
+  "note": "Claim that Local and Consul support locking is not on the locking page (local backend page says it locks using system APIs)"
+ }
+]
