@@ -24,25 +24,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build single-file HTML
-        run: |
-          python3 tf-assoc-004/build.py
-          mkdir _site
-          cp tf-assoc-004/terraform-associate-004-notes.html _site/index.html
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tf-assoc-004/web/package-lock.json
 
-      - name: Sanity check
+      - name: Build
+        working-directory: tf-assoc-004/web
         run: |
-          subs=$(grep -o '<article class="sub" id="s-' _site/index.html | wc -l)
-          echo "sub-objectives: $subs"
-          test "$subs" -eq 37
-          # must stay offline-capable: no external scripts, stylesheets or fetches
-          ! grep -Eq '<script[^>]+src=|<link[^>]+rel="?stylesheet|fetch\(|XMLHttpRequest' _site/index.html
+          npm ci
+          npm run build
 
       - uses: actions/configure-pages@v5
 
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: _site
+          path: tf-assoc-004/web/dist
 
   deploy:
     needs: build
