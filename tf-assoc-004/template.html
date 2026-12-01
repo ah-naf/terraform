@@ -17,6 +17,7 @@
     <button data-view="cards" aria-current="false">Flashcards</button>
   </nav>
   <div class="search"><label class="sr" for="q">Search notes</label><input id="q" type="search" placeholder="Search" autocomplete="off"><kbd>/</kbd></div>
+  <button class="icon-btn" id="sync" aria-label="Sign in to sync progress" title="Sign in to sync progress">☁</button>
   <button class="icon-btn" id="theme" aria-label="Switch theme">☾</button>
 </header>
 <div class="scrim" id="scrim" hidden></div>
@@ -86,5 +87,30 @@
 </main>
 <script type="application/json" id="data">{{DATA}}</script>
 <script>{{JS}}</script>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+import {getFirestore,doc,getDoc,setDoc} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+const app=initializeApp({apiKey:"AIzaSyCIzuDY0rlojftNh392OG9Qh0B5dgJj6AQ",authDomain:"blocker-13726.firebaseapp.com",projectId:"blocker-13726",storageBucket:"blocker-13726.firebasestorage.app",messagingSenderId:"931111315546",appId:"1:931111315546:web:f894d9d19e104d88e75063"});
+const auth=getAuth(app),db=getFirestore(app),btn=document.getElementById('sync');
+let uid=null,timer;
+const ref=()=>doc(db,'tf004_progress',uid);
+const push=S=>{if(!uid)return;clearTimeout(timer);timer=setTimeout(()=>setDoc(ref(),{json:JSON.stringify(S),at:S.at||Date.now()}).catch(console.error),800)};
+btn.onclick=()=>uid?(confirm('Sign out of sync?')&&signOut(auth)):signInWithPopup(auth,new GoogleAuthProvider()).catch(e=>alert(e.message));
+function ready(){
+  window.__tfPush=push;
+  onAuthStateChanged(auth,async u=>{
+    uid=u?u.uid:null;
+    btn.textContent=u?'☁✓':'☁';btn.title=u?'Synced as '+u.email+' (click to sign out)':'Sign in to sync progress';
+    if(!uid)return;
+    try{
+      const s=await getDoc(ref()),T=window.__tf;
+      if(s.exists()&&(s.data().at||0)>(T.S.at||0))T.apply(JSON.parse(s.data().json));
+      else push(T.S);
+    }catch(e){console.error(e)}
+  });
+}
+window.__tf?ready():document.addEventListener('tf-ready',ready,{once:true});
+</script>
 </body>
 </html>

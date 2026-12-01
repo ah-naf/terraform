@@ -5,7 +5,7 @@ const DATA=JSON.parse($('#data').textContent);
 const KEY='tf004.v1';
 let mem={};
 function load(){try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return mem}}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){mem=S}}
+function save(){S.at=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){mem=S}window.__tfPush&&window.__tfPush(S)}
 const S=Object.assign({studied:{},conf:{},known:{},qres:{},mode:'focus',theme:''},load());
 const subs=DATA.subs; // [{id,obj,title,new}]
 const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
@@ -457,4 +457,7 @@ function initCards(art){
 $('#m-focus').onclick;
 
 setMode(S.mode==='all'?'all':'focus');renderProgress();
+/* cloud sync hooks (used by firebase module script) */
+window.__tf={S,save,apply(c){Object.assign(S,c);try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}applyTheme();setMode(S.mode==='all'?'all':'focus');renderProgress()}};
+document.dispatchEvent(new Event('tf-ready'));
 })();
