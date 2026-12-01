@@ -186,6 +186,94 @@
       1
      ],
      "explain": "Init installs modules; required after changing source."
+    },
+    {
+     "type": "single",
+     "q": "Which statement correctly describes <code>source = \"git::https://example.com/net.git//modules/subnet?ref=v2.1.0\"</code>?",
+     "options": [
+      "Terraform downloads the registry module <code>net</code> at version 2.1.0 and uses its <code>subnet</code> submodule",
+      "The <code>//</code> is a comment marker, so the module root is the repository root at <code>v2.1.0</code>",
+      "Terraform clones the repository at tag/ref <code>v2.1.0</code> and uses the <code>modules/subnet</code> subdirectory as the module",
+      "The <code>ref</code> query string is ignored unless a separate <code>version</code> argument is also set"
+     ],
+     "answer": [
+      2
+     ],
+     "explain": "The <code>git::</code> prefix forces the Git getter, <code>//</code> separates the repo from a subdirectory inside it, and <code>?ref=</code> selects a branch, tag or commit. <code>version</code> is for registry modules only."
+    },
+    {
+     "type": "single",
+     "q": "A engineer writes <code>source = var.use_v2 ? \"./modules/v2\" : \"./modules/v1\"</code> in a module block. What happens?",
+     "options": [
+      "Terraform rejects it, because <code>source</code> must be a literal string known before evaluation",
+      "It works and picks the directory at plan time based on the variable value",
+      "It works only if <code>use_v2</code> has a default value",
+      "It works, but only with local paths and only in the root module"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "Module <code>source</code> (and <code>version</code>) are resolved during <code>terraform init</code>, before variables are evaluated, so expressions and references are not allowed."
+    },
+    {
+     "type": "single",
+     "q": "A module call uses <code>source = \"../shared/app\"</code>. How does Terraform handle this local path during <code>terraform init</code>?",
+     "options": [
+      "It downloads a zip of the directory into <code>.terraform/modules</code> and uses that snapshot until <code>-upgrade</code>",
+      "It requires a <code>version</code> argument so that the local directory can be locked",
+      "It copies the files into <code>.terraform/modules</code> and later edits are ignored until the next init",
+      "It uses the directory in place without copying it, so later edits are picked up without re-running init"
+     ],
+     "answer": [
+      3
+     ],
+     "explain": "Local path modules are referenced in place and not copied or versioned, so edits are picked up without re-running init. Init is only needed when a module call is added or its source changes."
+    },
+    {
+     "type": "multi",
+     "q": "Which statements about module <code>source</code> addresses are correct? (Select all that apply — choose 3)",
+     "options": [
+      "A source may reference an input variable if the variable has a default",
+      "A private registry module can be addressed as <code>HOST/NAMESPACE/NAME/PROVIDER</code>",
+      "Any source type can be paired with a <code>version</code> constraint",
+      "A <code>github.com/org/repo</code> shorthand is treated as a Git source",
+      "An HTTP(S) URL to a <code>.zip</code> archive can be downloaded and unpacked as a module"
+     ],
+     "answer": [
+      1,
+      3,
+      4
+     ],
+     "explain": "Registry (public or private host-prefixed), GitHub shorthand and archive URLs are valid. Sources must be literals, and <code>version</code> works only with registry sources."
+    },
+    {
+     "type": "multi",
+     "q": "Which values can follow <code>?ref=</code> in a Git module source? (Select all that apply — choose 3)",
+     "options": [
+      "A branch name",
+      "A semantic version range such as <code>~&gt; 1.2</code>",
+      "A tag name",
+      "A commit SHA",
+      "A registry namespace"
+     ],
+     "answer": [
+      0,
+      2,
+      3
+     ],
+     "explain": "Git refs may be branches, tags or commit IDs. Version ranges are only meaningful for registry modules through the <code>version</code> argument."
+    },
+    {
+     "type": "tf",
+     "q": "Terraform downloads any not-yet-installed modules automatically when you run <code>terraform plan</code>.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Modules are installed by <code>terraform init</code> (or <code>terraform get</code>). Plan on an uninstalled module reports that the module is not installed and asks you to run init."
     }
    ],
    "flashcards": [
@@ -366,6 +454,92 @@
       3
      ],
      "explain": "Scope is per module; resources and locals are not exposed."
+    },
+    {
+     "type": "single",
+     "q": "A child module declares <code>variable \"cidr\" { type = string }</code> with no default, and the parent's module block omits <code>cidr</code>. What happens on <code>terraform plan</code>?",
+     "options": [
+      "Terraform prompts interactively for the value, like a root module variable",
+      "Terraform uses the root module's <code>cidr</code> variable by name if one exists",
+      "The value defaults to an empty string and the plan continues",
+      "Terraform errors that the required argument <code>cidr</code> is missing from the module call"
+     ],
+     "answer": [
+      3
+     ],
+     "explain": "Child module inputs are only set through arguments in the module block. A required input that is not passed is a configuration error; there is no interactive prompt or name-based inheritance."
+    },
+    {
+     "type": "single",
+     "q": "A child module has <code>output \"token\" { value = var.api_token }</code> where <code>api_token</code> is <code>sensitive = true</code>. What does Terraform do?",
+     "options": [
+      "Silently marks the output sensitive and continues without complaint",
+      "Returns an error unless the output is also declared <code>sensitive = true</code>",
+      "Allows it, but the output is encrypted in state",
+      "Allows it, but the value is redacted only in the root module"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Terraform requires outputs derived from sensitive values to be explicitly marked sensitive so the exposure is intentional (or wrapped in <code>nonsensitive()</code> deliberately)."
+    },
+    {
+     "type": "single",
+     "q": "A module call uses <code>for_each = toset([\"blue\",\"green\"])</code> and the child module has <code>output \"ip\"</code>. How is blue's output referenced from the root?",
+     "options": [
+      "<code>module.web[\"blue\"].ip</code>",
+      "<code>module.web.blue.ip</code>",
+      "<code>module.web.ip[\"blue\"]</code>",
+      "<code>module.web[0].ip</code>"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "With <code>for_each</code> the module call becomes a map of instances keyed by the set/map key, so you index the module itself, then access the output."
+    },
+    {
+     "type": "multi",
+     "q": "Which of these can a child module use WITHOUT the parent passing them as arguments? (Select all that apply — choose 2)",
+     "options": [
+      "The parent module's local values",
+      "The parent's input variables, by name",
+      "Its own local values",
+      "Attributes of resources in the parent module",
+      "The default (unaliased) provider configuration inherited from the caller"
+     ],
+     "answer": [
+      2,
+      4
+     ],
+     "explain": "Scope is per module. Locals and variables are not shared across the boundary; the only implicit inheritance is default provider configurations."
+    },
+    {
+     "type": "multi",
+     "q": "A variable is declared <code>sensitive = true</code> in a module. Which statements are true? (Select all that apply — choose 2)",
+     "options": [
+      "The value is encrypted in the state file",
+      "Outputs that are derived from it must also be marked sensitive",
+      "The value is excluded from saved plan files",
+      "The value is still stored in plain text in the state file",
+      "It cannot be passed on to another child module"
+     ],
+     "answer": [
+      1,
+      3
+     ],
+     "explain": "Sensitivity redacts CLI display and forces propagation, but it does not encrypt or remove the data from state."
+    },
+    {
+     "type": "tf",
+     "q": "The value of a root module output marked <code>sensitive = true</code> is still shown in plain text by <code>terraform output -json</code>.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "Sensitive outputs are redacted in normal plan/apply and <code>terraform output</code> display, but the <code>-json</code> (and raw) forms print the real value. Protect state and CLI access accordingly."
     }
    ],
    "flashcards": [
@@ -567,6 +741,93 @@
       2
      ],
      "explain": "Init (and get) download modules."
+    },
+    {
+     "type": "single",
+     "q": "A child module declares <code>configuration_aliases = [aws.replica]</code> for the <code>aws</code> provider. The root has <code>provider \"aws\" { alias = \"west\" }</code>. Which module block passes it correctly?",
+     "options": [
+      "<code>providers = { aws.replica = aws.west }</code>",
+      "<code>provider = aws.west</code>",
+      "<code>providers = [aws.west]</code>",
+      "<code>providers = { aws = aws.replica }</code>"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "The <code>providers</code> map is keyed by the child's local provider name (with alias) and the value is the parent's provider configuration. The singular <code>provider</code> argument is a resource meta-argument, not a module one."
+    },
+    {
+     "type": "single",
+     "q": "Module <code>app</code> must be applied only after module <code>db</code> finishes, but it consumes none of db's outputs. What is supported?",
+     "options": [
+      "A <code>lifecycle</code> block with <code>depends_on</code> in the module block",
+      "A <code>provisioner</code> block inside the module call",
+      "<code>depends_on = [module.db]</code> in the <code>app</code> module block",
+      "A <code>wait_for</code> argument in the module block"
+     ],
+     "answer": [
+      2
+     ],
+     "explain": "<code>depends_on</code> is a supported meta-argument on module blocks. The module block has no <code>lifecycle</code> argument."
+    },
+    {
+     "type": "single",
+     "q": "A module contains its own <code>provider \"aws\" { ... }</code> block. Which restriction applies to calling it?",
+     "options": [
+      "It must be called with <code>providers</code> set explicitly, never inherited",
+      "The module call cannot use <code>count</code>, <code>for_each</code> or <code>depends_on</code>",
+      "It can only be called from the root module",
+      "The module can only be sourced from a local path"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Modules that define their own provider configurations are legacy-style and incompatible with <code>count</code>, <code>for_each</code> and <code>depends_on</code> on the module call. Providers belong in the root module."
+    },
+    {
+     "type": "multi",
+     "q": "Which are valid meta-arguments in a module block in Terraform 1.12? (Select all that apply — choose 3)",
+     "options": [
+      "<code>count</code>",
+      "<code>providers</code>",
+      "<code>lifecycle</code>",
+      "<code>depends_on</code>",
+      "<code>provisioner</code>"
+     ],
+     "answer": [
+      0,
+      1,
+      3
+     ],
+     "explain": "Module blocks support <code>source</code>, <code>version</code>, <code>count</code>, <code>for_each</code>, <code>providers</code> and <code>depends_on</code>. There is no <code>lifecycle</code> argument on module blocks."
+    },
+    {
+     "type": "multi",
+     "q": "A module call uses <code>for_each</code>. Which are true? (Select all that apply — choose 2)",
+     "options": [
+      "<code>each.key</code> can be used in the module block's arguments",
+      "It accepts a plain <code>list(string)</code> without conversion",
+      "Each instance has an address like <code>module.x[\"key\"]</code> in state",
+      "<code>each.value</code> is automatically visible inside the child module's resources",
+      "Instances are addressed by numeric index"
+     ],
+     "answer": [
+      0,
+      2
+     ],
+     "explain": "<code>each.*</code> is only available in the calling block and must be passed in as a variable. <code>for_each</code> requires a map or set, and addresses use string keys."
+    },
+    {
+     "type": "tf",
+     "q": "If you delete a <code>module</code> block from the configuration, the next plan proposes destroying the resources that module instance created.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "Removing the call removes the desired resources, so Terraform plans their destruction. To keep the objects, use <code>removed</code> blocks (1.7+) or <code>terraform state rm</code> first."
     }
    ],
    "flashcards": [
@@ -785,6 +1046,93 @@
       4
      ],
      "explain": "version is registry only; get -update does the opposite of pinning."
+    },
+    {
+     "type": "single",
+     "q": "Which installed version satisfies <code>version = \"~&gt; 5.2.1\"</code>?",
+     "options": [
+      "5.3.0",
+      "6.0.0",
+      "5.2.7",
+      "5.2.0"
+     ],
+     "answer": [
+      2
+     ],
+     "explain": "The <code>~&gt;</code> operator allows only the rightmost component to increase: <code>&gt;= 5.2.1, &lt; 5.3.0</code>."
+    },
+    {
+     "type": "single",
+     "q": "Which statement about <code>.terraform.lock.hcl</code> and modules is correct?",
+     "options": [
+      "It pins module versions along with providers",
+      "It records only provider selections; module versions are controlled by constraints in the module block",
+      "It pins registry modules but not Git modules",
+      "It is regenerated on every plan, so module versions float"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "The dependency lock file covers providers only. Pin modules with exact <code>version</code> constraints or Git refs, and use <code>init -upgrade</code> to move forward."
+    },
+    {
+     "type": "single",
+     "q": "A registry module has <code>version = \"&gt;= 3.0, &lt; 4.0\"</code> and 3.1 is installed; 3.9 is now published. Which command moves you to 3.9?",
+     "options": [
+      "<code>terraform get</code>",
+      "<code>terraform plan -upgrade</code>",
+      "<code>terraform validate</code>",
+      "<code>terraform init -upgrade</code>"
+     ],
+     "answer": [
+      3
+     ],
+     "explain": "Plain init and get keep the installed version if it still satisfies the constraint. <code>init -upgrade</code> re-selects the newest allowed version."
+    },
+    {
+     "type": "multi",
+     "q": "Which are valid in a Terraform version constraint string? (Select all that apply — choose 3)",
+     "options": [
+      "<code>^</code> (caret)",
+      "<code>!=</code>",
+      "<code>~&gt;</code>",
+      "<code>=~</code>",
+      "<code>&gt;= 1.0, &lt; 2.0</code> (comma-combined)"
+     ],
+     "answer": [
+      1,
+      2,
+      4
+     ],
+     "explain": "Terraform supports <code>=</code>, <code>!=</code>, <code>&gt;</code>, <code>&gt;=</code>, <code>&lt;</code>, <code>&lt;=</code> and <code>~&gt;</code>, combined with commas."
+    },
+    {
+     "type": "multi",
+     "q": "Which statements about registry module versioning are true? (Select all that apply — choose 2)",
+     "options": [
+      "With no <code>version</code> argument, init installs the newest available release",
+      "The lock file records the selected module version",
+      "<code>version</code> also applies to Git sources",
+      "A pre-release version is selected only by an exact (<code>=</code>) constraint",
+      "<code>~&gt; 1.2</code> may select 2.0"
+     ],
+     "answer": [
+      0,
+      3
+     ],
+     "explain": "Unconstrained registry modules float to the latest at install time, and pre-releases need an exact match. The lock file is provider-only."
+    },
+    {
+     "type": "tf",
+     "q": "Adding a <code>version</code> argument to a module whose source is a local path is ignored without error.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Terraform errors because version constraints are not supported for local path modules; they are valid for registry modules only."
     }
    ],
    "flashcards": [

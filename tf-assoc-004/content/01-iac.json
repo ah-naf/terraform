@@ -203,6 +203,94 @@
       2
      ],
      "explain": "Providers, state and plans are core; no hypervisor or agents are needed."
+    },
+    {
+     "type": "single",
+     "q": "Your configuration declares three <code>aws_instance</code> resources. State tracks all three, but someone deleted one instance in the AWS console. What does the next <code>terraform apply</code> do?",
+     "options": [
+      "Fails because state and reality disagree",
+      "Destroys all three and recreates them",
+      "Replaces only the other two so all three match",
+      "Refreshes state, notices one is missing, and plans to create just that one"
+     ],
+     "answer": [
+      3
+     ],
+     "explain": "Terraform refreshes state against real infrastructure, sees one object is gone, and plans only the difference needed to reach the declared desired state."
+    },
+    {
+     "type": "single",
+     "q": "Which task is performed by a provider plugin rather than by Terraform Core?",
+     "options": [
+      "Translating create/read/update/delete operations on a resource into calls to a remote API",
+      "Building the resource dependency graph from references",
+      "Comparing configuration with prior state to produce a plan",
+      "Reading configuration files and the state"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "Core parses configuration, builds the graph and diffs desired vs. prior state. Providers implement resource types and make the actual API calls."
+    },
+    {
+     "type": "single",
+     "q": "In one file, <code>aws_eip.ip</code> is written first and references <code>aws_instance.web.id</code>, while <code>aws_instance.web</code> appears later in another file. In what order does Terraform create them?",
+     "options": [
+      "The EIP first, because it appears first alphabetically or in file order",
+      "They are created in parallel regardless of the reference",
+      "The instance first, because the reference creates an implicit dependency",
+      "Whichever file is loaded first"
+     ],
+     "answer": [
+      2
+     ],
+     "explain": "Order is derived from the dependency graph built from references, not from block or file order."
+    },
+    {
+     "type": "multi",
+     "q": "Which statements describe Terraform's declarative model? (Select all that apply — choose 3)",
+     "options": [
+      "The order of resource blocks across files determines creation order",
+      "The configuration describes the desired end state",
+      "Re-running apply with no changes to config or infrastructure results in no changes",
+      "You must write explicit steps to delete resources you removed from config",
+      "Terraform computes the difference between desired and current state"
+     ],
+     "answer": [
+      1,
+      2,
+      4
+     ],
+     "explain": "Declarative means you state the end result; Terraform works out the steps. Block order is irrelevant and removed resources are destroyed automatically."
+    },
+    {
+     "type": "multi",
+     "q": "Which are true of Terraform Core? (Select all that apply — choose 3)",
+     "options": [
+      "It contains built-in knowledge of each cloud's API",
+      "It reads configuration and state to plan changes",
+      "It stores each provider's credentials in the state file by design",
+      "It builds a graph of resources and their dependencies",
+      "It communicates with provider plugins over RPC"
+     ],
+     "answer": [
+      1,
+      3,
+      4
+     ],
+     "explain": "Core is cloud-agnostic; API knowledge lives in providers. Core handles config/state, the graph, and RPC with plugins."
+    },
+    {
+     "type": "tf",
+     "q": "If you run <code>terraform apply</code> without a saved plan file, the changes applied are exactly those from an earlier <code>terraform plan</code> you reviewed.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Without a saved plan, apply generates a new plan at apply time. Only a plan saved with <code>-out</code> and applied by file name is applied as reviewed."
     }
    ],
    "flashcards": [
@@ -383,6 +471,94 @@
       0
      ],
      "explain": "The intro page states this."
+    },
+    {
+     "type": "single",
+     "q": "An auditor asks who changed a firewall rule last month and why. Which IaC advantage most directly answers this?",
+     "options": [
+      "Parallel resource creation",
+      "Configuration stored in version control with commit history",
+      "Automatic drift prevention",
+      "Provider plugin caching"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Because infrastructure is code in version control, commits and reviews record who changed what and why."
+    },
+    {
+     "type": "single",
+     "q": "A team needs staging and production to be identical except instance size. Which IaC approach best supports this?",
+     "options": [
+      "Maintain two fully separate copies of the configuration",
+      "Manually edit the console after each apply",
+      "The same configuration with different input variable values",
+      "Copy the state file between environments"
+     ],
+     "answer": [
+      2
+     ],
+     "explain": "One configuration parameterized by variables gives repeatable, consistent environments with controlled differences."
+    },
+    {
+     "type": "single",
+     "q": "A team destroys a dev environment every night and rebuilds it each morning. Which IaC property makes the rebuild reliable?",
+     "options": [
+      "The configuration fully describes the environment, so it can be recreated repeatably",
+      "Terraform keeps virtual machines in a stopped state in state",
+      "The destroy operation never deletes data",
+      "Terraform stores backups of each resource"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "Repeatability: infrastructure defined in code can be recreated consistently on demand."
+    },
+    {
+     "type": "multi",
+     "q": "Which are benefits of keeping Terraform configuration in version control? (Select all that apply — choose 3)",
+     "options": [
+      "It automatically encrypts the state file",
+      "It gives a history of changes",
+      "It guarantees there will be no drift",
+      "It enables peer review through pull requests",
+      "Reverting to an earlier configuration revision and applying it is a way to roll back"
+     ],
+     "answer": [
+      1,
+      3,
+      4
+     ],
+     "explain": "VCS provides history, review and revertability. It does not encrypt state or prevent out-of-band changes."
+    },
+    {
+     "type": "multi",
+     "q": "Which are true of how Terraform processes its resource graph? (Select all that apply — choose 3)",
+     "options": [
+      "Every reference between resources must also be listed in depends_on",
+      "Resources with no dependency between them can be handled concurrently",
+      "References between resources create implicit dependencies",
+      "Destroy order is identical to create order",
+      "By default up to 10 operations run concurrently"
+     ],
+     "answer": [
+      1,
+      2,
+      4
+     ],
+     "explain": "Implicit dependencies come from references; independent nodes run in parallel (default <code>-parallelism=10</code>). Destroy runs in reverse dependency order."
+    },
+    {
+     "type": "tf",
+     "q": "By default, <code>terraform plan</code> refreshes real infrastructure state before computing proposed changes, which lets it surface drift.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "Plan performs a refresh by default (disable with <code>-refresh=false</code>), so out-of-band changes show up in the proposed diff."
     }
    ],
    "flashcards": [
@@ -573,6 +749,93 @@
       0
      ],
      "explain": "Sentinel is available in Terraform Enterprise and HCP Terraform."
+    },
+    {
+     "type": "single",
+     "q": "A configuration uses an <code>azurerm_dns_a_record</code> whose <code>records</code> references <code>aws_instance.web.public_ip</code>. What happens on <code>terraform destroy</code>?",
+     "options": [
+      "Both are destroyed in parallel because they use different providers",
+      "The DNS record is destroyed before the instance",
+      "The instance is destroyed first, then the record",
+      "Destroy fails because dependencies cannot cross providers"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Dependencies work across providers. Destroy runs in reverse order, so the dependent DNS record goes first."
+    },
+    {
+     "type": "single",
+     "q": "Which statement about moving a configuration from AWS to Azure is accurate?",
+     "options": [
+      "Switching the provider block is enough; resource types are portable",
+      "Terraform converts resource types automatically at plan time",
+      "Only the provider block and credentials need to change",
+      "The workflow and language stay the same, but resource types and arguments are provider-specific and must be rewritten"
+     ],
+     "answer": [
+      3
+     ],
+     "explain": "Terraform gives one workflow and language, not portable resource types."
+    },
+    {
+     "type": "single",
+     "q": "In the Terraform Registry, which provider tier is published by a technology company that is part of the HashiCorp Technology Partner Program?",
+     "options": [
+      "Official",
+      "Community",
+      "Partner",
+      "Archived"
+     ],
+     "answer": [
+      2
+     ],
+     "explain": "Official = HashiCorp; Partner = verified third-party technology partners; Community = individuals and others."
+    },
+    {
+     "type": "multi",
+     "q": "Which statements about using several providers in one configuration are true? (Select all that apply — choose 3)",
+     "options": [
+      "A single configuration can mix providers from different vendors",
+      "Each provider requires its own separate terraform apply run",
+      "One terraform init downloads all required providers",
+      "The backend must belong to the same cloud as the providers",
+      "A resource can reference attributes of resources from a different provider"
+     ],
+     "answer": [
+      0,
+      2,
+      4
+     ],
+     "explain": "Providers are independent plugins in one graph. One init installs them all and cross-provider references work."
+    },
+    {
+     "type": "multi",
+     "q": "Which of these require HCP Terraform or Terraform Enterprise rather than the open-source CLI alone? (Select all that apply — choose 2)",
+     "options": [
+      "Sentinel policy enforcement",
+      "Saving a plan with -out",
+      "Using local state",
+      "A private registry for modules and providers",
+      "CLI workspaces"
+     ],
+     "answer": [
+      0,
+      3
+     ],
+     "explain": "Sentinel and the private registry are HCP Terraform/Enterprise features. Saved plans, local state and CLI workspaces exist in the CLI."
+    },
+    {
+     "type": "tf",
+     "q": "A single <code>terraform apply</code> can create resources in two different clouds if both providers are configured.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "Both providers sit in the same dependency graph and are applied in one run."
     }
    ],
    "flashcards": [

@@ -248,6 +248,94 @@
       1
      ],
      "explain": "Short source addresses default to the public Terraform Registry host."
+    },
+    {
+     "type": "single",
+     "q": "A lock file pins <code>hashicorp/aws</code> 4.30.0. The configuration says <code>version = \"&gt;= 4.0, &lt; 5.0\"</code>. Versions 4.67.0 and 5.2.0 now exist. What does <code>terraform init -upgrade</code> select?",
+     "options": [
+      "4.30.0, because the lock file wins",
+      "5.2.0, the newest release",
+      "4.67.0 and updates the lock file",
+      "It fails because the lock file conflicts"
+     ],
+     "answer": [
+      2
+     ],
+     "explain": "-upgrade ignores the existing lock selection and picks the newest version allowed by the constraints, then rewrites the lock file."
+    },
+    {
+     "type": "single",
+     "q": "Your team uses Linux CI and macOS laptops. Which command pre-records provider checksums for both platforms in the lock file?",
+     "options": [
+      "terraform init -upgrade",
+      "terraform providers schema",
+      "terraform version -platform=all",
+      "terraform providers lock -platform=linux_amd64 -platform=darwin_arm64"
+     ],
+     "answer": [
+      3
+     ],
+     "explain": "<code>terraform providers lock</code> with multiple <code>-platform</code> flags records hashes for each platform."
+    },
+    {
+     "type": "single",
+     "q": "Which version satisfies <code>~&gt; 1.2</code> but NOT <code>~&gt; 1.2.0</code>?",
+     "options": [
+      "1.2.5",
+      "1.4.0",
+      "1.2.0",
+      "2.0.0"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "<code>~&gt; 1.2</code> means &gt;= 1.2, &lt; 2.0; <code>~&gt; 1.2.0</code> means &gt;= 1.2.0, &lt; 1.3.0. Only 1.4.0 fits the first alone."
+    },
+    {
+     "type": "multi",
+     "q": "Which arguments are valid inside an entry of <code>required_providers</code>? (Select all that apply — choose 3)",
+     "options": [
+      "source",
+      "alias",
+      "version",
+      "region",
+      "configuration_aliases"
+     ],
+     "answer": [
+      0,
+      2,
+      4
+     ],
+     "explain": "An entry accepts <code>source</code>, <code>version</code> and <code>configuration_aliases</code>. alias belongs on provider blocks."
+    },
+    {
+     "type": "multi",
+     "q": "Which are valid provider version constraint strings? (Select all that apply — choose 3)",
+     "options": [
+      "\"~&gt; 1.2\"",
+      "\"^1.2\"",
+      "\"&gt;= 1.2, &lt; 2.0\"",
+      "\"1.*\"",
+      "\"!= 1.3.0\""
+     ],
+     "answer": [
+      0,
+      2,
+      4
+     ],
+     "explain": "Valid operators are =, !=, &gt;, &gt;=, &lt;, &lt;= and ~&gt;. Caret and wildcard forms are not supported."
+    },
+    {
+     "type": "tf",
+     "q": "If the lock file pins a provider version that no longer satisfies a changed constraint, a plain <code>terraform init</code> errors and tells you to use <code>-upgrade</code>.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "Init respects the lock file; if the locked version violates the constraint it reports an error rather than silently changing it."
     }
    ],
    "flashcards": [
@@ -502,6 +590,94 @@
       1
      ],
      "explain": "Type prefix selects the provider; no meta-argument means the default configuration."
+    },
+    {
+     "type": "single",
+     "q": "You want a tree showing which providers the root configuration and each of its modules require, including providers still referenced only by state. Which command?",
+     "options": [
+      "terraform providers",
+      "terraform version",
+      "terraform providers schema -json",
+      "terraform state list"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "<code>terraform providers</code> prints the provider requirement tree by module and also lists providers recorded in state. <code>providers schema</code> dumps resource schemas, <code>version</code> lists installed versions, and <code>state list</code> lists resource addresses."
+    },
+    {
+     "type": "single",
+     "q": "Which command prints the Terraform CLI version and also the provider versions selected for the initialized working directory?",
+     "options": [
+      "terraform providers schema",
+      "terraform version",
+      "terraform validate",
+      "terraform init -version"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "<code>terraform version</code> lists installed provider plugins in an initialized directory."
+    },
+    {
+     "type": "single",
+     "q": "How does Terraform Core learn which resource types and arguments a provider supports?",
+     "options": [
+      "From a hard-coded list inside Core",
+      "By parsing the provider's documentation",
+      "It requests the schema from the provider plugin over RPC",
+      "From the lock file"
+     ],
+     "answer": [
+      2
+     ],
+     "explain": "Providers expose their schema; Core queries the plugin, so Core needs no cloud-specific knowledge."
+    },
+    {
+     "type": "multi",
+     "q": "Which are responsibilities of a provider plugin? (Select all that apply — choose 3)",
+     "options": [
+      "Building the dependency graph",
+      "Defining resource types and data sources",
+      "Storing the state file",
+      "Authenticating and configuring an API client",
+      "Mapping CRUD operations to API calls"
+     ],
+     "answer": [
+      1,
+      3,
+      4
+     ],
+     "explain": "The graph and state belong to Core and the backend."
+    },
+    {
+     "type": "multi",
+     "q": "Which statements about provider-defined functions are true? (Select all that apply — choose 3)",
+     "options": [
+      "They were introduced in Terraform 1.8",
+      "They are called with the syntax provider::&lt;name&gt;::&lt;function&gt;(...)",
+      "Users can define them in HCL with function blocks",
+      "The provider must be declared in required_providers",
+      "They can create or change infrastructure"
+     ],
+     "answer": [
+      0,
+      1,
+      3
+     ],
+     "explain": "Provider functions are pure functions shipped by providers; HCL has no user-defined function blocks."
+    },
+    {
+     "type": "tf",
+     "q": "Setting a <code>version</code> argument inside a <code>provider</code> block is the recommended way to constrain provider versions.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Version constraints belong in <code>required_providers</code>; the provider-block argument is deprecated."
     }
    ],
    "flashcards": [
@@ -736,6 +912,93 @@
       1
      ],
      "explain": "Compound local names resolve the conflict; resources then need an explicit provider argument."
+    },
+    {
+     "type": "single",
+     "q": "The root has a default <code>provider \"aws\"</code> (us-east-1) and an alias <code>west</code> (us-west-2). It calls <code>module \"x\"</code> with <code>providers = { aws = aws.west }</code>. Which region do resources in x without a <code>provider</code> argument use?",
+     "options": [
+      "us-east-1",
+      "us-west-2",
+      "It errors because the key must be aws.west",
+      "Both regions"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "The providers map sets module x's default aws configuration to the root's aws.west."
+    },
+    {
+     "type": "single",
+     "q": "A child module needs two AWS configurations from its caller, <code>aws.src</code> and <code>aws.dst</code>. How should the child declare this?",
+     "options": [
+      "Add two provider blocks with matching aliases in the child",
+      "Use configuration_aliases = [aws.src, aws.dst] in the child's required_providers",
+      "Use two input variables of type provider",
+      "Add alias arguments to the module block"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "<code>configuration_aliases</code> declares aliased configurations the module expects; the caller passes them via <code>providers</code>."
+    },
+    {
+     "type": "single",
+     "q": "A child module contains its own <code>provider \"aws\"</code> block. The root adds <code>for_each</code> to the module call. What is the outcome?",
+     "options": [
+      "It works, one provider per instance",
+      "Not allowed: modules with their own provider configurations are incompatible with count, for_each and depends_on",
+      "It works but only with count",
+      "It works if the provider is aliased"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Legacy modules that define provider blocks cannot use <code>count</code>, <code>for_each</code> or <code>depends_on</code>."
+    },
+    {
+     "type": "multi",
+     "q": "Which statements about the <code>alias</code> meta-argument are true? (Select all that apply — choose 3)",
+     "options": [
+      "A provider block without alias is the default configuration",
+      "provider = \"aws.west\" with quotes is the correct form",
+      "Data sources also accept the provider meta-argument",
+      "Every provider block must have an alias",
+      "An aliased configuration is referenced as aws.west"
+     ],
+     "answer": [
+      0,
+      2,
+      4
+     ],
+     "explain": "The reference is unquoted <code>aws.west</code>; unaliased is default; data blocks accept <code>provider</code> too."
+    },
+    {
+     "type": "multi",
+     "q": "Which are correct about supplying provider configurations to a child module? (Select all that apply — choose 2)",
+     "options": [
+      "Pass them through an input variable",
+      "Use the providers map in the module block",
+      "Use provider = aws.west in the module block",
+      "An unaliased default configuration is inherited implicitly",
+      "Use depends_on"
+     ],
+     "answer": [
+      1,
+      3
+     ],
+     "explain": "Aliased configurations require the plural <code>providers</code> map; only the default is inherited implicitly."
+    },
+    {
+     "type": "tf",
+     "q": "In a resource, the <code>provider</code> meta-argument value is an unquoted reference such as <code>provider = aws.west</code>.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "It is a reference expression, not a string."
     }
    ],
    "flashcards": [
@@ -977,6 +1240,94 @@
       1
      ],
      "explain": "-refresh-only reconciles state with reality only."
+    },
+    {
+     "type": "single",
+     "q": "You run <code>terraform state rm aws_instance.a</code> while the resource is still in configuration, then <code>terraform apply</code>. What happens?",
+     "options": [
+      "The instance is destroyed",
+      "Apply fails because the resource is missing in state",
+      "Terraform plans to create a new instance, leaving the original running but unmanaged",
+      "Nothing changes"
+     ],
+     "answer": [
+      2
+     ],
+     "explain": "state rm only forgets the object. Config still wants it, so a new one is planned while the old stays untouched."
+    },
+    {
+     "type": "single",
+     "q": "Which statement about the <code>lineage</code> and <code>serial</code> fields in a state file is correct?",
+     "options": [
+      "Serial is constant for the life of the state; lineage increments on each write",
+      "Lineage is constant for the life of the state; serial increases as the state changes",
+      "Both increment on every plan",
+      "Lineage stores the Terraform CLI version"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Lineage is an ID fixed at state creation; serial is incremented on changes."
+    },
+    {
+     "type": "single",
+     "q": "What does <code>terraform plan -refresh=false</code> do?",
+     "options": [
+      "Skips refreshing real infrastructure and compares configuration with the state as recorded",
+      "Skips reading configuration",
+      "Disables state locking",
+      "Prevents the plan from being saved"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "With refresh disabled, Terraform trusts recorded state rather than querying remote objects."
+    },
+    {
+     "type": "multi",
+     "q": "Which commands can change state without modifying real infrastructure? (Select all that apply — choose 3)",
+     "options": [
+      "terraform state mv",
+      "terraform plan",
+      "terraform state list",
+      "terraform state rm",
+      "terraform apply -refresh-only"
+     ],
+     "answer": [
+      0,
+      3,
+      4
+     ],
+     "explain": "mv, rm and a refresh-only apply update state only. plan and state list are read-only."
+    },
+    {
+     "type": "multi",
+     "q": "Which statements about state are true? (Select all that apply — choose 3)",
+     "options": [
+      "It maps configuration addresses to real resource IDs",
+      "It is rebuilt from configuration on every plan",
+      "It can contain sensitive values in plain text",
+      "Committing it to public version control is recommended",
+      "terraform state list shows tracked resources"
+     ],
+     "answer": [
+      0,
+      2,
+      4
+     ],
+     "explain": "State is persistent, can hold secrets, and should be protected."
+    },
+    {
+     "type": "tf",
+     "q": "Ephemeral resource data (1.10+) is never persisted to the state file.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "Ephemeral values exist only during the run and are not written to state or plan files."
     }
    ],
    "flashcards": [

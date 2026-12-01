@@ -138,6 +138,93 @@
       1
      ],
      "explain": "Data references are prefixed with data.TYPE.NAME."
+    },
+    {
+     "type": "single",
+     "q": "Both a <code>data</code> block and an <code>ephemeral</code> block (1.10+) can read from an external system. What is the key difference?",
+     "options": [
+      "Data sources run only during apply, ephemeral blocks only during plan",
+      "Ephemeral results are not saved to state or plan files; data source results are",
+      "Ephemeral blocks can be used for any resource argument; data sources cannot",
+      "Data sources are redacted in state, ephemeral results are not"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Ephemeral resources exist only during a run, so their values never persist."
+    },
+    {
+     "type": "single",
+     "q": "A configuration contains both <code>resource \"aws_vpc\" \"main\" {}</code> and <code>data \"aws_vpc\" \"main\" {}</code>. What happens?",
+     "options": [
+      "Error: duplicate name in module",
+      "Terraform merges them into one object",
+      "It is valid; the addresses are <code>aws_vpc.main</code> and <code>data.aws_vpc.main</code>",
+      "Only the first declared block is used"
+     ],
+     "answer": [
+      2
+     ],
+     "explain": "Data addresses carry a <code>data.</code> prefix, so names do not collide."
+    },
+    {
+     "type": "single",
+     "q": "A data block has <code>depends_on = [aws_db_instance.x]</code> and that instance has pending changes in this run. How does this affect the data source?",
+     "options": [
+      "It is read normally during plan",
+      "It is skipped entirely",
+      "It forces the instance to be destroyed first",
+      "Its read is deferred until apply, so its attributes are unknown at plan time"
+     ],
+     "answer": [
+      3
+     ],
+     "explain": "Pending changes in a depends_on target defer the read, producing known-after-apply values."
+    },
+    {
+     "type": "multi",
+     "q": "Which constructs are allowed in a <code>resource</code> block but NOT in a <code>data</code> block? (Select all that apply — choose 2)",
+     "options": [
+      "<code>lifecycle { prevent_destroy = true }</code>",
+      "<code>depends_on</code>",
+      "A <code>provisioner</code> block",
+      "<code>provider</code>",
+      "<code>count</code>"
+     ],
+     "answer": [
+      0,
+      2
+     ],
+     "explain": "Data blocks accept the common meta-arguments, but lifecycle on a data block only supports custom conditions, and provisioners are not allowed."
+    },
+    {
+     "type": "multi",
+     "q": "Which statements about <code>ephemeral</code> blocks (1.10+) are correct? (Select all that apply — choose 3)",
+     "options": [
+      "Their values can be used in provider configuration",
+      "They are declared as a nested block inside a <code>data</code> block",
+      "Their values can be passed to write-only arguments",
+      "Their values can be used in any normal resource argument",
+      "Their results are not stored in the state file"
+     ],
+     "answer": [
+      0,
+      2,
+      4
+     ],
+     "explain": "Ephemeral values may only flow into ephemeral-safe contexts."
+    },
+    {
+     "type": "tf",
+     "q": "A <code>data</code> block is always read during apply and never during plan.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Data sources are read during plan when their arguments are known; reads are deferred only when inputs are unknown."
     }
    ],
    "flashcards": [
@@ -330,6 +417,93 @@
       1
      ],
      "explain": "Attribute references create edges in the dependency graph."
+    },
+    {
+     "type": "single",
+     "q": "<code>aws_subnet.s</code> uses <code>for_each</code> over a map. Which expression yields a list of all subnet IDs?",
+     "options": [
+      "<code>aws_subnet.s[*].id</code>",
+      "<code>aws_subnet.s.ids</code>",
+      "<code>values(aws_subnet.s)[*].id</code>",
+      "<code>aws_subnet.s.id</code>"
+     ],
+     "answer": [
+      2
+     ],
+     "explain": "A for_each resource is a map of objects; use values() (or a for expression) before applying a splat."
+    },
+    {
+     "type": "single",
+     "q": "Where may the <code>self</code> object be used?",
+     "options": [
+      "In the resource's own <code>ami</code> argument",
+      "In an <code>output</code> block",
+      "In a <code>locals</code> block",
+      "In a <code>postcondition</code> of the same resource"
+     ],
+     "answer": [
+      3
+     ],
+     "explain": "self is limited to provisioner/connection blocks and postconditions, where the object already exists."
+    },
+    {
+     "type": "single",
+     "q": "Security group <code>a</code> references <code>b.id</code> and <code>b</code> references <code>a.id</code> in inline rules. What does Terraform report?",
+     "options": [
+      "A dependency cycle error",
+      "Both are created in parallel and patched afterwards",
+      "<code>depends_on</code> is added automatically to resolve it",
+      "The first declared group wins and the reference is ignored"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "Mutual references create a cycle; split rules into separate rule resources to break it."
+    },
+    {
+     "type": "multi",
+     "q": "Which are valid references? (Select all that apply — choose 3)",
+     "options": [
+      "<code>resource.aws_instance.web.id</code>",
+      "<code>path.module</code>",
+      "<code>module.net.vpc_id</code>",
+      "<code>terraform.workspace</code>",
+      "<code>data.aws_ami.id</code>"
+     ],
+     "answer": [
+      1,
+      2,
+      3
+     ],
+     "explain": "Resource references have no <code>resource.</code> prefix, and data references need type and name."
+    },
+    {
+     "type": "multi",
+     "q": "<code>aws_instance.web</code> is created with <code>count = 2</code>. Which references are valid? (Select all that apply — choose 2)",
+     "options": [
+      "<code>aws_instance.web.id</code>",
+      "<code>aws_instance.web.ids</code>",
+      "<code>aws_instance.web.count</code>",
+      "<code>aws_instance.web[*].id</code>",
+      "<code>aws_instance.web[0].id</code>"
+     ],
+     "answer": [
+      3,
+      4
+     ],
+     "explain": "With count the resource is a list, so you must index or splat."
+    },
+    {
+     "type": "tf",
+     "q": "Adding <code>count</code> to a resource that is referenced elsewhere as <code>aws_instance.web.id</code> makes those references invalid until they are updated.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "The resource becomes a list, so the unindexed reference no longer resolves."
     }
    ],
    "flashcards": [
@@ -514,6 +688,93 @@
       1
      ],
      "explain": "Locals name reusable expressions."
+    },
+    {
+     "type": "single",
+     "q": "<code>terraform plan -var 'x=1' -var-file=f.tfvars</code> where <code>f.tfvars</code> contains <code>x = 2</code>. What is <code>var.x</code>?",
+     "options": [
+      "1",
+      "2",
+      "The command errors",
+      "It prompts for a value"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "-var and -var-file are processed in the order given and the later one wins, so f.tfvars (2) overrides -var."
+    },
+    {
+     "type": "single",
+     "q": "<code>terraform plan -var-file=f.tfvars -var 'x=1'</code> where <code>f.tfvars</code> contains <code>x=2</code>. What is <code>var.x</code>?",
+     "options": [
+      "1",
+      "2",
+      "The command errors",
+      "It prompts for a value"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "-var and -var-file are applied in the order given; the later one wins."
+    },
+    {
+     "type": "single",
+     "q": "An output exposes a value derived from a sensitive variable but lacks <code>sensitive = true</code>. What happens?",
+     "options": [
+      "The value is printed in plaintext",
+      "Terraform raises an error requiring the output to be marked sensitive",
+      "Terraform marks it sensitive automatically",
+      "The output is silently omitted"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Outputs referencing sensitive values must be explicitly marked."
+    },
+    {
+     "type": "multi",
+     "q": "Which statements about <code>nullable</code> on a variable are correct? (Select all that apply — choose 2)",
+     "options": [
+      "Null is always an error",
+      "<code>nullable = false</code> makes the variable required",
+      "With <code>nullable = false</code> and a default, passing null uses the default",
+      "It can only be used on string types",
+      "It defaults to true"
+     ],
+     "answer": [
+      2,
+      4
+     ],
+     "explain": "nullable controls whether null is an accepted value."
+    },
+    {
+     "type": "multi",
+     "q": "Which are valid ways to set a root module variable? (Select all that apply — choose 3)",
+     "options": [
+      "<code>-var \"x=1\"</code>",
+      "<code>TF_VAR_x=1</code>",
+      "<code>-var-env x=1</code>",
+      "<code>terraform.tfvars.yaml</code>",
+      "<code>prod.auto.tfvars.json</code>"
+     ],
+     "answer": [
+      0,
+      1,
+      4
+     ],
+     "explain": "YAML var files and -var-env do not exist."
+    },
+    {
+     "type": "tf",
+     "q": "A variable's <code>default</code> can reference another variable, such as <code>default = var.region</code>.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Defaults must be constant values; use locals for computed values."
     }
    ],
    "flashcards": [
@@ -664,6 +925,93 @@
       1
      ],
      "explain": "A non-null default means the module never sees null."
+    },
+    {
+     "type": "single",
+     "q": "A variable has type <code>list(string)</code> and the caller passes <code>[1, 2, true]</code>. What is the result?",
+     "options": [
+      "The values convert to <code>[\"1\", \"2\", \"true\"]</code>",
+      "Error: elements must be strings",
+      "Only the first element is kept",
+      "The value becomes null"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "Terraform implicitly converts primitives to string."
+    },
+    {
+     "type": "single",
+     "q": "A variable of type <code>object({name=string, port=number})</code> receives <code>{name=\"a\", port=80, extra=true}</code>. What happens?",
+     "options": [
+      "Error: unexpected attribute",
+      "The extra attribute is discarded and the value is accepted",
+      "The extra attribute is kept",
+      "Terraform converts the value to a map"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Object conversion drops attributes not in the type."
+    },
+    {
+     "type": "single",
+     "q": "What does <code>tolist(toset([\"b\",\"a\",\"b\"]))</code> return?",
+     "options": [
+      "<code>[\"b\", \"a\", \"b\"]</code>",
+      "<code>[\"b\", \"a\"]</code>",
+      "<code>[\"a\", \"b\"]</code>",
+      "An error"
+     ],
+     "answer": [
+      2
+     ],
+     "explain": "Sets remove duplicates and convert to a lexically sorted list."
+    },
+    {
+     "type": "multi",
+     "q": "Which statements are true? (Select all that apply — choose 2)",
+     "options": [
+      "An object can hold attributes of different types",
+      "Sets keep insertion order",
+      "Every map value must have the same type",
+      "A tuple can change length",
+      "List elements may differ in type"
+     ],
+     "answer": [
+      0,
+      2
+     ],
+     "explain": "Collections are homogeneous; structural types are not."
+    },
+    {
+     "type": "multi",
+     "q": "Which are true about <code>optional()</code>? (Select all that apply — choose 3)",
+     "options": [
+      "It requires an experiment flag",
+      "It is valid only inside an object type constraint",
+      "The second argument sets a default",
+      "An omitted attribute with no default is null",
+      "It can wrap list elements directly"
+     ],
+     "answer": [
+      1,
+      2,
+      3
+     ],
+     "explain": "Stable since 1.3 and only for object attributes."
+    },
+    {
+     "type": "tf",
+     "q": "With type <code>map(any)</code>, the value <code>{a = 1, b = \"x\"}</code> keeps <code>a</code> as a number.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "any resolves to one common type, so both become strings."
     }
    ],
    "flashcards": [
@@ -925,6 +1273,93 @@
       1
      ],
      "explain": "Not possible; only built-in or provider-defined functions."
+    },
+    {
+     "type": "single",
+     "q": "What does <code>coalesce(\"\", null, \"x\", \"y\")</code> return?",
+     "options": [
+      "<code>\"\"</code>",
+      "<code>\"x\"</code>",
+      "<code>null</code>",
+      "<code>\"y\"</code>"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "coalesce skips null and empty strings."
+    },
+    {
+     "type": "single",
+     "q": "<code>for_each = var.names</code> where <code>names</code> is <code>list(string)</code>. What happens?",
+     "options": [
+      "Works, using indexes as keys",
+      "Works, using values as keys",
+      "Error; wrap it in <code>toset()</code>",
+      "Terraform converts it silently"
+     ],
+     "answer": [
+      2
+     ],
+     "explain": "for_each requires a map or set of strings."
+    },
+    {
+     "type": "single",
+     "q": "What does <code>cidrsubnet(\"10.0.0.0/16\", 8, 3)</code> return?",
+     "options": [
+      "<code>10.0.0.0/24</code>",
+      "<code>10.3.0.0/16</code>",
+      "<code>10.0.8.0/24</code>",
+      "<code>10.0.3.0/24</code>"
+     ],
+     "answer": [
+      3
+     ],
+     "explain": "Adding 8 bits gives a /24, netnum 3 selects the fourth block."
+    },
+    {
+     "type": "multi",
+     "q": "Which guard against missing-attribute errors in an expression? (Select all that apply — choose 2)",
+     "options": [
+      "<code>coalesce(var.obj.x, \"d\")</code>",
+      "<code>ifnull(var.obj.x, \"d\")</code>",
+      "<code>lookup(var.map, \"k\", \"d\")</code>",
+      "<code>default(var.obj.x, \"d\")</code>",
+      "<code>try(var.obj.x, \"d\")</code>"
+     ],
+     "answer": [
+      2,
+      4
+     ],
+     "explain": "ifnull and default do not exist, and coalesce does not suppress the error."
+    },
+    {
+     "type": "multi",
+     "q": "Which are true of <code>dynamic</code> blocks? (Select all that apply — choose 3)",
+     "options": [
+      "They can be nested",
+      "A <code>content</code> block is required",
+      "They can generate resource blocks",
+      "The iterator defaults to the block label",
+      "They work for top-level blocks"
+     ],
+     "answer": [
+      0,
+      1,
+      3
+     ],
+     "explain": "Dynamic blocks generate nested blocks only."
+    },
+    {
+     "type": "tf",
+     "q": "A splat expression on a single non-list value, such as <code>aws_instance.web[*].id</code> on a resource without count, returns a one-element list.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "Splat wraps a single value in a list."
     }
    ],
    "flashcards": [
@@ -1149,6 +1584,93 @@
       2
      ],
      "explain": "replace_triggered_by."
+    },
+    {
+     "type": "single",
+     "q": "Which <code>depends_on</code> is valid?",
+     "options": [
+      "<code>depends_on = [aws_s3_bucket.logs.id]</code>",
+      "<code>depends_on = \"aws_s3_bucket.logs\"</code>",
+      "<code>depends_on = [aws_s3_bucket.logs]</code>",
+      "<code>depends_on = var.deps</code>"
+     ],
+     "answer": [
+      2
+     ],
+     "explain": "depends_on takes a static list of whole-object references."
+    },
+    {
+     "type": "single",
+     "q": "An instance must be replaced whenever ANY change (including in-place) occurs to <code>aws_security_group.web</code>. Which lifecycle setting?",
+     "options": [
+      "<code>replace_triggered_by = [aws_security_group.web.id]</code>",
+      "<code>ignore_changes = [security_groups]</code>",
+      "<code>depends_on = [aws_security_group.web]</code>",
+      "<code>replace_triggered_by = [aws_security_group.web]</code>"
+     ],
+     "answer": [
+      3
+     ],
+     "explain": "Referencing the whole resource triggers on any update or replacement; an attribute triggers only when it changes."
+    },
+    {
+     "type": "single",
+     "q": "A target group with a fixed <code>name</code> and <code>create_before_destroy = true</code> fails during replacement. Why?",
+     "options": [
+      "The new object is created while the old one still exists, so the fixed name collides",
+      "The old object is deleted first",
+      "create_before_destroy forbids names",
+      "The provider cannot update names"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "Create-before-destroy needs unique names."
+    },
+    {
+     "type": "multi",
+     "q": "Which are true about <code>lifecycle</code> arguments? (Select all that apply — choose 2)",
+     "options": [
+      "<code>create_before_destroy</code> defaults to true",
+      "<code>prevent_destroy</code> can use <code>var.protect</code>",
+      "<code>prevent_destroy</code> must be a literal value",
+      "<code>ignore_changes</code> accepts attribute names or <code>all</code>",
+      "<code>ignore_changes</code> only accepts strings"
+     ],
+     "answer": [
+      2,
+      3
+     ],
+     "explain": "Lifecycle values must be literals."
+    },
+    {
+     "type": "multi",
+     "q": "Which create an implicit dependency? (Select all that apply — choose 3)",
+     "options": [
+      "<code>subnet_id = aws_subnet.a.id</code>",
+      "An attribute reference inside <code>user_data</code>",
+      "<code>depends_on = [aws_subnet.a]</code>",
+      "Passing <code>module.net.vpc_id</code> into another module",
+      "A comment naming aws_subnet.a"
+     ],
+     "answer": [
+      0,
+      1,
+      3
+     ],
+     "explain": "depends_on is explicit; comments are ignored."
+    },
+    {
+     "type": "tf",
+     "q": "Setting <code>depends_on</code> on a module call makes every resource inside the module wait for the listed dependency.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "The dependency applies to the whole module."
     }
    ],
    "flashcards": [
@@ -1371,6 +1893,93 @@
       2
      ],
      "explain": "Variables use validation; checks use assert."
+    },
+    {
+     "type": "single",
+     "q": "Where should you assert that a data source's RESULT is valid so the run fails if not?",
+     "options": [
+      "A <code>precondition</code> in the data block",
+      "A <code>check</code> block",
+      "A variable <code>validation</code>",
+      "A <code>postcondition</code> in the data block"
+     ],
+     "answer": [
+      3
+     ],
+     "explain": "Postconditions run after the read; check blocks only warn."
+    },
+    {
+     "type": "single",
+     "q": "In 1.12, which is true of variable <code>validation</code>?",
+     "options": [
+      "The condition may reference other variables (1.9+)",
+      "It can only reference the variable itself",
+      "It can reference resources only",
+      "It cannot use functions"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "Since 1.9 validation conditions may refer to other objects."
+    },
+    {
+     "type": "single",
+     "q": "Which expression validates <code>^[a-z]+$</code> and returns a boolean without erroring on no match?",
+     "options": [
+      "<code>regex(\"^[a-z]+$\", var.name)</code>",
+      "<code>can(regex(\"^[a-z]+$\", var.name))</code>",
+      "<code>contains(\"^[a-z]+$\", var.name)</code>",
+      "<code>startswith(var.name, \"^[a-z]+$\")</code>"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "regex errors on no match; can() converts that to false."
+    },
+    {
+     "type": "multi",
+     "q": "Which blocks can contain a <code>postcondition</code>? (Select all that apply — choose 2)",
+     "options": [
+      "<code>resource</code>",
+      "<code>locals</code>",
+      "<code>variable</code>",
+      "<code>output</code>",
+      "<code>data</code>"
+     ],
+     "answer": [
+      0,
+      4
+     ],
+     "explain": "Outputs only support preconditions."
+    },
+    {
+     "type": "multi",
+     "q": "Which are true of <code>check</code> blocks? (Select all that apply — choose 3)",
+     "options": [
+      "They can contain <code>resource</code> blocks",
+      "They can contain one scoped <code>data</code> block",
+      "Errors in the scoped data source are warnings",
+      "Failures are warnings",
+      "They block apply on failure"
+     ],
+     "answer": [
+      1,
+      2,
+      3
+     ],
+     "explain": "Checks are non-blocking."
+    },
+    {
+     "type": "tf",
+     "q": "A <code>precondition</code> can reference <code>self</code>.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "self is only for postconditions."
     }
    ],
    "flashcards": [
@@ -1613,6 +2222,93 @@
       1
      ],
      "explain": "Terraform cannot detect changes to write-only values."
+    },
+    {
+     "type": "single",
+     "q": "Where can an ephemeral value be used?",
+     "options": [
+      "In provider block arguments",
+      "In a normal managed-resource argument",
+      "In a root-module output",
+      "In a normal data-source argument"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "Ephemeral values flow only into ephemeral-safe contexts."
+    },
+    {
+     "type": "single",
+     "q": "Which keeps a DB password out of state and plan?",
+     "options": [
+      "<code>sensitive = true</code> on the variable",
+      "An ephemeral variable passed to a write-only argument",
+      "An encrypted S3 backend",
+      "Wrapping with <code>nonsensitive()</code>"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "sensitive only redacts display."
+    },
+    {
+     "type": "single",
+     "q": "A config reads a secret with a data source and passes it to a resource argument. What is true?",
+     "options": [
+      "Data results are never stored",
+      "sensitive redacts it in state",
+      "The secret is stored in the state file",
+      "HCP Terraform strips it"
+     ],
+     "answer": [
+      2
+     ],
+     "explain": "Data source results are persisted in state."
+    },
+    {
+     "type": "multi",
+     "q": "Which are true of write-only arguments (1.11+)? (Select all that apply — choose 2)",
+     "options": [
+      "Can accept ephemeral values",
+      "Any argument can be write-only",
+      "Available in data sources",
+      "Readable by <code>terraform output</code>",
+      "Not persisted to plan or state"
+     ],
+     "answer": [
+      0,
+      4
+     ],
+     "explain": "Providers define write-only arguments."
+    },
+    {
+     "type": "multi",
+     "q": "Which store secrets in state plaintext? (Select all that apply — choose 3)",
+     "options": [
+      "An ephemeral resource result",
+      "A data source result",
+      "A sensitive variable in a regular argument",
+      "An output marked sensitive",
+      "A write-only argument"
+     ],
+     "answer": [
+      1,
+      2,
+      3
+     ],
+     "explain": "Sensitivity only affects display."
+    },
+    {
+     "type": "tf",
+     "q": "An ephemeral variable's value is written to the plan file for reuse at apply.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Ephemeral values are never persisted."
     }
    ],
    "flashcards": [

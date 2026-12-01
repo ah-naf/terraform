@@ -235,6 +235,77 @@
       1
      ],
      "explain": "No-change plans end as Planned and Finished and are not applied unless allow empty apply is set."
+    },
+    {
+     "type": "single",
+     "q": "A workspace uses Remote execution and your root module has a <code>cloud</code> block. You run <code>terraform apply</code> from your laptop. Where does the run execute and where does output appear?",
+     "options": [
+      "On your laptop, with state uploaded afterwards",
+      "On a self-hosted agent only, never on HCP Terraform workers",
+      "The apply is refused because CLI-driven runs require a VCS connection",
+      "On HCP Terraform; configuration is uploaded and output streams to your terminal"
+     ],
+     "answer": [
+      3
+     ],
+     "explain": "In the CLI-driven workflow with remote execution, the working directory contents are uploaded, the run executes on HCP Terraform, and logs stream back to your terminal."
+    },
+    {
+     "type": "single",
+     "q": "A VCS-driven workspace tracks the <code>main</code> branch. A developer pushes commits to branch <code>feature-x</code> and opens no pull request. What does HCP Terraform do?",
+     "options": [
+      "Queues a plan and apply on the workspace for feature-x",
+      "Nothing; only the tracked branch triggers runs (and pull requests trigger speculative plans)",
+      "Queues a destroy run to clean up the branch",
+      "Switches the workspace to feature-x automatically"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "A VCS workspace reacts to commits on its tracked branch; other branches have no effect unless a pull request is opened, which yields a speculative plan."
+    },
+    {
+     "type": "multi",
+     "q": "Which statements about execution modes are true? (Select all that apply — choose 3)",
+     "options": [
+      "Remote mode executes plans and applies on HCP Terraform workers",
+      "In Local mode, state is still stored in the HCP Terraform workspace",
+      "In Local mode, Sentinel policies are still evaluated on your machine's runs",
+      "Agent mode executes runs on agents you host in your own network",
+      "Execution mode can only be set at organization level, never per workspace"
+     ],
+     "answer": [
+      0,
+      1,
+      3
+     ],
+     "explain": "Local mode only uses HCP Terraform for state storage; runs happen locally, so run-based features such as policy checks are unavailable. Agent mode runs on your own agents. A workspace can override the organization default."
+    },
+    {
+     "type": "single",
+     "q": "In the API-driven workflow, which step must happen before you can create a run with a configuration you built outside VCS?",
+     "options": [
+      "Upload the local state file to the workspace",
+      "Create a configuration version and upload your configuration as a tar.gz archive to it",
+      "Push a plan file produced by <code>terraform plan -out</code>",
+      "Register a webhook for the repository"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "The API workflow creates a configuration version, uploads the archived configuration to its upload URL, and HCP Terraform then creates a run automatically from that upload."
+    },
+    {
+     "type": "tf",
+     "q": "When a workspace is set to Remote execution, <code>terraform plan</code> from the CLI creates a speculative plan that cannot be applied.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "True. A CLI-initiated plan on a remote workspace is speculative: it shows proposed changes but cannot be confirmed or applied."
     }
    ],
    "flashcards": [
@@ -481,6 +552,77 @@
       2
      ],
      "explain": "VCS is not required; Local mode is unsupported."
+    },
+    {
+     "type": "single",
+     "q": "A Sentinel policy is hard-mandatory, but its policy set has \"This policy set can be overridden in the event of mandatory failures\" enabled. A run fails the policy. What is the outcome?",
+     "options": [
+      "The run is permanently blocked; hard-mandatory cannot be overridden",
+      "The run is automatically applied",
+      "Authorized users can override the failure, because the policy set option takes precedence over the policy's level",
+      "The policy is downgraded to advisory and the failure is hidden"
+     ],
+     "answer": [
+      2
+     ],
+     "explain": "For Sentinel, the policy set's override option takes precedence over each policy's enforcement level, so a hard-mandatory failure becomes overridable when the set allows it."
+    },
+    {
+     "type": "single",
+     "q": "An organization-wide policy set must apply everywhere except the <code>sandbox</code> project. What is the supported approach?",
+     "options": [
+      "Apply it globally and exclude the sandbox project in the policy set's scope",
+      "Delete the sandbox workspaces' variable sets",
+      "Set sandbox workspaces to Local execution and keep the global scope",
+      "Use a run trigger from sandbox to a policy workspace"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "Policy sets can be global or scoped to projects, workspaces or tags, and can exclude a project, workspace or tag. (Local execution would only avoid policy checks by dropping remote runs.)"
+    },
+    {
+     "type": "multi",
+     "q": "Which statements about policy enforcement in HCP Terraform are true? (Select all that apply — choose 3)",
+     "options": [
+      "OPA policy evaluations can read cost estimation data",
+      "A failed mandatory policy blocks the apply until the problem is fixed or an allowed override occurs",
+      "OPA policy sets run only as policy evaluations",
+      "Policy sets can be scoped to workspaces carrying specific tags",
+      "Sentinel policies are always evaluated before the plan exists"
+     ],
+     "answer": [
+      1,
+      2,
+      3
+     ],
+     "explain": "Mandatory failures stop the run; OPA runs only as policy evaluations; scope may use tags. Policy evaluations (OPA) cannot access cost estimation data, and policies check the plan, so they run after it."
+    },
+    {
+     "type": "tf",
+     "q": "A failed advisory policy blocks the run until an owner overrides it.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "False. Advisory failures are reported but do not stop the run; only mandatory levels block."
+    },
+    {
+     "type": "single",
+     "q": "Which health assessment capability runs your configuration's <code>check</code> blocks on a schedule against real infrastructure, outside normal runs?",
+     "options": [
+      "Drift detection",
+      "Continuous validation",
+      "Run tasks",
+      "Cost estimation"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Health assessments cover drift detection (state vs real objects) and continuous validation (evaluating check blocks and conditions on an ongoing basis)."
     }
    ],
    "flashcards": [
@@ -741,6 +883,91 @@
       1
      ],
      "explain": "HCP Terraform errors on the same key in multiple global variable sets."
+    },
+    {
+     "type": "single",
+     "q": "A platform team wants one downstream workspace to start whenever any of 25 upstream workspaces applies. What is the constraint?",
+     "options": [
+      "Run triggers do not support more than one source",
+      "Any number is fine as long as all sources are in the same project",
+      "Triggers can only be created by the owners team, with no source limit",
+      "A workspace can have at most 20 source workspaces for run triggers"
+     ],
+     "answer": [
+      3
+     ],
+     "explain": "Each destination workspace can connect up to 20 source workspaces. Creating a trigger requires admin on the destination and permission to read runs in the source."
+    },
+    {
+     "type": "single",
+     "q": "Run triggers fire on a destination workspace whose own auto-apply is enabled, while its \"Auto-apply run triggers\" setting is off. What happens to the triggered run?",
+     "options": [
+      "It plans and waits for manual confirmation, because trigger auto-apply is a separate setting",
+      "It auto-applies because workspace auto-apply is on",
+      "It is discarded",
+      "It runs speculatively only"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "The auto-apply setting for trigger-initiated runs is independent of the workspace's normal auto-apply."
+    },
+    {
+     "type": "single",
+     "q": "Which source-run outcome queues a run in a downstream workspace through a run trigger?",
+     "options": [
+      "A plan that finished with changes pending approval",
+      "A run that applied successfully",
+      "A run whose apply errored partway",
+      "A discarded run"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Only a successful apply in the source workspace queues the downstream run; failed, errored or unapplied runs do not."
+    },
+    {
+     "type": "single",
+     "q": "A project still contains two workspaces. An admin tries to delete the project. What is the result?",
+     "options": [
+      "The workspaces move to the default project and the project is deleted",
+      "The project is deleted and workspaces are destroyed",
+      "The project is archived and hidden but kept",
+      "Deletion is not allowed until the project holds no workspaces (or Stacks)"
+     ],
+     "answer": [
+      3
+     ],
+     "explain": "Only projects that contain no Stacks or workspaces can be deleted; move or remove them first."
+    },
+    {
+     "type": "multi",
+     "q": "Which statements about sensitive variables in HCP Terraform are true? (Select all that apply — choose 3)",
+     "options": [
+      "Their values cannot be viewed in the UI",
+      "Their values cannot be read through the Variables API",
+      "A sensitive variable can be edited in place to become non-sensitive again",
+      "To change attributes other than the value, delete and recreate the variable",
+      "Sensitivity guarantees the value never appears in state"
+     ],
+     "answer": [
+      0,
+      1,
+      3
+     ],
+     "explain": "Sensitive variables are write-only. Users with read and write access can set new values, but other attributes require delete and recreate. State may still contain the value."
+    },
+    {
+     "type": "tf",
+     "q": "Values in a priority variable set override same-key variables set at more specific scopes, including CLI <code>-var</code> flags.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "True. Priority variable sets overwrite same-key values from more specific scopes, including CLI flags and tfvars files."
     }
    ],
    "flashcards": [
@@ -966,6 +1193,77 @@
       2
      ],
      "explain": "Variables tab and remote import are not migration paths."
+    },
+    {
+     "type": "single",
+     "q": "You change <code>backend \"s3\"</code> to a <code>cloud</code> block and want Terraform to copy existing state to the HCP Terraform workspace. Which command requests this?",
+     "options": [
+      "<code>terraform init -reconfigure</code>",
+      "<code>terraform init -upgrade</code>",
+      "<code>terraform init -backend=false</code>",
+      "<code>terraform init -migrate-state</code>"
+     ],
+     "answer": [
+      3
+     ],
+     "explain": "-migrate-state copies state to the new backend. -reconfigure ignores the old configuration and does not migrate."
+    },
+    {
+     "type": "single",
+     "q": "A <code>cloud</code> block selects workspaces by <code>tags</code>. In CI you must pick one non-interactively. Which is correct?",
+     "options": [
+      "Pass <code>-workspace=name</code> to apply",
+      "Set the <code>TF_WORKSPACE</code> environment variable to the workspace name",
+      "Edit the tags in the lock file",
+      "Use <code>TF_CLOUD_TAGS</code>"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "With a tags-based cloud block, TF_WORKSPACE (or <code>terraform workspace select</code>) selects among matching workspaces."
+    },
+    {
+     "type": "tf",
+     "q": "The organization for a <code>cloud</code> block can be provided with the <code>TF_CLOUD_ORGANIZATION</code> environment variable instead of in HCL.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "True. TF_CLOUD_ORGANIZATION and TF_CLOUD_HOSTNAME can supply those cloud settings (1.6+)."
+    },
+    {
+     "type": "multi",
+     "q": "Which can be supplied through environment variables? (Select all that apply — choose 3)",
+     "options": [
+      "The organization (<code>TF_CLOUD_ORGANIZATION</code>)",
+      "A Sentinel policy set attachment",
+      "The workspace (<code>TF_WORKSPACE</code>)",
+      "The workspace execution mode",
+      "The hostname (<code>TF_CLOUD_HOSTNAME</code>)"
+     ],
+     "answer": [
+      0,
+      2,
+      4
+     ],
+     "explain": "Organization, hostname and workspace have env-var equivalents; policy set attachments and execution mode are workspace settings."
+    },
+    {
+     "type": "single",
+     "q": "In CI without <code>terraform login</code>, which environment variable supplies the API token for app.terraform.io?",
+     "options": [
+      "<code>TF_API_TOKEN</code>",
+      "<code>TF_CLOUD_TOKEN</code>",
+      "<code>TF_TOKEN_app_terraform_io</code>",
+      "<code>TF_TOKEN</code>"
+     ],
+     "answer": [
+      2
+     ],
+     "explain": "Credentials env vars are named TF_TOKEN_ plus the hostname with dots replaced by underscores."
     }
    ],
    "flashcards": [

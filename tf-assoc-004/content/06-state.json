@@ -186,6 +186,93 @@
       1
      ],
      "explain": "Backend config is stored in plain text there and may include credentials."
+    },
+    {
+     "type": "single",
+     "q": "With the local backend, where is the state for a non-default workspace named <code>dev</code> stored by default?",
+     "options": [
+      "<code>terraform.tfstate</code> with the workspace name stored inside the file",
+      "<code>terraform.tfstate.d/dev/terraform.tfstate</code>",
+      "<code>.terraform/dev.tfstate</code>",
+      "<code>dev.tfstate</code> next to the configuration"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Non-default workspaces live under <code>terraform.tfstate.d/&lt;name&gt;/</code>; the default workspace uses <code>terraform.tfstate</code>. The directory is configurable with <code>workspace_dir</code>."
+    },
+    {
+     "type": "single",
+     "q": "After a second <code>terraform apply</code> using the local backend, what does <code>terraform.tfstate.backup</code> contain?",
+     "options": [
+      "A copy of the configuration at the time of apply",
+      "A cached provider plugin set",
+      "An encrypted duplicate of the current state",
+      "The state as it was before the most recent apply"
+     ],
+     "answer": [
+      3
+     ],
+     "explain": "The local backend keeps the prior state snapshot in <code>.backup</code> so one step can be recovered; it is not a history."
+    },
+    {
+     "type": "single",
+     "q": "Which local backend argument relocates the default workspace's state file, e.g. to <code>../state/prod.tfstate</code>?",
+     "options": [
+      "<code>path</code>",
+      "<code>workspace_dir</code>",
+      "<code>state_file</code>",
+      "<code>location</code>"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "<code>path</code> sets the state file location (default <code>terraform.tfstate</code>); <code>workspace_dir</code> only moves non-default workspaces."
+    },
+    {
+     "type": "multi",
+     "q": "Which are real drawbacks of relying on the local backend for a team? (Select all that apply — choose 2)",
+     "options": [
+      "It cannot use workspaces",
+      "Teammates have no shared copy of state",
+      "State, including secrets, sits as plain JSON on disk",
+      "It cannot run <code>terraform import</code>",
+      "It does not support <code>-lock-timeout</code> at all"
+     ],
+     "answer": [
+      1,
+      2
+     ],
+     "explain": "The local backend supports workspaces and import; the issue is sharing and plaintext data at rest."
+    },
+    {
+     "type": "multi",
+     "q": "You run <code>terraform workspace new staging</code> on the local backend. Which are true? (Select all that apply — choose 3)",
+     "options": [
+      "The new workspace gets its own state separate from <code>default</code>",
+      "The default workspace state is copied into it",
+      "The workspace is switched to staging immediately",
+      "A different backend must be configured first",
+      "The selected workspace name is remembered inside <code>.terraform</code>"
+     ],
+     "answer": [
+      0,
+      2,
+      4
+     ],
+     "explain": "<code>workspace new</code> creates and selects an empty workspace; the selection is stored in <code>.terraform/environment</code>."
+    },
+    {
+     "type": "tf",
+     "q": "With the local backend, <code>terraform state pull</code> prints the current state as JSON to standard output.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "<code>state pull</code> reads state from the configured backend and writes the raw JSON to stdout, which works for local state too."
     }
    ],
    "flashcards": [
@@ -380,6 +467,93 @@
       1
      ],
      "explain": "force-unlock with the ID releases it; confirm the owner is not running."
+    },
+    {
+     "type": "single",
+     "q": "Another pipeline holds the state lock, and you want your plan to wait up to two minutes before failing. Which flag?",
+     "options": [
+      "<code>-lock-timeout=120s</code>",
+      "<code>-lock=120</code>",
+      "<code>-wait=2m</code>",
+      "<code>-lock-wait=120s</code>"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "<code>-lock-timeout</code> takes a duration; the default is <code>0s</code>, so Terraform fails immediately when the lock is held."
+    },
+    {
+     "type": "single",
+     "q": "You run <code>terraform apply</code> against a backend that does not implement locking. What happens?",
+     "options": [
+      "Terraform refuses to run until you pass <code>-lock=false</code>",
+      "It falls back to a local lock file",
+      "The apply runs without any lock and no error",
+      "It prompts you to confirm the risk"
+     ],
+     "answer": [
+      2
+     ],
+     "explain": "Locking is optional for backends. Without support there is no lock, so concurrent runs are not protected."
+    },
+    {
+     "type": "single",
+     "q": "An S3 backend has <code>key = \"env/prod.tfstate\"</code> and <code>use_lockfile = true</code>. What does Terraform create to hold the lock?",
+     "options": [
+      "A DynamoDB item keyed by the state path",
+      "An object <code>env/prod.tfstate.tflock</code> in the same bucket",
+      "A local file named <code>.terraform.tflock</code>",
+      "A bucket policy statement"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "S3 native locking (<code>use_lockfile</code>) writes a <code>.tflock</code> object beside the state key. The DynamoDB-based <code>dynamodb_table</code> approach is deprecated as of 1.11."
+    },
+    {
+     "type": "multi",
+     "q": "Which are true of <code>terraform force-unlock</code>? (Select all that apply — choose 3)",
+     "options": [
+      "It requires the lock ID",
+      "It runs a refresh before releasing",
+      "<code>-force</code> skips the confirmation prompt",
+      "It does not modify infrastructure or state contents",
+      "It destroys resources created by the lock holder"
+     ],
+     "answer": [
+      0,
+      2,
+      3
+     ],
+     "explain": "It only removes the lock for the current configuration. Use it only for locks you know are stale."
+    },
+    {
+     "type": "multi",
+     "q": "What risks arise from force-unlocking a lock that is held by a live operation? (Select all that apply — choose 2)",
+     "options": [
+      "Terraform destroys the other run's resources",
+      "Two writers may update state concurrently",
+      "The lock holder is cancelled automatically",
+      "State is re-encrypted with a new key",
+      "Updates from the first operation may be overwritten or corrupted"
+     ],
+     "answer": [
+      1,
+      4
+     ],
+     "explain": "The lock exists to serialize writers. Releasing it under a running operation lets writes race."
+    },
+    {
+     "type": "tf",
+     "q": "By default, Terraform retries for a short time when it cannot acquire a state lock before failing.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "The default <code>-lock-timeout</code> is <code>0s</code>, so it fails right away unless you set a timeout."
     }
    ],
    "flashcards": [
@@ -632,6 +806,93 @@
       1
      ],
      "explain": "Only the root-level outputs object."
+    },
+    {
+     "type": "single",
+     "q": "You changed the S3 bucket in a backend block and want Terraform to switch without copying state or asking about the old one. Which command?",
+     "options": [
+      "<code>terraform init -migrate-state</code>",
+      "<code>terraform apply -refresh-only</code>",
+      "<code>terraform state push</code>",
+      "<code>terraform init -reconfigure</code>"
+     ],
+     "answer": [
+      3
+     ],
+     "explain": "<code>-reconfigure</code> ignores the previous backend configuration and does not migrate state. <code>-migrate-state</code> is the opposite: it copies state to the new backend."
+    },
+    {
+     "type": "single",
+     "q": "A consumer reads <code>data.terraform_remote_state.net.outputs.vpc_id</code>, but the producer only declares <code>vpc_id</code> as an output inside a child module. What happens?",
+     "options": [
+      "The read fails because only root module outputs are exposed",
+      "It works, because child outputs are flattened",
+      "It works only if the data source sets <code>depth = 2</code>",
+      "It returns null with a warning"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "<code>terraform_remote_state</code> exposes root module outputs only. Re-export the value from the producer's root module."
+    },
+    {
+     "type": "single",
+     "q": "Backend settings are passed with <code>-backend-config</code>. Where may those values be persisted?",
+     "options": [
+      "In the lock file only",
+      "Nowhere; they are held in memory",
+      "In <code>.terraform/terraform.tfstate</code> and in saved plan files",
+      "Only in the remote state file"
+     ],
+     "answer": [
+      2
+     ],
+     "explain": "Backend config, including credentials supplied at init, is written to the <code>.terraform</code> directory and saved plans, so keep both out of version control."
+    },
+    {
+     "type": "multi",
+     "q": "Which statements about backends are true? (Select all that apply — choose 3)",
+     "options": [
+      "Backend arguments may be read from <code>var.*</code> and <code>local.*</code>",
+      "Changing the backend block requires re-running <code>terraform init</code>",
+      "A root module may contain only one backend block",
+      "Switching backend automatically deletes the old state",
+      "<code>-backend=false</code> skips backend initialization during init"
+     ],
+     "answer": [
+      1,
+      2,
+      4
+     ],
+     "explain": "Backend blocks are static; variables and locals are not allowed. Old state is left in place after migration."
+    },
+    {
+     "type": "multi",
+     "q": "Which arguments does the <code>terraform_remote_state</code> data source accept? (Select all that apply — choose 2)",
+     "options": [
+      "<code>backend</code>",
+      "<code>lock_timeout</code>",
+      "<code>version</code>",
+      "<code>workspace</code>",
+      "<code>state_path</code>"
+     ],
+     "answer": [
+      0,
+      3
+     ],
+     "explain": "It takes <code>backend</code>, <code>config</code>, <code>workspace</code> (default <code>default</code>) and <code>defaults</code>."
+    },
+    {
+     "type": "tf",
+     "q": "With the S3 backend and non-default workspaces, state keys are prefixed with <code>env:/</code> unless <code>workspace_key_prefix</code> is changed.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "The default <code>workspace_key_prefix</code> is <code>env:</code>, so a workspace <code>dev</code> is stored under <code>env:/dev/&lt;key&gt;</code>."
     }
    ],
    "flashcards": [
@@ -899,6 +1160,93 @@
       2
      ],
      "explain": "It is not supported with HCP Terraform and changes only state."
+    },
+    {
+     "type": "single",
+     "q": "You run <code>terraform state rm aws_instance.web</code> but leave the resource block in your configuration. What does the next plan show?",
+     "options": [
+      "Destroy of the instance, since state tracks it",
+      "Creation of a new <code>aws_instance.web</code>; the real instance is untouched",
+      "No changes, since state rm also edits configuration",
+      "An error because the resource is unmanaged"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "<code>state rm</code> only forgets the object; with the block still present, Terraform sees a missing resource and plans to create another."
+    },
+    {
+     "type": "single",
+     "q": "You declared <code>import { to = aws_s3_bucket.logs, id = \"acme-logs\" }</code> and have no matching resource block. Which command drafts it?",
+     "options": [
+      "<code>terraform import -generate=logs.tf</code>",
+      "<code>terraform state show -out=logs.tf</code>",
+      "<code>terraform plan -refresh-only -out=logs.tf</code>",
+      "<code>terraform plan -generate-config-out=generated.tf</code>"
+     ],
+     "answer": [
+      3
+     ],
+     "explain": "<code>-generate-config-out</code> (1.5+) writes a draft resource block for import blocks; the target file must not already exist."
+    },
+    {
+     "type": "single",
+     "q": "A single <code>aws_instance.app</code> is converted to use <code>for_each</code> with key <code>\"a\"</code>. Which block avoids replacement?",
+     "options": [
+      "<code>moved { from = aws_instance.app, to = aws_instance.app[\"a\"] }</code>",
+      "<code>moved { from = aws_instance.app[0], to = aws_instance.app }</code>",
+      "<code>removed { from = aws_instance.app }</code>",
+      "<code>import { to = aws_instance.app[\"a\"], id = \"app\" }</code>"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "A <code>moved</code> block records the address change in state so no destroy/create occurs."
+    },
+    {
+     "type": "multi",
+     "q": "Which state subcommands can modify the state? (Select all that apply — choose 3)",
+     "options": [
+      "<code>terraform state mv</code>",
+      "<code>terraform state list</code>",
+      "<code>terraform state rm</code>",
+      "<code>terraform state push</code>",
+      "<code>terraform state show</code>"
+     ],
+     "answer": [
+      0,
+      2,
+      3
+     ],
+     "explain": "<code>list</code> and <code>show</code> are read-only."
+    },
+    {
+     "type": "multi",
+     "q": "Which are true of <code>terraform apply -refresh-only</code>? (Select all that apply — choose 2)",
+     "options": [
+      "It reverts drift to match configuration",
+      "It is deprecated like <code>terraform refresh</code>",
+      "It updates state and outputs to match real infrastructure",
+      "It is the same as <code>-replace</code>",
+      "It asks for approval unless <code>-auto-approve</code> is given"
+     ],
+     "answer": [
+      2,
+      4
+     ],
+     "explain": "Refresh-only mode reconciles state with reality but never changes infrastructure."
+    },
+    {
+     "type": "tf",
+     "q": "A <code>moved</code> block must be deleted right after the apply that processes it, or the next plan errors.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "Moved blocks can stay in configuration; keeping them in shared modules helps users upgrading from older versions."
     }
    ],
    "flashcards": [

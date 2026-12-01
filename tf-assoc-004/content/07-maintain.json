@@ -200,6 +200,77 @@
       0
      ],
      "explain": "ID formats are provider/resource specific."
+    },
+    {
+     "type": "single",
+     "q": "Three S3 buckets named in <code>var.buckets</code> (a map of key to bucket name) already exist, and <code>aws_s3_bucket.b</code> is declared with <code>for_each = var.buckets</code>. Which config-driven import adopts all three in one plan/apply?",
+     "options": [
+      "Three separate <code>terraform import</code> commands are the only supported way, because <code>import</code> blocks cannot repeat",
+      "An <code>import</code> block that sets <code>count = 3</code> and <code>id = var.buckets</code>",
+      "An <code>import</code> block with <code>for_each = var.buckets</code>, <code>to = aws_s3_bucket.b[each.key]</code> and <code>id = each.value</code> (1.7+)",
+      "An <code>import</code> block whose <code>to</code> is <code>aws_s3_bucket.b</code> and whose <code>id</code> is a list of names"
+     ],
+     "answer": [
+      2
+     ],
+     "explain": "Since Terraform 1.7 an import block accepts <code>for_each</code>, so one block can bind many instances; <code>to</code> uses each.key and <code>id</code> uses each.value. The import block has no <code>count</code>, and a single <code>id</code> binds exactly one remote object."
+    },
+    {
+     "type": "single",
+     "q": "A resource is declared with <code>for_each</code>. Which CLI command correctly imports the instance keyed <code>\"logs\"</code> from an interactive shell?",
+     "options": [
+      "<code>terraform import 'aws_s3_bucket.b[\"logs\"]' logs-bucket-1</code>",
+      "<code>terraform import aws_s3_bucket.b[\"logs\"] logs-bucket-1</code>",
+      "<code>terraform import logs-bucket-1 'aws_s3_bucket.b[\"logs\"]'</code>",
+      "<code>terraform import aws_s3_bucket.b.logs logs-bucket-1</code>"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "The CLI takes ADDRESS then ID. Because the address contains quotes and brackets, wrap it in single quotes so the shell does not strip the inner double quotes. <code>b.logs</code> is not valid instance syntax."
+    },
+    {
+     "type": "single",
+     "q": "There is no <code>resource \"aws_instance\" \"web\"</code> block anywhere in the configuration. You run <code>terraform import aws_instance.web i-0abc123</code> on Terraform 1.12. What happens?",
+     "options": [
+      "Terraform generates a minimal resource block and imports the instance",
+      "The command fails because the address does not exist in the configuration; nothing is written to state",
+      "The instance is imported into state and the next plan proposes to destroy it",
+      "The instance is imported and tagged so Terraform can later adopt it"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "The CLI import command needs a matching resource block in the configuration; it does not write HCL. Only the plannable <code>import</code> block combined with <code>-generate-config-out</code> can generate configuration."
+    },
+    {
+     "type": "multi",
+     "q": "Which statements about importing are true? (Select all that apply — choose 3)",
+     "options": [
+      "After a successful import, a plan showing differences means the configuration does not match the real object",
+      "A given remote object should be bound to only one resource address in a state",
+      "Import changes the real object so it matches your configuration",
+      "One <code>terraform import</code> invocation can bind several addresses to several IDs",
+      "The destination resource block must exist, or be generated, before the import can be planned"
+     ],
+     "answer": [
+      0,
+      1,
+      4
+     ],
+     "explain": "Import only records the binding in state; it never modifies the remote object, so the first plan reveals configuration differences. Terraform assumes one address per remote object. CLI import handles one address and one ID per run."
+    },
+    {
+     "type": "tf",
+     "q": "An <code>import</code> block must be deleted after the apply that performs the import, or later plans fail.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "False. Once the object is in state, the block is simply a no-op on later plans; it may be removed or kept as documentation."
     }
    ],
    "flashcards": [
@@ -487,6 +558,77 @@
       0
      ],
      "explain": "Lineage mismatch or higher destination serial blocks it unless -force."
+    },
+    {
+     "type": "single",
+     "q": "You run <code>terraform state mv aws_instance.a aws_instance.b</code> but leave the configuration declaring only <code>resource \"aws_instance\" \"a\"</code>. What does the next <code>terraform plan</code> show?",
+     "options": [
+      "No changes, because state mv also rewrites the configuration",
+      "An error because the state address has no matching configuration",
+      "A plan to destroy <code>aws_instance.b</code> and create <code>aws_instance.a</code>",
+      "A plan to rename the real instance's Name tag only"
+     ],
+     "answer": [
+      2
+     ],
+     "explain": "State mv only edits state. The state now holds <code>b</code>, which the config no longer declares (destroy), while <code>a</code> is declared but absent from state (create). Rename the block, or use a <code>moved</code> block, to keep them aligned."
+    },
+    {
+     "type": "single",
+     "q": "Configurations from years ago pinned providers as <code>registry.terraform.io/-/aws</code> in state. Which command rewrites the provider source address recorded in state to <code>registry.terraform.io/hashicorp/aws</code>?",
+     "options": [
+      "<code>terraform state replace-provider registry.terraform.io/-/aws registry.terraform.io/hashicorp/aws</code>",
+      "<code>terraform providers lock -platform=linux_amd64</code>",
+      "<code>terraform init -upgrade</code>",
+      "<code>terraform state mv provider.aws provider.hashicorp</code>"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "replace-provider updates the provider FQN stored in state resources (and writes a backup). init -upgrade only changes selected provider versions in the lock file."
+    },
+    {
+     "type": "single",
+     "q": "You want to move a resource out of the current state into a different local state file without touching the remote infrastructure. Which option of <code>terraform state mv</code> does this?",
+     "options": [
+      "<code>-backup-out</code>",
+      "<code>-state-out</code>",
+      "<code>-target</code>",
+      "<code>-migrate-state</code>"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "<code>-state-out=PATH</code> writes the moved resource into another state file. The backup flags only control backup file locations."
+    },
+    {
+     "type": "multi",
+     "q": "Which subcommands modify the state contents? (Select all that apply — choose 3)",
+     "options": [
+      "<code>terraform state show</code>",
+      "<code>terraform state mv</code>",
+      "<code>terraform state replace-provider</code>",
+      "<code>terraform state pull</code>",
+      "<code>terraform state rm</code>"
+     ],
+     "answer": [
+      1,
+      2,
+      4
+     ],
+     "explain": "mv, rm and replace-provider all edit state. show prints one resource and pull prints the whole state to stdout; neither writes."
+    },
+    {
+     "type": "tf",
+     "q": "If you run <code>terraform state rm aws_instance.web</code> while the resource block remains in the configuration, the next plan proposes to create that instance again.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "True. state rm only forgets the object. The block with no state entry looks like a brand-new resource, so Terraform plans a create (the old object keeps running, unmanaged)."
     }
    ],
    "flashcards": [
@@ -672,6 +814,75 @@
       2
      ],
      "explain": "JSON is not stable; CORE is for core."
+    },
+    {
+     "type": "single",
+     "q": "You run <code>TF_LOG=DEBUG terraform plan &gt; plan.txt</code> in a terminal. Where do the debug log lines appear?",
+     "options": [
+      "Inside plan.txt, along with the plan",
+      "In <code>terraform.log</code> in the working directory",
+      "Still in the terminal, because Terraform writes logs to stderr",
+      "Nowhere, because TF_LOG_PATH is required for output"
+     ],
+     "answer": [
+      2
+     ],
+     "explain": "Logs go to stderr, and <code>&gt;</code> only redirects stdout. Use <code>2&gt;&amp;1</code> or TF_LOG_PATH to capture them. TF_LOG_PATH is optional for terminal output."
+    },
+    {
+     "type": "tf",
+     "q": "Setting <code>TF_LOG=JSON</code> produces parseable logs at TRACE level, and the JSON format is a stable interface you can safely build scripts around.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "False. JSON mode emits TRACE-or-higher logs in JSON encoding, but HashiCorp states the format is not a stable interface and may change."
+    },
+    {
+     "type": "single",
+     "q": "You run <code>TF_LOG=TRACE TF_LOG_PATH=run.log terraform plan</code> twice in a row. What does <code>run.log</code> contain afterwards?",
+     "options": [
+      "Logs from both runs, since logs are appended to the file",
+      "Only the second run, because the file is overwritten",
+      "Only the first run, because an existing file is never replaced",
+      "The file is empty unless TF_LOG_PROVIDER is also set"
+     ],
+     "answer": [
+      0
+     ],
+     "explain": "TF_LOG_PATH causes logs to be appended to the file, so delete it between runs if you want a clean log."
+    },
+    {
+     "type": "multi",
+     "q": "Which are valid <code>TF_LOG</code> level names? (Select all that apply — choose 3)",
+     "options": [
+      "<code>TRACE</code>",
+      "<code>FATAL</code>",
+      "<code>WARN</code>",
+      "<code>VERBOSE</code>",
+      "<code>ERROR</code>"
+     ],
+     "answer": [
+      0,
+      2,
+      4
+     ],
+     "explain": "The levels are TRACE, DEBUG, INFO, WARN and ERROR, from most to least verbose. FATAL and VERBOSE are not levels."
+    },
+    {
+     "type": "tf",
+     "q": "Marking an HCP Terraform variable as sensitive guarantees its value will never appear in logs or state.",
+     "options": [
+      "True",
+      "False"
+     ],
+     "answer": [
+      1
+     ],
+     "explain": "False. Sensitive marking hides the value in the UI and API (write-only), but HashiCorp warns sensitive values can still appear in logs and state files in some cases."
     }
    ],
    "flashcards": [
