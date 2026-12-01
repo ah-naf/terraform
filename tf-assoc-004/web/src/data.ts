@@ -103,3 +103,12 @@ export const cards: Card[] = [
 /** DOM ids of every navigable article, in reading order */
 export const order: string[] = [...allSubs.map(s => 's-' + s.id), ...refSections.map(r => r.id)]
 export const subById = new Map(allSubs.map(s => [s.id, s]))
+
+const titleOf = (domId: string) => domId.startsWith('s-')
+  ? `${domId.slice(2)} ${subById.get(domId.slice(2))?.title ?? ''}`
+  : refSections.find(r => r.id === domId)?.title ?? ''
+/** previous / next article in reading order, for the bottom nav cards */
+export const neighbor = (domId: string, d: -1 | 1) => {
+  const t = order[order.indexOf(domId) + d]
+  return t ? titleOf(t) : null
+}

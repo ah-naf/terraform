@@ -135,7 +135,7 @@ export default function App() {
 
   return (
     <>
-      <Header p={p} view={view} q={q} onQ={onQ} searchRef={searchRef} navOpen={navOpen} onBurger={() => setNavOpen(!navOpen)} />
+      <Header p={p} view={view} q={q} onQ={onQ} searchRef={searchRef} navOpen={navOpen} onBurger={() => setNavOpen(!navOpen)} onPalette={() => setPal(true)} />
       <div className="scrim" id="scrim" hidden={!navOpen} onClick={() => setNavOpen(false)} />
       <Sidebar p={p} active={active} nomatch={nomatch} onNav={() => setNavOpen(false)} mode={p.mode} open={navOpen} />
       <BottomTabs view={view} />
@@ -162,7 +162,7 @@ export default function App() {
                 {o.subs.map(s => <SubArticle key={s.id} s={s} p={p} {...art('s-' + s.id)} />)}
               </Fragment>
             ))}
-            <h2 className="objhead" id="o-ref" hidden={!anyRef}><span>＋</span>Reference</h2>
+            <h2 className="objhead" id="o-ref" hidden={!anyRef}><span>+</span>Reference</h2>
             {refSections.map(r => <RefArticle key={r.id} r={r} {...art(r.id)} />)}
           </section>
           <section className={'view' + (view === 'quiz' ? ' on' : '')} id="v-quiz"><QuizView p={p} active={view === 'quiz'} /></section>

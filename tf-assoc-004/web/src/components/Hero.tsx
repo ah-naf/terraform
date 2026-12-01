@@ -1,12 +1,11 @@
 import { useState } from 'react'
 import { allSubs, objectives, questions, type Sub } from '../data'
-import { goTo } from '../route'
 import type { Progress } from '../store'
 
 type Filter = null | 'todo' | 'done' | 'g' | 'a' | 'r' | 'u'
 
 /** weakest first: weak > shaky > not started > studied but unrated; solid is skipped */
-function nextUp(p: Progress): { s: Sub; why: string } | null {
+function nextUp(p: Progress): { s: Sub; why: string; cls: string } | null {
   const score = (s: Sub) => {
     const c = p.conf(s.id)
     if (c === 'r') return 0
@@ -18,65 +17,95 @@ function nextUp(p: Progress): { s: Sub; why: string } | null {
   for (const s of allSubs) if (score(s) < 9 && (!best || score(s) < score(best))) best = s
   if (!best) return null
   const c = p.conf(best.id)
-  return { s: best, why: c === 'r' ? 'rated weak' : c === 'a' ? 'rated shaky' : p.studied(best.id) ? 'studied, not rated' : 'not started' }
+  if (c === 'r') return { s: best, why: 'You rated this weak.', cls: 'r' }
+  if (c === 'a') return { s: best, why: 'You rated this shaky.', cls: 'a' }
+  if (p.studied(best.id)) return { s: best, why: 'Studied, but not rated yet. Rate how confident you feel.', cls: '' }
+  return { s: best, why: "You haven't started this one.", cls: '' }
 }
 
 export function Hero({ p }: { p: Progress }) {
   const [f, setF] = useState<Filter>(null)
   const tog = (k: Exclude<Filter, null>) => setF(f === k ? null : k)
-  const hit = (sub: Sub) => !f || (f === 'todo' ? !p.studied(sub.id) : f === 'done' ? p.studied(sub.id) : f === 'u' ? !p.conf(sub.id) : p.conf(sub.id) === f)
-  const shown = allSubs.filter(hit).length
-  const nx = nextUp(p)
+  const hit = (s: Sub) => !f || (f === 'todo' ? !p.studied(s.id) : f === 'done' ? p.studied(s.id) : f === 'u' ? !p.conf(s.id) : p.conf(s.id) === f)
+
   const total = allSubs.length
   const studied = allSubs.filter(s => p.studied(s.id)).length
   const c = { r: 0, a: 0, g: 0 }
   allSubs.forEach(s => { const k = p.conf(s.id); if (k) c[k]++ })
-  const pct = Math.round(studied / total * 100)
+  const u = total - c.g - c.a - c.r
+  const shown = allSubs.filter(hit).length
+  const nx = nextUp(p)
+
+  const parts = [c.r && `${c.r} weak`, c.a && `${c.a} shaky`, c.g && `${c.g} solid`].filter(Boolean).join(', ')
+  const advice = c.r ? 'Fix the weak ones first.' : c.a ? 'Firm up the shaky ones.' : u === total ? 'Rate your confidence as you go and this page will point to what to study next.' : u ? 'Rate the rest to see what needs work.' : 'Everything is solid. Take a mock exam.'
+  const answered = questions.filter(q => p.qres(q.id) !== undefined)
+  const right = answered.filter(q => p.qres(q.id) === 1).length
+
+  const segs = [['g', c.g, 'solid'], ['a', c.a, 'shaky'], ['r', c.r, 'weak'], ['u', u, 'unrated']] as const
+  const chips: [Exclude<Filter, null>, string, string][] = [
+    ['r', `${c.r} weak`, 'r'], ['a', `${c.a} shaky`, 'a'], ['g', `${c.g} solid`, 'g'], ['u', `${u} unrated`, ''],
+    ['todo', `${total - studied} not studied`, ''], ['done', `${studied} studied`, ''],
+  ]
+
   return (
-    <div className="hero" id="hero">
-      <h1>Terraform Associate (004)</h1>
-      <p className="lede">Pick a tile to study one sub-objective at a time. Each has tabs: learn, examples, visuals, traps, quiz, cards. Rate your confidence and the quiz can target what is weak.</p>
-      <div className="plan" role="group" aria-label="Plan summary. Select a line to highlight matching sub-objectives.">
-        <div className="l">Plan: <button className="pl" aria-pressed={f === 'todo'} onClick={() => tog('todo')}><b>{total - studied}</b> to study</button>, <button className="pl" aria-pressed={f === 'done'} onClick={() => tog('done')}><b>{studied}</b> studied</button>.</div>
-        <div className="l"><button className="pl add" aria-pressed={f === 'g'} onClick={() => tog('g')}>+ {c.g} solid</button>   <button className="pl chg" aria-pressed={f === 'a'} onClick={() => tog('a')}>~ {c.a} shaky</button>   <button className="pl del" aria-pressed={f === 'r'} onClick={() => tog('r')}>- {c.r} weak</button>   <button className="pl dim" aria-pressed={f === 'u'} onClick={() => tog('u')}># {total - c.g - c.a - c.r} unrated</button></div>
-        {f && <div className="l note" role="status">Highlighting {shown} of {total}. Select the line again to clear.</div>}
+    <div className="home" id="hero">
+      <h1>{studied} of {total} studied.</h1>
+      <p className="sub-line">{parts ? `${parts}. ` : ''}{advice}</p>
+      <p className="acc">{answered.length ? `Quiz accuracy ${Math.round(right / answered.length * 100)}% over ${answered.length} answered.` : 'No quiz answers yet. Each sub-objective has its own quiz tab.'}</p>
+
+      {nx ? (
+        <a className={'cont ' + nx.cls} href={'#s-' + nx.s.id}>
+          <div className="t"><b><i>{nx.s.id}</i>{nx.s.title}</b><span>{nx.why}</span></div>
+          <span className="go">Continue</span>
+        </a>
+      ) : (
+        <a className="cont g" href="#quiz">
+          <div className="t"><b>Every sub-objective is rated solid</b><span>Test yourself under exam conditions.</span></div>
+          <span className="go">Start mock exam</span>
+        </a>
+      )}
+
+      <div className="cover" role="group" aria-label="Confidence across all sub-objectives">
+        {segs.map(([k, n, label]) => n > 0 && (
+          <button key={k} data-k={k} style={{ flexGrow: n, flexBasis: 0 }} aria-pressed={f === k} title={`${n} ${label}`} aria-label={`${n} ${label}. Highlight these.`} onClick={() => tog(k)} />
+        ))}
       </div>
-      <div className="nextup">
-        {nx ? (
-          <>
-            <button className="btn primary" onClick={() => goTo('s-' + nx.s.id)}>Study next: {nx.s.id} {nx.s.title}</button>
-            <small>{nx.why}</small>
-          </>
-        ) : (
-          <button className="btn primary" onClick={() => goTo('quiz')}>Every sub-objective is solid. Take a mock exam</button>
-        )}
+      <div className="chips" role="group" aria-label="Highlight sub-objectives">
+        {chips.map(([k, label, dot]) => (
+          <button key={k} className="chip" aria-pressed={f === k} onClick={() => tog(k)}>
+            {(dot || k === 'u') && <span className={'dot ' + dot} aria-hidden="true" />}{label}
+          </button>
+        ))}
+        {f && <span className="note" role="status">Showing {shown} of {total}. Select the filter again to clear.</span>}
       </div>
-      <div className="bar-all">
-        <div className="pbar" role="progressbar" aria-label="Overall studied" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><i style={{ width: pct + '%' }} /></div>
+      <div className="jump">
+        <a className="btn" href="#quiz">Take a quiz</a>
+        <a className="btn" href="#cards">Review flashcards</a>
       </div>
-      <div className="map" id="map">
-        {objectives.map(o => {
-          const done = o.subs.filter(s => p.studied(s.id)).length
-          return (
-            <section className="ocard" id={'op-' + o.n} key={o.n}>
-              <h3><span>{o.n}</span>{o.title}<small>{done}/{o.subs.length}</small></h3>
-              <div className="pbar"><i style={{ width: done / o.subs.length * 100 + '%' }} /></div>
-              <div className="tiles">
-                {o.subs.map(s => {
-                  const cf = p.conf(s.id), st = p.studied(s.id)
-                  const qs = questions.filter(q => q.sub === s.id)
-                  const ok = qs.filter(q => p.qres(q.id) === 1).length
-                  const tried = qs.some(q => p.qres(q.id) !== undefined)
-                  return (
-                    <a key={s.id} className={'tile' + (cf ? ' ' + cf : '') + (st ? ' done' : '') + (hit(s) ? '' : ' dim')} href={'#s-' + s.id} title={s.title}>
-                      <b>{s.id}</b><span>{s.title}</span>{s.isNew && <em>NEW</em>}<small>{tried ? `quiz ${ok}/${qs.length}` : ''}</small>
+
+      <div className="board" id="map">
+        {objectives.map(o => (
+          <section className="obj" id={'op-' + o.n} key={o.n}>
+            <h3><span className="n">{o.n}</span>{o.title}<small>{o.subs.filter(s => p.studied(s.id)).length}/{o.subs.length}</small></h3>
+            <ul>
+              {o.subs.map(s => {
+                const qs = questions.filter(q => q.sub === s.id)
+                const tried = qs.some(q => p.qres(q.id) !== undefined)
+                const ok = qs.filter(q => p.qres(q.id) === 1).length
+                return (
+                  <li key={s.id}>
+                    <a className={'row' + (hit(s) ? '' : ' dim')} href={'#s-' + s.id}>
+                      <span className={'dot ' + (p.conf(s.id) || '')} aria-hidden="true" />
+                      <span className="id">{s.id}</span>
+                      <span className="ti">{s.title}{s.isNew && <em>NEW</em>}</span>
+                      <span className="meta">{tried && `${ok}/${qs.length} `}{p.studied(s.id) && <span className="ok" aria-label="studied">✓</span>}</span>
                     </a>
-                  )
-                })}
-              </div>
-            </section>
-          )
-        })}
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        ))}
       </div>
     </div>
   )

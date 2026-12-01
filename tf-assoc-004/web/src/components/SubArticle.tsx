@@ -1,5 +1,5 @@
 import { Fragment, useState, type KeyboardEvent, type ReactNode } from 'react'
-import type { OptionTable, RefSection, Sub } from '../data'
+import { neighbor, objectives, type OptionTable, type RefSection, type Sub } from '../data'
 import { setConf, setStudied, type Progress } from '../store'
 import { examplesHtml, examplesTailHtml, trapsHtml, visualsHtml } from '../panes'
 import { Html } from './Html'
@@ -34,13 +34,23 @@ function OptionBlock({ o }: { o: OptionTable }) {
   )
 }
 
-function SubNav({ go }: { go: ArticleProps['go'] }) {
+function SubNav({ go, domId }: { go: ArticleProps['go']; domId: string }) {
+  const prev = neighbor(domId, -1), next = neighbor(domId, 1)
   return (
     <div className="subnav">
-      <button className="btn" onClick={() => go('prev')}>&larr; Previous</button>
-      <button className="btn" onClick={() => go('map')}>Map</button>
-      <button className="btn primary" onClick={() => go('next')}>Next &rarr;</button>
+      {prev ? <button className="navcard prev" onClick={() => go('prev')}><small>&larr; Previous</small><span>{prev}</span></button> : <span />}
+      {next ? <button className="navcard next" onClick={() => go('next')}><small>Next &rarr;</small><span>{next}</span></button> : <span />}
     </div>
+  )
+}
+
+function Crumb({ go, label, pos }: { go: ArticleProps['go']; label: string; pos?: string }) {
+  return (
+    <nav className="crumb" aria-label="Breadcrumb">
+      <button type="button" onClick={() => go('map')}>&larr; Study map</button>
+      <span className="where">{label}</span>
+      {pos && <span className="pos">{pos}</span>}
+    </nav>
   )
 }
 
@@ -58,6 +68,7 @@ function Fold({ id, title, onFold, expanded, children }: { id?: string; title: s
 
 export function SubArticle({ s, p, ...a }: { s: Sub; p: Progress } & ArticleProps) {
   const cf = p.conf(s.id), st = p.studied(s.id)
+  const obj = objectives.find(o => o.n === s.obj)!
   const exPre = examplesHtml(s), exTail = examplesTailHtml(s)
   const opts = s.ext.options || []
   const exN = (s.ext.breakdowns || []).length + opts.length
@@ -109,6 +120,7 @@ export function SubArticle({ s, p, ...a }: { s: Sub; p: Progress } & ArticleProp
   const cls = 'sub' + (a.cur ? ' cur' : '') + (a.closed ? ' closed' : '')
   return (
     <article className={cls} id={'s-' + s.id} hidden={a.hidden}>
+      <Crumb go={a.go} label={`${obj.n}. ${obj.title}`} pos={`${obj.subs.findIndex(x => x.id === s.id) + 1} of ${obj.subs.length}`} />
       <Fold id={s.id} title={s.title} onFold={a.onFold} expanded={!a.closed}>
         {s.isNew && <span className="new">NEW IN 004</span>}
         <span className={'sdot dot ' + (cf || '')} aria-hidden="true" />
@@ -116,13 +128,13 @@ export function SubArticle({ s, p, ...a }: { s: Sub; p: Progress } & ArticleProp
       </Fold>
       <div className="body">
         <div className="track">
-          <label><input type="checkbox" className="studied" checked={st} onChange={e => setStudied(s.id, e.target.checked)} /> Studied</label>
+          <label className="studied-chip"><input type="checkbox" className="studied" checked={st} onChange={e => setStudied(s.id, e.target.checked)} /><span>Studied</span></label>
           <fieldset className="conf"><legend>Confidence</legend>
             {([['r', 'Weak'], ['a', 'Shaky'], ['g', 'Solid']] as const).map(([k, lab]) => (
               <label key={k} className={k}><input type="radio" name={'c-' + s.id} value={k} checked={cf === k} onChange={() => setConf(s.id, k)} /><span>{lab}</span></label>
             ))}
           </fieldset>
-          <button className="btn clr" type="button" onClick={() => setConf(s.id, undefined)}>Clear rating</button>
+          {cf && <button className="clr" type="button" onClick={() => setConf(s.id, undefined)}>Clear rating</button>}
         </div>
         <div className="tablist" role="tablist" aria-label={'Sections of ' + s.id}>
           {panes.map((t, i) => (
@@ -137,7 +149,7 @@ export function SubArticle({ s, p, ...a }: { s: Sub; p: Progress } & ArticleProp
             {body[t.k]}
           </div>
         ))}
-        <SubNav go={a.go} />
+        <SubNav go={a.go} domId={'s-' + s.id} />
       </div>
     </article>
   )
@@ -147,10 +159,11 @@ export function RefArticle({ r, ...a }: { r: RefSection } & ArticleProps) {
   const cls = 'sub ref' + (a.cur ? ' cur' : '') + (a.closed ? ' closed' : '')
   return (
     <article className={cls} id={r.id} hidden={a.hidden}>
+      <Crumb go={a.go} label="Reference" />
       <Fold title={r.title} onFold={a.onFold} expanded={!a.closed} />
       <div className="body">
         <div className="pane on"><Html html={r.html} /></div>
-        <SubNav go={a.go} />
+        <SubNav go={a.go} domId={r.id} />
       </div>
     </article>
   )
