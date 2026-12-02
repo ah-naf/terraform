@@ -4,6 +4,8 @@ export interface Question {
   id: string; sub: string; obj: number
   type: 'single' | 'multi' | 'tf'
   q: string; options: string[]; answer: number[]; explain: string
+  /** scenario-style question (content/scenario/*.json) */
+  scenario?: boolean
 }
 export interface Card { id: string; sub: string; obj: number; front: string; back: string }
 export interface Breakdown {
@@ -37,6 +39,7 @@ export interface Objective { n: number; title: string; subs: Sub[] }
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const objFiles = import.meta.glob('../../content/0[1-8]-*.json', { eager: true, import: 'default' }) as Record<string, any>
 const extFiles = import.meta.glob('../../content/ext/*.json', { eager: true, import: 'default' }) as Record<string, any>
+const scenFiles = import.meta.glob('../../content/scenario/*.json', { eager: true, import: 'default' }) as Record<string, any>
 const refFile = import.meta.glob('../../content/09-reference.json', { eager: true, import: 'default' }) as Record<string, any>
 
 const plain = (html: string) => new DOMParser().parseFromString(html, 'text/html').body.textContent || ''
@@ -56,6 +59,9 @@ function uniqSvg(svg: string) {
 
 const EXT: Record<string, Ext> = {}
 Object.keys(extFiles).sort().forEach(k => Object.assign(EXT, extFiles[k].subs || {}))
+/** sub id -> extra scenario questions */
+const SCEN: Record<string, any[]> = {}
+Object.keys(scenFiles).sort().forEach(k => Object.entries(scenFiles[k].subs || {}).forEach(([id, qs]) => { (SCEN[id] ||= []).push(...(qs as any[])) }))
 
 const rawObjs = Object.keys(objFiles).sort().map(k => objFiles[k]).sort((a, b) => a.objective - b.objective)
 
@@ -70,10 +76,16 @@ export const objectives: Objective[] = rawObjs.map(o => ({
       docs: s.docs || [], concept: s.concept || '', terms: s.terms || [], syntax: s.syntax || '',
       commands: s.commands || [], tips: s.tips || [], tables: s.tables || [], diagrams,
       gaps: s.gaps || '', ext,
-      questions: (s.questions || []).map((q: any, i: number): Question => ({
-        id: `${s.id}-${i + 1}`, sub: s.id, obj: o.objective,
-        type: q.type, q: q.q, options: q.options, answer: q.answer, explain: q.explain,
-      })),
+      questions: [
+        ...(s.questions || []).map((q: any, i: number): Question => ({
+          id: `${s.id}-${i + 1}`, sub: s.id, obj: o.objective,
+          type: q.type, q: q.q, options: q.options, answer: q.answer, explain: q.explain,
+        })),
+        ...(SCEN[s.id] || []).map((q: any, i: number): Question => ({
+          id: `${s.id}-s${i + 1}`, sub: s.id, obj: o.objective, scenario: true,
+          type: q.type, q: q.q, options: q.options, answer: q.answer, explain: q.explain,
+        })),
+      ],
       cards: (s.flashcards || []).map((c: any, i: number): Card => ({
         id: `${s.id}-c${i + 1}`, sub: s.id, obj: o.objective, front: c.front, back: c.back,
       })),

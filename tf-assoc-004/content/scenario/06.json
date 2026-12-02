@@ -1,0 +1,204 @@
+{
+  "objective": 6,
+  "subs": {
+    "6a": [
+      {
+        "type": "single",
+        "q": "Priya builds a small VPC from her laptop with a configuration that has no <code>backend</code> block, and <code>terraform apply</code> succeeds. The repository's <code>.gitignore</code> excludes <code>*.tfstate</code>. Her colleague clones the repo, runs <code>terraform init</code> and then <code>terraform plan</code> using the same cloud credentials. What will the colleague's plan most likely show?",
+        "options": [
+          "No changes, because Terraform reads the existing VPC from the provider and rebuilds state automatically",
+          "An error saying the state is locked by Priya's machine, because the local backend lock is shared",
+          "A plan to create every resource, because the colleague's working directory has no state file",
+          "A prompt to download Priya's state, because <code>init</code> copies the cached state from <code>.terraform/</code>"
+        ],
+        "answer": [2],
+        "explain": "With the local backend, state is only the <code>terraform.tfstate</code> file in Priya's working directory; the colleague starts with empty state, so Terraform believes nothing exists and plans to create everything (likely colliding with the real objects). Terraform does not rediscover unmanaged objects on its own; that needs import, so the 'no changes' option is wrong. Local OS-level locks also never span machines."
+      },
+      {
+        "type": "single",
+        "q": "A repository contains the configuration below. An engineer runs <code>terraform init</code> and <code>terraform apply</code> from the root module directory in the default workspace.<pre><code class=\"lang-hcl\">terraform {\n  backend \"local\" {\n    path = \"state/network.tfstate\"\n  }\n}</code></pre>Where is the state written?",
+        "options": [
+          "<code>state/network.tfstate</code>, relative to the root module directory",
+          "<code>terraform.tfstate</code> in the root module, with a copy at <code>state/network.tfstate</code>",
+          "<code>.terraform/state/network.tfstate</code>, inside the initialization directory",
+          "<code>terraform.tfstate.d/default/network.tfstate</code>, under the workspace directory"
+        ],
+        "answer": [0],
+        "explain": "The local backend's <code>path</code> argument sets where the state file is stored, relative to the root module; it replaces the default <code>terraform.tfstate</code> rather than adding a second copy. The <code>.terraform/</code> directory holds cached backend configuration and plugins, not the default workspace's state."
+      },
+      {
+        "type": "single",
+        "q": "A legacy script uses the local backend (no <code>backend</code> block) and runs the command below. Before it ran, the directory held both <code>terraform.tfstate</code> and <code>prod.tfstate</code>.<pre><code class=\"lang-sh\">terraform apply -state=prod.tfstate</code></pre>After the apply finishes, which file contains the updated state?",
+        "options": [
+          "<code>terraform.tfstate</code>, because <code>-state</code> only changes the file that is read",
+          "A new file named <code>prod.tfstate.out</code>, because a separate output path is always created",
+          "Both files, because Terraform writes to the default path and to the <code>-state</code> path",
+          "<code>prod.tfstate</code>, because without <code>-state-out</code> the <code>-state</code> file is overwritten"
+        ],
+        "answer": [3],
+        "explain": "The legacy <code>-state</code> option sets the file to read, and when <code>-state-out</code> is not given that same file is also the one written, so <code>prod.tfstate</code> is overwritten. The tempting first option confuses <code>-state</code> with the split read/write behavior you only get by adding <code>-state-out</code>."
+      },
+      {
+        "type": "multi",
+        "q": "A security review finds a Terraform project that uses the local backend and has everything in its working directory committed to Git after several <code>init</code> and <code>apply</code> runs. Which paths should be removed from version control and added to <code>.gitignore</code>? (Select all that apply — choose 3)",
+        "options": [
+          "<code>terraform.tfstate</code>",
+          "<code>.terraform.lock.hcl</code>",
+          "<code>terraform.tfstate.backup</code>",
+          "<code>.terraform/</code>",
+          "<code>versions.tf</code>"
+        ],
+        "answer": [0, 2, 3],
+        "explain": "State files and their backups can hold secrets in plain text, and the <code>.terraform/</code> directory caches backend configuration that may include credentials, so none of them belong in Git. The dependency lock file <code>.terraform.lock.hcl</code> is meant to be committed so everyone gets the same provider versions, and <code>versions.tf</code> is ordinary configuration."
+      }
+    ],
+    "6b": [
+      {
+        "type": "single",
+        "q": "Your CI job for the <code>prod</code> stack fails right away with the output below. The pipeline dashboard shows that the apply job named in the lock info is still running and logging progress.<pre><code class=\"lang-out\">Error: Error acquiring the state lock\n\nLock Info:\n  ID:        6d0c1a7e-93f2-4b1e-8a51-2f0c4e9d7b11\n  Operation: OperationTypeApply\n  Who:       runner@ci-build-17\n  Created:   2026-12-02 09:14:05 UTC</code></pre>What should you do?",
+        "options": [
+          "Run <code>terraform force-unlock 6d0c1a7e-93f2-4b1e-8a51-2f0c4e9d7b11</code> and re-run your job",
+          "Let the running apply finish, then re-run your job, optionally with <code>-lock-timeout</code> so it waits",
+          "Re-run your job with <code>-lock=false</code> so both runs can proceed without blocking each other",
+          "Run <code>terraform state push</code> from your job to replace the locked state with your copy"
+        ],
+        "answer": [1],
+        "explain": "The lock is held by a live operation, so it is doing its job: waiting (or retrying with <code>-lock-timeout</code>) is the safe choice. <code>force-unlock</code> is only for locks whose owner has died, and using it on a live lock, like <code>-lock=false</code>, lets two writers change the same state and risks corrupting it."
+      },
+      {
+        "type": "single",
+        "q": "Your team's S3 backend currently locks with <code>dynamodb_table = \"tf-locks\"</code>. After moving to Terraform 1.12 you want to switch to S3-native locking, but some pipelines still run older code for a few weeks and you never want a period where two runs could each think they hold the lock. What is the recommended approach?",
+        "options": [
+          "Delete <code>dynamodb_table</code> and add <code>use_lockfile = true</code> in one commit, since only one lock type may be set",
+          "Leave the backend unchanged, because Terraform 1.12 enables S3-native locking automatically for every S3 backend",
+          "Add <code>use_lockfile = true</code> while keeping <code>dynamodb_table</code>, then drop the DynamoDB setting later",
+          "Replace <code>dynamodb_table</code> with <code>lock_table</code>, the 1.12 name for the same DynamoDB setting"
+        ],
+        "answer": [2],
+        "explain": "The S3 backend allows both mechanisms at once, which is the documented migration path: runs take both locks until every pipeline uses the lockfile, then the deprecated <code>dynamodb_table</code> can be removed. <code>use_lockfile</code> defaults to <code>false</code>, so nothing switches on automatically, and setting both is not an error."
+      },
+      {
+        "type": "tf",
+        "q": "A teammate has started a long <code>terraform plan</code> against shared S3 state configured with <code>use_lockfile = true</code>, using default flags. While it is still running you start <code>terraform apply</code> on the same state. Your apply can fail with a lock error even though the teammate's command is only a plan.",
+        "options": ["True", "False"],
+        "answer": [0],
+        "explain": "<code>terraform plan</code> holds the state lock for its duration by default (it accepts <code>-lock=false</code> to opt out), so a concurrent apply cannot acquire the lock and fails unless it waits with <code>-lock-timeout</code>. It is a common misconception that only commands which write state ever take a lock."
+      },
+      {
+        "type": "multi",
+        "q": "You are auditing which commands will contend for the state lock on a shared backend that supports locking. Using default flags, which of these commands attempt to lock the state? (Select all that apply — choose 3)",
+        "options": [
+          "<code>terraform destroy</code>",
+          "<code>terraform fmt -recursive</code>",
+          "<code>terraform state mv aws_instance.a aws_instance.b</code>",
+          "<code>terraform validate</code>",
+          "<code>terraform apply -refresh-only</code>"
+        ],
+        "answer": [0, 2, 4],
+        "explain": "Any operation that can write state, including <code>destroy</code>, <code>state mv</code> and a refresh-only apply (which writes refreshed values to state), takes the lock automatically. <code>fmt</code> only rewrites configuration files and <code>validate</code> checks configuration without touching state, so neither locks."
+      }
+    ],
+    "6c": [
+      {
+        "type": "single",
+        "q": "To avoid hard-coding the state bucket, an engineer writes the configuration below and sets <code>state_bucket</code> in <code>terraform.tfvars</code>.<pre><code class=\"lang-hcl\">variable \"state_bucket\" {\n  type = string\n}\n\nterraform {\n  backend \"s3\" {\n    bucket = var.state_bucket\n    key    = \"app/terraform.tfstate\"\n    region = \"eu-west-1\"\n  }\n}</code></pre>What happens when they run <code>terraform init</code>?",
+        "options": [
+          "Init fails with an error, because a backend block cannot reference variables or other named values",
+          "Init succeeds and reads <code>bucket</code> from <code>terraform.tfvars</code>, because tfvars load before init",
+          "Init pauses and prompts for <code>var.state_bucket</code>, then stores the answer in the backend config",
+          "Init succeeds but ignores <code>bucket</code>, then falls back to the local backend for this run"
+        ],
+        "answer": [0],
+        "explain": "Backend blocks are processed before variables are available and cannot contain references to variables, locals or data sources, so <code>init</code> reports an error. The prompting option is tempting because init can prompt for missing <em>required backend arguments</em> in a partial configuration, but that only happens when the argument is omitted, not when it references a variable."
+      },
+      {
+        "type": "single",
+        "q": "One configuration is deployed to <code>dev</code> and <code>prod</code>, and each environment must keep its state in a different S3 bucket owned by a different AWS account. The team wants a single <code>backend \"s3\" {}</code> block in code and no secrets in shell history. Which approach meets the requirement?",
+        "options": [
+          "Create CLI workspaces <code>dev</code> and <code>prod</code>; each workspace selects its own bucket automatically",
+          "Pass <code>-var=\"bucket=...\"</code> to <code>terraform init</code> so the backend picks up the right bucket",
+          "Add two <code>backend</code> blocks with <code>count</code> so only one is active per environment",
+          "Keep a partial backend block and run <code>terraform init -backend-config=prod.s3.tfbackend</code> per environment"
+        ],
+        "answer": [3],
+        "explain": "Partial configuration lets you leave arguments out of the block and supply them at init from a file such as <code>prod.s3.tfbackend</code>, which avoids putting values on the command line. CLI workspaces are the tempting distractor, but they keep separate states in the <em>same</em> backend (same bucket and credentials), and the docs say they are not a fit when environments need separate credentials or access controls."
+      },
+      {
+        "type": "single",
+        "q": "A project has been running with an S3 backend. An engineer edits the backend block to point at a new bucket, does not re-run <code>init</code>, and immediately runs the command below.<pre><code class=\"lang-sh\">terraform plan</code></pre>What happens?",
+        "options": [
+          "The plan runs against the new bucket and shows every resource as new, because the new bucket is empty",
+          "Terraform stops with an error saying the backend configuration changed and initialization is required",
+          "The plan runs against the old bucket and prints a warning that it will switch on the next apply",
+          "Terraform copies state to the new bucket automatically and then runs the plan with no changes"
+        ],
+        "answer": [1],
+        "explain": "Any backend change requires <code>terraform init</code> again, so other commands refuse to run until you re-initialize, and the init must then be given <code>-migrate-state</code> to copy state or <code>-reconfigure</code> to start fresh. Terraform never silently migrates state or quietly switches buckets during a plan."
+      },
+      {
+        "type": "multi",
+        "q": "The network team's root module outputs <code>vpc_id</code>. The app team adds <code>data \"terraform_remote_state\" \"network\"</code> with <code>backend = \"s3\"</code> to read it. During review, which statements about this design are correct? (Select all that apply — choose 3)",
+        "options": [
+          "The <code>config</code> argument takes the same settings the network team uses in its S3 backend block",
+          "The app team can read any resource attribute in the network state, even ones that are not outputs",
+          "The value is accessed as <code>data.terraform_remote_state.network.outputs.vpc_id</code>",
+          "The app team's credentials need read access to the network state object, which may contain secrets",
+          "The data source can also write updated outputs back into the network team's state"
+        ],
+        "answer": [0, 2, 3],
+        "explain": "<code>terraform_remote_state</code> uses backend-style <code>config</code>, exposes only root-level outputs through its <code>outputs</code> attribute, and requires access to the whole state snapshot, which is why the docs suggest alternatives for sensitive environments. It is read-only and cannot reach resource attributes that the producer did not publish as root outputs."
+      }
+    ],
+    "6d": [
+      {
+        "type": "single",
+        "q": "During an incident, an operator resized <code>aws_instance.api</code> from <code>t3.micro</code> to <code>t3.large</code> in the AWS console. The configuration still says <code>t3.micro</code>. The team decides to <strong>keep</strong> <code>t3.large</code> permanently. Which plan of action achieves that so the next normal <code>terraform plan</code> proposes no changes?",
+        "options": [
+          "Run <code>terraform apply</code>, since it refreshes first and will adopt the size found in AWS",
+          "Run <code>terraform apply -refresh-only</code>; once state matches AWS, later plans show no changes",
+          "Run <code>terraform apply -refresh-only</code> to record the new size, then set <code>t3.large</code> in the config",
+          "Run <code>terraform refresh</code> and then <code>terraform apply</code> so the drift is accepted into state"
+        ],
+        "answer": [2],
+        "explain": "Accepting drift means updating state (refresh-only apply) <em>and</em> updating the configuration to match; otherwise the configuration still wins. The tempting second option leaves <code>t3.micro</code> in code, so the next plan would propose resizing the instance back; a plain <code>apply</code> likewise reverts the drift."
+      },
+      {
+        "type": "single",
+        "q": "After a teammate accidentally changed the provider's <code>region</code> from <code>us-east-1</code> to <code>us-west-2</code>, a refresh-only plan prints the following:<pre><code class=\"lang-out\">Note: Objects have changed outside of Terraform\n\n  # aws_instance.web has been deleted\n  - resource \"aws_instance\" \"web\" {\n      - id = \"i-0abc123def4567890\"\n    }</code></pre>The instance is in fact still running in <code>us-east-1</code>. What happens if they confirm <code>terraform apply -refresh-only</code> now?",
+        "options": [
+          "The instance is removed from state while it keeps running, so Terraform stops tracking it",
+          "Terraform recreates the instance in <code>us-west-2</code> so that state and reality match again",
+          "Terraform terminates the instance in <code>us-east-1</code> because state says it was deleted",
+          "Nothing is written, because a refresh-only apply cannot remove resources from state"
+        ],
+        "answer": [0],
+        "explain": "A refresh-only apply only updates state to match what the provider reports; because the provider looks in the wrong region it reports the instance as gone, and confirming drops it from state while the real instance keeps running unmanaged. Refresh-only never creates or destroys infrastructure, which rules out both the recreate and terminate options."
+      },
+      {
+        "type": "single",
+        "q": "You move an existing bucket into a new child module and add the block below to the root module. The resource block inside <code>modules/storage</code> is identical to the old one.<pre><code class=\"lang-hcl\">moved {\n  from = aws_s3_bucket.logs\n  to   = module.storage.aws_s3_bucket.logs\n}\n\nmodule \"storage\" {\n  source = \"./modules/storage\"\n}</code></pre>What will <code>terraform plan</code> show for the bucket?",
+        "options": [
+          "Destroy <code>aws_s3_bucket.logs</code> and create the module copy, because addresses changed",
+          "That it has moved to the new address, with no destroy or create of the bucket",
+          "An error, because <code>moved</code> cannot relocate a resource into a child module",
+          "An error until you also run <code>terraform state mv</code> to make the change in state"
+        ],
+        "answer": [1],
+        "explain": "Before planning, Terraform renames the state object from the <code>from</code> address to the <code>to</code> address, and <code>moved</code> explicitly supports moving resources into modules, so the plan reports a move with no infrastructure change. <code>terraform state mv</code> is the older imperative alternative, not a prerequisite for a <code>moved</code> block."
+      },
+      {
+        "type": "multi",
+        "q": "The platform team wants to hand <code>aws_db_instance.reports</code> over to the analytics team's separate Terraform configuration. The database must never be destroyed or recreated during the handover, and the team prefers config-driven steps over imperative state commands. Which steps belong in the plan? (Select all that apply — choose 2)",
+        "options": [
+          "In the platform config, delete the resource block and add a <code>removed</code> block with <code>lifecycle { destroy = false }</code>",
+          "In the platform config, add a <code>removed</code> block with its default lifecycle so the address is dropped from state",
+          "In the analytics config, add a <code>moved</code> block whose <code>from</code> is the platform team's resource address",
+          "In the analytics config, add an <code>import</code> block for the database ID plus a matching resource block",
+          "In the platform config, run <code>terraform taint aws_db_instance.reports</code> before deleting the block"
+        ],
+        "answer": [0, 3],
+        "explain": "The refactoring guidance for moving resources between configurations is a <code>removed</code> block with <code>destroy = false</code> in the source (forget without deleting) and an <code>import</code> block in the destination. A <code>removed</code> block left at its default (<code>destroy = true</code>) would destroy the database, and <code>moved</code> only works on addresses within one configuration's state."
+      }
+    ]
+  }
+}

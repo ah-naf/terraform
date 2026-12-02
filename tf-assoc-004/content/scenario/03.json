@@ -1,0 +1,306 @@
+{
+  "objective": 3,
+  "subs": {
+    "3a": [
+      {
+        "type": "single",
+        "q": "Your platform team wants to stop keeping cloud credentials on engineers' laptops. They still want every pull request reviewer to see what a change would do to real infrastructure before it is merged. Which approach follows the team guidance in the core Terraform workflow?",
+        "options": [
+          "Have each engineer run <code>terraform apply -auto-approve</code> locally and paste the output into the PR",
+          "Run plans in shared CI or HCP Terraform, which posts a speculative plan to each pull request",
+          "Run only <code>terraform validate</code> in CI, because a plan needs credentials and so must stay on laptops",
+          "Commit a <code>terraform.tfvars</code> holding the credentials so every engineer gets the same access"
+        ],
+        "answer": [1],
+        "explain": "The team workflow moves runs into a shared CI environment or HCP Terraform so credentials stay out of laptops, and posts speculative plans so reviewers can judge each PR. <code>terraform validate</code> needs no credentials, but it never shows proposed changes, so it cannot stand in for a plan during review. Committing credentials or applying from laptops is the problem the guidance is trying to remove."
+      },
+      {
+        "type": "single",
+        "q": "An engineer is writing a new network configuration. Every few edits she runs <code>terraform plan</code>, only to catch syntax errors and check that the config is taking shape. She has not committed anything yet. In the core workflow, which step does this activity belong to?",
+        "options": [
+          "Write, because running plans often while authoring is part of the Write feedback loop",
+          "Plan, because any run of <code>terraform plan</code> counts as the Plan step",
+          "Apply, because the plan output is the first part of what apply shows",
+          "Initialize, which is a fourth official step that sits between Write and Plan"
+        ],
+        "answer": [0],
+        "explain": "The core workflow describes running plans repeatedly during the Write step to find errors early. The Plan step comes once the work looks right: you commit it and review the final plan. Picking Plan just because the command is named <code>plan</code> is the trap. Init is a prerequisite, not one of the three steps (Write, Plan, Apply)."
+      },
+      {
+        "type": "multi",
+        "q": "Your organization connects a VCS repository to an HCP Terraform workspace and follows the core workflow with HCP Terraform. A developer opens a pull request that changes an instance size. Which statements describe what happens? (Select all that apply — choose 3)",
+        "options": [
+          "A speculative plan starts automatically when the pull request is opened",
+          "The plan's status is reported back to the pull request for reviewers",
+          "After the merge, a plan runs on the shared branch and waits for confirmation before applying",
+          "Reviewers can confirm the speculative plan from the PR to apply it before the merge",
+          "The state from each run is saved to the laptop of the developer who opened the PR"
+        ],
+        "answer": [0, 1, 2],
+        "explain": "HCP Terraform starts speculative plans automatically for pull requests and reports their status in the PR. After the merge it runs a concrete plan that you confirm before it applies. Speculative plans cannot be applied, so reviewers cannot confirm one from the PR. State is kept centrally in HCP Terraform, not on laptops."
+      },
+      {
+        "type": "tf",
+        "q": "Your team follows the team version of the core Terraform workflow. A new hire proposes this order: open a PR, apply the change from the feature branch so reviewers can see real resources, then merge. According to the core workflow guidance, the Apply step normally comes before the merge in this way.",
+        "options": ["True", "False"],
+        "answer": [1],
+        "explain": "In the team workflow, reviewers check the PR together with a speculative plan. The Apply step comes after the merge, using a final plan built from the shared branch and the latest state. Applying from an unmerged feature branch would let infrastructure drift away from the code on the main branch."
+      }
+    ],
+    "3b": [
+      {
+        "type": "single",
+        "q": "Your state lives in an S3 backend. The team moves it to a new bucket by editing the backend block as shown below. The next <code>terraform plan</code> fails and asks you to re-initialize. You must keep the existing state and have it copied to the new bucket. What should you run?<pre><code class=\"lang-hcl\">terraform {\n  backend \"s3\" {\n    bucket = \"acme-tfstate-v2\"   # was \"acme-tfstate\"\n    key    = \"network/terraform.tfstate\"\n    region = \"us-east-1\"\n  }\n}</code></pre>",
+        "options": [
+          "<code>terraform init -reconfigure</code>",
+          "<code>terraform init -upgrade</code>",
+          "<code>terraform state push terraform.tfstate</code>",
+          "<code>terraform init -migrate-state</code>"
+        ],
+        "answer": [3],
+        "explain": "When the backend configuration changes, <code>terraform init -migrate-state</code> copies the existing state to the new backend. <code>-reconfigure</code> is the tempting look-alike: it switches to the new settings but does not migrate state, so Terraform would start with an empty state in the new bucket. <code>-upgrade</code> only affects provider and module versions."
+      },
+      {
+        "type": "single",
+        "q": "The committed <code>.terraform.lock.hcl</code> records <code>hashicorp/aws</code> 5.30.0. A teammate changes the provider requirement to <code>version = \"~&gt; 5.40\"</code> and runs plain <code>terraform init</code>, without <code>-upgrade</code>. What happens?",
+        "options": [
+          "Init installs 5.30.0 from the lock file and ignores the new constraint",
+          "Init quietly installs the newest 5.x release and rewrites the lock file",
+          "Init fails because the locked version does not meet the constraint, and it suggests <code>-upgrade</code>",
+          "Init installs exactly 5.40.0, the lowest version the new constraint allows"
+        ],
+        "answer": [2],
+        "explain": "Plain <code>init</code> re-selects the version recorded in the lock file. When that version no longer meets the configured constraint, init fails and tells you to run <code>terraform init -upgrade</code> so a new version can be selected. The lock file never overrides the constraint, and plain init does not change versions on its own; only <code>-upgrade</code> does."
+      },
+      {
+        "type": "tf",
+        "q": "A teammate accidentally deletes the <code>.terraform</code> directory in a working directory whose state is stored in a remote S3 backend. The <code>.tf</code> files and <code>.terraform.lock.hcl</code> are untouched. Running <code>terraform init</code> again reinstalls the providers and modules and reconnects to the backend, and no state is lost.",
+        "options": ["True", "False"],
+        "answer": [0],
+        "explain": "<code>.terraform</code> is a local working directory that holds downloaded providers, installed modules and cached backend settings. The state itself is in S3. <code>terraform init</code> is safe to re-run and rebuilds that directory, using the versions recorded in the lock file."
+      },
+      {
+        "type": "multi",
+        "q": "A developer runs <code>terraform init</code> in a new repository that uses the local backend, then <code>terraform apply</code>. Before the first commit, the directory contains <code>main.tf</code>, <code>.terraform.lock.hcl</code>, <code>.terraform/</code>, <code>terraform.tfstate</code> and a saved plan file <code>tfplan</code>. Following the recommended practice, which should be committed to version control? (Select all that apply — choose 2)",
+        "options": [
+          "<code>main.tf</code>",
+          "<code>.terraform.lock.hcl</code>",
+          "<code>.terraform/</code>",
+          "<code>terraform.tfstate</code>",
+          "<code>tfplan</code>"
+        ],
+        "answer": [0, 1],
+        "explain": "Commit the configuration and the dependency lock file, so that everyone installs the same provider versions and verifies the same checksums. <code>.terraform/</code> is a local cache that init rebuilds. State files and saved plans can contain sensitive values in cleartext, so they should not go into VCS. Committing the lock file but not <code>.terraform/</code> is the key distinction."
+      }
+    ],
+    "3c": [
+      {
+        "type": "single",
+        "q": "A fresh clone has been initialized with <code>terraform init -backend=false</code>. The configuration has the typo shown below. What happens when you run <code>terraform validate</code>?<pre><code class=\"lang-hcl\">resource \"aws_instance\" \"web\" {\n  ami          = \"ami-0abc1234\"\n  instance_typ = \"t3.micro\"\n}</code></pre>",
+        "options": [
+          "It fails with an error that <code>instance_typ</code> is not a supported argument",
+          "It passes, because argument names are only checked by the provider API at apply",
+          "It prints a warning but succeeds, because the required arguments are present",
+          "It renames the argument to <code>instance_type</code> and reports the file as fixed"
+        ],
+        "answer": [0],
+        "explain": "After init, validate has the provider schemas, so it catches argument names that do not exist in the resource schema. It does this without contacting the provider API. The tempting distractor confuses this with errors only the API can find, such as an AMI ID that does not exist. validate never rewrites files."
+      },
+      {
+        "type": "single",
+        "q": "You maintain a reusable module. Its <code>variables.tf</code> declares several required variables with no defaults, and the repository has no <code>.tfvars</code> files. You want a CI check, after <code>terraform init -backend=false</code>, that confirms the module is syntactically valid and internally consistent, without supplying variable values. Which command fits?",
+        "options": [
+          "<code>terraform plan -input=false</code>",
+          "<code>terraform fmt -check</code>",
+          "<code>terraform apply -refresh-only</code>",
+          "<code>terraform validate</code>"
+        ],
+        "answer": [3],
+        "explain": "<code>terraform validate</code> checks the configuration whatever the variable values or state, which is why the docs recommend it for reusable modules. <code>plan -input=false</code> would fail because the required variables have no values. <code>fmt -check</code> checks only style, not whether the configuration is consistent."
+      },
+      {
+        "type": "tf",
+        "q": "A teammate edits the resource below and pushes it. Your CI runs <code>terraform init -backend=false</code> and then <code>terraform validate</code>. The validate step reports an error, before any credentials or API calls are involved.<pre><code class=\"lang-hcl\">resource \"aws_s3_bucket\" \"logs\" {\n  count    = 2\n  for_each = toset([\"a\", \"b\"])\n  bucket   = \"logs-${count.index}\"\n}</code></pre>",
+        "options": ["True", "False"],
+        "answer": [0],
+        "explain": "<code>count</code> and <code>for_each</code> cannot both be set in the same block. This is a structural configuration error, so <code>terraform validate</code> reports it without contacting any provider. Errors that validate misses are the ones that need real infrastructure, such as permissions or name collisions."
+      }
+    ],
+    "3d": [
+      {
+        "type": "single",
+        "q": "You change the AMI of an instance that has no <code>lifecycle</code> block and run <code>terraform plan</code>. Given the excerpt below, what will <code>terraform apply</code> do to this instance?<pre><code class=\"lang-out\">  # aws_instance.web must be replaced\n-/+ resource \"aws_instance\" \"web\" {\n      ~ ami = \"ami-111\" -&gt; \"ami-222\" # forces replacement\n      ...\n    }\n\nPlan: 1 to add, 0 to change, 1 to destroy.</code></pre>",
+        "options": [
+          "Update the AMI in place, so the instance keeps its ID",
+          "Create the new instance first, then destroy the old one",
+          "Destroy the existing instance, then create a new one",
+          "Destroy the instance without creating another one"
+        ],
+        "answer": [2],
+        "explain": "<code>-/+</code> means replace with destroy-then-create, the default order when an argument forces a new object. The look-alike <code>+/-</code> means create-then-destroy, which you get with <code>create_before_destroy = true</code>. An in-place update would show <code>~</code> on the resource and be counted under \"to change\"."
+      }
+    ,
+      {
+        "type": "single",
+        "q": "A plan for a large configuration keeps failing with HTTP 429 \"rate exceeded\" errors from the cloud API while it refreshes resources. You want to keep full refresh behavior but have Terraform make fewer concurrent API operations. Which command should you run?",
+        "options": [
+          "<code>terraform plan -lock-timeout=3s</code>",
+          "<code>terraform plan -parallelism=3</code>",
+          "<code>terraform plan -concurrency=3</code>",
+          "<code>terraform plan -compact-warnings</code>"
+        ],
+        "answer": [1],
+        "explain": "<code>-parallelism=n</code> limits how many operations Terraform runs at once while it walks the graph (the default is 10), and refresh is left unchanged. There is no <code>-concurrency</code> flag. <code>-lock-timeout</code> only controls how long Terraform waits for the state lock, so it does nothing for API throttling."
+      },
+      {
+        "type": "multi",
+        "q": "A release engineer is building wrapper scripts and wants to know which <code>terraform plan</code> invocations Terraform 1.12 accepts. Which of these are valid combinations? (Select all that apply — choose 3)",
+        "options": [
+          "<code>terraform plan -refresh-only -out=drift.tfplan</code>",
+          "<code>terraform plan -destroy -replace=aws_instance.web</code>",
+          "<code>terraform plan -replace=aws_instance.a -replace=aws_instance.b</code>",
+          "<code>terraform plan -refresh-only -refresh=false</code>",
+          "<code>terraform plan -destroy -target=module.network</code>"
+        ],
+        "answer": [0, 2, 4],
+        "explain": "A refresh-only plan can be saved with <code>-out</code>, <code>-replace</code> can be repeated, and <code>-target</code> works with destroy mode. <code>-replace</code> cannot be used with <code>-destroy</code>. <code>-refresh=false</code> contradicts refresh-only mode, so those two cannot be combined either."
+      },
+      {
+        "type": "tf",
+        "q": "A CI job runs <code>terraform plan -json</code>. The root module declares a required variable <code>db_password</code> with no default, and the job does not supply a value. The job will hang, waiting for someone to type the value at an interactive prompt.",
+        "options": ["True", "False"],
+        "answer": [1],
+        "explain": "<code>-json</code> implies <code>-input=false</code>, so Terraform does not prompt for missing variables. The plan fails with an error instead of hanging. Without <code>-json</code> or <code>-input=false</code>, an interactive run would prompt for the value."
+      }
+    ],
+    "3e": [
+      {
+        "type": "single",
+        "q": "Someone changed the <code>Environment</code> tag on a Terraform-managed instance in the cloud console, from <code>prod</code> to <code>test</code>. The configuration still says <code>prod</code>, and you want the real instance to match the configuration again. Which command should you run?",
+        "options": [
+          "<code>terraform apply</code>",
+          "<code>terraform apply -refresh-only</code>",
+          "<code>terraform plan -refresh=false</code>",
+          "<code>terraform apply -refresh=false</code>"
+        ],
+        "answer": [0],
+        "explain": "A normal-mode apply refreshes state, sees the drift and proposes an in-place update that sets the tag back to the configured value. <code>-refresh-only</code> is the tempting choice, but it does the opposite: it records the console change in state and does not touch the resource. With <code>-refresh=false</code>, Terraform does not read the drift at all."
+      },
+      {
+        "type": "single",
+        "q": "You run <code>terraform apply</code> on a new configuration that has two independent resources. Part of the output is shown below. Nobody changes the configuration. What will the next <code>terraform plan</code> propose?<pre><code class=\"lang-out\">aws_instance.app: Creation complete after 32s [id=i-0a1b2c3d]\naws_db_instance.main: Creating...\n\nError: creating RDS DB Instance: InvalidParameterCombination ...</code></pre>",
+        "options": [
+          "Destroy the instance, because Terraform rolls back a partial apply on the next run",
+          "Nothing to do, because the failed database was saved to state as tainted and skipped",
+          "Create both resources again, because a failed apply discards every change it made",
+          "Create only the database, because the instance was recorded in state when it finished"
+        ],
+        "answer": [3],
+        "explain": "When an apply fails, Terraform saves the changes it completed to state and exits. There is no rollback, so the instance stays in state and only the database is still to be created. The \"rollback\" distractors come from transactional systems; Terraform does not work that way."
+      },
+      {
+        "type": "single",
+        "q": "Your pipeline has a reviewed plan stage and a later apply stage. The apply stage runs <code>terraform apply -input=false</code> and fails because it cannot ask for approval. You want the apply to run unattended AND carry out exactly the actions reviewers approved. What should you change?",
+        "options": [
+          "Add <code>-auto-approve</code> to the existing <code>terraform apply -input=false</code> command",
+          "Save the plan with <code>plan -out=tfplan</code> and run <code>terraform apply -input=false tfplan</code>",
+          "Add <code>-json</code> to the apply, because JSON mode never shows an approval prompt",
+          "Add <code>-refresh=false</code> so that apply reuses the refresh from the plan stage"
+        ],
+        "answer": [1],
+        "explain": "A saved plan is applied without a prompt, and it carries out exactly the actions in the reviewed file. <code>-auto-approve</code> is tempting, but it makes apply create a new plan, which may differ from what was reviewed. <code>-json</code> itself requires <code>-auto-approve</code> or a saved plan."
+      }
+    ],
+    "3f": [
+      {
+        "type": "single",
+        "q": "A shared AWS account holds some VPCs that were created by hand and others that a Terraform configuration manages. A teammate is about to run <code>terraform destroy</code> in that configuration's directory to clean up a dev environment. Which objects will the plan propose to destroy?",
+        "options": [
+          "Every VPC in the region that the configured provider can see",
+          "Every resource in the account whose tags match the configuration",
+          "Only the objects that this configuration's state tracks",
+          "Only the resources that were created on the most recent apply"
+        ],
+        "answer": [2],
+        "explain": "<code>terraform destroy</code> acts on the objects managed by this configuration, which means the ones recorded in its state. Hand-made resources that Terraform does not manage are never touched, even if they match by type or tag. It also destroys everything in that state, not just what the last apply created."
+      },
+      {
+        "type": "single",
+        "q": "The configuration below has been applied. You run <code>terraform destroy -target='aws_instance.web[1]'</code> and approve it. You do not change the configuration, and later run <code>terraform apply</code>. What does that apply propose?<pre><code class=\"lang-hcl\">resource \"aws_instance\" \"web\" {\n  count         = 3\n  ami           = \"ami-0abc1234\"\n  instance_type = \"t3.micro\"\n}</code></pre>",
+        "options": [
+          "Create <code>aws_instance.web[1]</code> again, because the configuration still asks for three instances",
+          "No changes, because Terraform reduced <code>count</code> to 2 after the targeted destroy",
+          "Destroy <code>web[0]</code> and <code>web[2]</code>, so the remaining instances match the destroyed one",
+          "Replace all three instances, because the index sequence now has a gap in it"
+        ],
+        "answer": [0],
+        "explain": "A targeted destroy removes the object from the infrastructure and from state, but the configuration still declares <code>count = 3</code>. The next normal apply therefore plans to create <code>web[1]</code> again. Terraform never edits your configuration, so to get rid of an instance for good you must change <code>count</code> or remove the resource."
+      },
+      {
+        "type": "single",
+        "q": "Given the configuration below, all three resources exist. In what order does <code>terraform destroy</code> delete them?<pre><code class=\"lang-hcl\">resource \"aws_vpc\" \"main\" { cidr_block = \"10.0.0.0/16\" }\n\nresource \"aws_subnet\" \"a\" {\n  vpc_id     = aws_vpc.main.id\n  cidr_block = \"10.0.1.0/24\"\n}\n\nresource \"aws_instance\" \"app\" {\n  subnet_id     = aws_subnet.a.id\n  ami           = \"ami-0abc1234\"\n  instance_type = \"t3.micro\"\n}</code></pre>",
+        "options": [
+          "VPC, then subnet, then instance, which is the order they were created in",
+          "All three at the same time, because destroy ignores dependency edges",
+          "Subnet first, then the VPC and the instance together, in parallel",
+          "Instance, then subnet, then VPC, so that dependents are removed first"
+        ],
+        "answer": [3],
+        "explain": "Destroy walks the dependency graph in reverse: anything that depends on another object is removed first. The instance depends on the subnet, and the subnet depends on the VPC, so the order is instance, subnet, VPC. The creation order is the tempting answer, but it would try to delete a VPC that still has resources in it."
+      },
+      {
+        "type": "tf",
+        "q": "A nightly CI job tears down an ephemeral test environment by running <code>terraform destroy -auto-approve</code>. Because destroy deletes infrastructure, Terraform still stops and waits for someone to type <code>yes</code>, even with <code>-auto-approve</code>.",
+        "options": ["True", "False"],
+        "answer": [1],
+        "explain": "<code>terraform destroy</code> is an alias for <code>terraform apply -destroy</code> and accepts the same <code>-auto-approve</code> option. That option skips the interactive confirmation, even for destructive changes. This is why it should be used carefully, and usually only for temporary environments."
+      }
+    ],
+    "3g": [
+      {
+        "type": "single",
+        "q": "Your repository has root <code>.tf</code> files plus modules in <code>modules/network/</code> and <code>modules/app/</code>. The CI step <code>terraform fmt -check</code> passes from the repository root, but a reviewer then finds badly indented code in <code>modules/network/main.tf</code>. What is the most likely cause?",
+        "options": [
+          "<code>-check</code> only reports problems in <code>.tfvars</code> files, never in <code>.tf</code> files",
+          "fmt only processes the given directory unless you add <code>-recursive</code>",
+          "fmt skips any module directory until <code>terraform init</code> has installed it",
+          "<code>-check</code> always exits 0, and you need <code>-diff</code> to get a failing status"
+        ],
+        "answer": [1],
+        "explain": "By default <code>terraform fmt</code> handles only the target directory, so files in subdirectories are skipped. Use <code>terraform fmt -check -recursive</code> to cover the module directories as well. <code>-check</code> does exit non-zero when files need formatting, and fmt never needs init."
+      },
+      {
+        "type": "single",
+        "q": "A new pipeline runs <code>terraform fmt -check</code> as its very first stage, before any <code>terraform init</code>, on a runner that has no cloud credentials and no <code>.terraform</code> directory. All files are already correctly formatted. What happens?",
+        "options": [
+          "It fails, because fmt needs provider schemas from an initialized directory",
+          "It runs <code>terraform init</code> implicitly, which then fails without credentials",
+          "It succeeds, because fmt only rewrites or checks style and needs no init",
+          "It skips every file and warns that the working directory is not initialized"
+        ],
+        "answer": [2],
+        "explain": "<code>terraform fmt</code> works only on the text of the files. It needs no providers, backend or credentials, so it can run before init and is cheap to use as an early CI gate. The tempting distractor mixes it up with <code>terraform validate</code>, which does need an initialized directory."
+      },
+      {
+        "type": "tf",
+        "q": "A developer writes the arguments of each resource in random order, for example <code>tags</code> before <code>ami</code>. Running <code>terraform fmt</code> will sort the arguments in every block into alphabetical order, in addition to fixing indentation and aligning the <code>=</code> signs.",
+        "options": ["True", "False"],
+        "answer": [1],
+        "explain": "<code>terraform fmt</code> makes layout changes, such as indentation and aligning <code>=</code> signs within a block. It does not reorder arguments or change what the configuration means. Any argument order you want has to be kept by hand or by a separate tool."
+      },
+      {
+        "type": "multi",
+        "q": "A pre-commit hook must report formatting problems in the current directory but must NEVER modify any file on disk. Which of these <code>terraform fmt</code> invocations meet that requirement? (Select all that apply — choose 2)",
+        "options": [
+          "<code>terraform fmt -check</code>",
+          "<code>terraform fmt -write=false</code>",
+          "<code>terraform fmt -diff</code>",
+          "<code>terraform fmt -list=false</code>",
+          "<code>terraform fmt -recursive</code>"
+        ],
+        "answer": [0, 1],
+        "explain": "<code>-check</code> implies <code>-write=false</code>, and <code>-write=false</code> itself stops fmt from overwriting files. <code>-diff</code> is tempting, but it only adds diff output: files are still rewritten unless writing is disabled. <code>-list=false</code> and <code>-recursive</code> also leave the default overwrite behavior in place."
+      }
+    ]
+  }
+}

@@ -24,6 +24,7 @@ export function QuizView({ p, active }: { p: Progress; active: boolean }) {
   const [sel, setSel] = useState<ScopeSel>({ scope: 'all', objs: [String(objectives[0].n)], sub: allSubs[0].id })
   const [n, setN] = useState(20)
   const [exam, setExam] = useState(false)
+  const [scen, setScen] = useState(false)
   const [mins, setMins] = useState(60)
   const [msg, setMsg] = useState('')
   const [run, setRun] = useState<Run | null>(null)
@@ -31,15 +32,15 @@ export function QuizView({ p, active }: { p: Progress; active: boolean }) {
   const [left, setLeft] = useState(0)
   const topRef = useRef<HTMLDivElement>(null)
 
-  const pool = useMemo(() => questions.filter(x => inScope(sel, p, x)), [sel, p])
+  const pool = useMemo(() => questions.filter(x => inScope(sel, p, x) && (!scen || x.scenario)), [sel, p, scen])
   const count = Math.max(1, Math.min(n || 20, pool.length))
 
-  const start = (scope: ScopeSel, cnt: number, isExam: boolean, minutes: number) => {
-    const all = questions.filter(x => inScope(scope, p, x))
+  const start = (scope: ScopeSel, cnt: number, isExam: boolean, minutes: number, onlyScen = scen) => {
+    const all = questions.filter(x => inScope(scope, p, x) && (!onlyScen || x.scenario))
     if (!all.length) { setMsg('No questions in this scope. Rate some confidence levels red/amber or pick another scope.'); return }
     setMsg('')
     const q = shuffle(all.slice()).slice(0, Math.max(1, Math.min(cnt || 20, all.length)))
-    setRun(mkRun(q, isExam, scopeLabel(scope))); setDone(false)
+    setRun(mkRun(q, isExam, scopeLabel(scope) + (onlyScen ? ' · scenario' : ''))); setDone(false)
     if (isExam) setLeft(Math.max(1, minutes || 60) * 60)
   }
 
@@ -158,6 +159,7 @@ export function QuizView({ p, active }: { p: Progress; active: boolean }) {
         </div>
         <div className="qmeta">
           <a href={'#s-' + q.sub} className="qtag">{q.sub}{sub ? ` · ${sub.title}` : ''}</a>
+          {q.scenario && <span className="qscen">scenario</span>}
           <span className="qtype">{typeLabel(q.type)}{multi ? ' · pick all that apply' : ''}</span>
         </div>
         <Html html={q.q} className="qtext" />
@@ -229,6 +231,14 @@ export function QuizView({ p, active }: { p: Progress; active: boolean }) {
             <span className="fhint">{exam ? 'Timer on, results at the end.' : 'See the answer after each question.'}</span>
           </div>
           <div className="field">
+            <span className="flabel">Question style</span>
+            <div className="seg" role="radiogroup" aria-label="Question style">
+              <button type="button" role="radio" aria-checked={!scen} aria-pressed={!scen} onClick={() => setScen(false)}>All questions</button>
+              <button type="button" role="radio" aria-checked={scen} aria-pressed={scen} onClick={() => setScen(true)}>Scenario only</button>
+            </div>
+            <span className="fhint">{scen ? 'Exam-style situations: snippets, errors, trade-offs.' : 'Recall and scenario questions mixed.'}</span>
+          </div>
+          <div className="field">
             <label className="flabel" htmlFor="q-n">Questions</label>
             <div className="numrow">
               <input id="q-n" type="number" inputMode="numeric" min={1} max={pool.length || 1} value={n} onChange={e => setN(+e.target.value)} />
@@ -253,14 +263,14 @@ export function QuizView({ p, active }: { p: Progress; active: boolean }) {
           <h3>Mock exam</h3>
           <p>57 questions from all chapters, 60 minutes, results at the end.</p>
         </div>
-        <button className="btn primary" onClick={() => start({ ...sel, scope: 'all' }, 57, true, 60)}>Start mock exam</button>
+        <button className="btn primary" onClick={() => start({ ...sel, scope: 'all' }, 57, true, 60, false)}>Start mock exam</button>
       </div>
 
       <h3 className="chhead">Quiz by chapter</h3>
-      <p className="lede">All questions from every sub-objective in the chapter, shuffled. Uses the mode chosen above ({exam ? 'exam' : 'practice'}).</p>
+      <p className="lede">All {scen ? 'scenario ' : ''}questions from every sub-objective in the chapter, shuffled. Uses the mode chosen above ({exam ? 'exam' : 'practice'}{scen ? ', scenario only' : ''}).</p>
       <div className="chgrid">
         {objectives.map(o => {
-          const total = o.subs.reduce((t, s) => t + s.questions.length, 0)
+          const total = o.subs.reduce((t, s) => t + s.questions.filter(x => !scen || x.scenario).length, 0)
           const scope: ScopeSel = { ...sel, scope: 'obj', objs: [String(o.n)] }
           return (
             <button key={o.n} className="chcard" onClick={() => start(scope, total, exam, Math.max(5, Math.round(total * 60 / 57)))}>

@@ -1,0 +1,468 @@
+{
+  "objective": 4,
+  "subs": {
+    "4a": [
+      {
+        "type": "single",
+        "q": "Your platform team owns a Route 53 hosted zone for <code>example.com</code>. Your application configuration needs the zone ID to create records, but your configuration must never be able to modify or delete the zone. A colleague wrote <code>resource \"aws_route53_zone\" \"main\" { name = \"example.com\" }</code> and <code>terraform plan</code> now shows <code>+ create</code> for a second zone. What should you change?",
+        "options": [
+          "Replace it with <code>data \"aws_route53_zone\" \"main\"</code> and reference <code>data.aws_route53_zone.main.zone_id</code>",
+          "Keep the resource and add an <code>import</code> block so Terraform adopts the existing zone into state",
+          "Keep the resource and add <code>lifecycle { prevent_destroy = true }</code> so the zone is protected",
+          "Keep the resource and add <code>lifecycle { ignore_changes = all }</code> so Terraform never edits the zone"
+        ],
+        "answer": [
+          0
+        ],
+        "explain": "A data block is a read-only lookup: Terraform reads the existing zone and can never create, update or destroy it. Importing it (the most tempting distractor) makes your configuration the owner, so a later <code>terraform destroy</code> or a config edit could delete or change the platform team's zone. <code>prevent_destroy</code> and <code>ignore_changes</code> still leave a managed resource that would be created as a duplicate."
+      },
+      {
+        "type": "single",
+        "q": "Nobody has touched the configuration below for a month, yet today's <code>terraform plan</code> shows the output that follows. What is the most likely cause?<pre><code class=\"lang-hcl\">data \"aws_ami\" \"app\" {\n  most_recent = true\n  owners      = [\"amazon\"]\n  filter {\n    name   = \"name\"\n    values = [\"al2023-ami-*-x86_64\"]\n  }\n}\n\nresource \"aws_instance\" \"app\" {\n  ami           = data.aws_ami.app.id\n  instance_type = \"t3.micro\"\n}</code></pre><pre><code class=\"lang-out\">  # aws_instance.app must be replaced\n-/+ resource \"aws_instance\" \"app\" {\n      ~ ami = \"ami-0aaa1111\" -&gt; \"ami-0bbb2222\" # forces replacement</code></pre>",
+        "options": [
+          "Someone changed the instance's AMI in the AWS console, so Terraform detected drift and must replace it",
+          "The <code>aws_ami</code> data source was destroyed and re-created, which cascades a replacement to the instance",
+          "The data source is read again on each plan, <code>most_recent</code> now matches a newer AMI, and changing <code>ami</code> forces replacement",
+          "Terraform replaces instances whose AMI is older than 30 days unless <code>ignore_changes</code> is set"
+        ],
+        "answer": [
+          2
+        ],
+        "explain": "Data sources are refreshed on every plan, so a filter with <code>most_recent = true</code> can return a different image ID over time; the AMI argument cannot be updated in place, so the plan shows <code>-/+</code>. Console drift is the tempting answer, but the new value on the right of the arrow comes from the configuration (the data source), not from the real instance. Data sources are never destroyed or re-created as infrastructure."
+      },
+      {
+        "type": "multi",
+        "q": "Your configuration contains the blocks below. The VPC was created by another team's configuration. Which statements are true?<pre><code class=\"lang-hcl\">data \"aws_vpc\" \"shared\" {\n  tags = { Name = \"shared-vpc\" }\n}\n\nresource \"aws_subnet\" \"app\" {\n  vpc_id     = data.aws_vpc.shared.id\n  cidr_block = \"10.50.1.0/24\"\n}</code></pre> (Select all that apply — choose 2)",
+        "options": [
+          "<code>terraform destroy</code> deletes the subnet and leaves the shared VPC in place",
+          "<code>terraform state list</code> shows an entry named <code>data.aws_vpc.shared</code>",
+          "If no VPC matches the tag, Terraform creates a new VPC with that tag",
+          "Other blocks in this configuration can reference the VPC ID as <code>aws_vpc.shared.id</code>",
+          "<code>prevent_destroy</code> must be set on the data block, or <code>terraform destroy</code> will remove the VPC"
+        ],
+        "answer": [
+          0,
+          1
+        ],
+        "explain": "Data sources only read existing objects, so destroy removes the managed subnet but never the VPC; data sources are still recorded in state with a <code>data.</code> prefix, which is why <code>state list</code> shows them. A data source never creates anything when there is no match, and its reference always needs the <code>data.</code> prefix, so <code>aws_vpc.shared.id</code> would refer to a managed resource that does not exist."
+      },
+      {
+        "type": "single",
+        "q": "The networking team manages a VPC in a separate Terraform configuration whose state is stored in an S3 backend, and that configuration exposes a root output named <code>vpc_id</code>. Your configuration needs that value without taking ownership of the VPC. Which approach fits?",
+        "options": [
+          "Add a <code>resource \"terraform_remote_state\"</code> block for their backend and read <code>.vpc_id</code> from it",
+          "Add a <code>data \"terraform_remote_state\"</code> block for their backend and read <code>.outputs.vpc_id</code> from it",
+          "Call their configuration as a <code>module</code> block and read <code>module.network.vpc_id</code> from it",
+          "Run <code>terraform import</code> on their VPC so the ID becomes available in your own state file"
+        ],
+        "answer": [
+          1
+        ],
+        "explain": "<code>terraform_remote_state</code> is a built-in data source that reads another configuration's root outputs, exposed under its <code>outputs</code> attribute. It does not exist as a managed resource type. Calling their code as a module would make your configuration create and manage a second copy of the VPC, and importing would make you the owner, which the requirement forbids."
+      }
+    ],
+    "4b": [
+      {
+        "type": "single",
+        "q": "A data block now has <code>count = var.use_shared_vpc ? 1 : 0</code>. An output must return the VPC ID when the lookup is enabled and <code>null</code> when it is disabled, without ever raising an error. Which <code>value</code> expression meets the requirement?",
+        "options": [
+          "<code>data.aws_vpc.shared[0].id</code>",
+          "<code>data.aws_vpc.shared.id</code>",
+          "<code>lookup(data.aws_vpc.shared, \"id\", null)</code>",
+          "<code>one(data.aws_vpc.shared[*].id)</code>"
+        ],
+        "answer": [
+          3
+        ],
+        "explain": "With <code>count</code> the data source is a list of zero or one objects; the splat produces a list of IDs, and <code>one()</code> returns its single element or <code>null</code> for an empty list. <code>[0]</code> is the tempting choice, but it fails with an index error when count is 0. Without an index the reference points at a list, which has no <code>id</code> attribute, and <code>lookup()</code> only works on maps."
+      },
+      {
+        "type": "single",
+        "q": "A colleague runs the command below in bash to inspect one instance of a <code>for_each</code> resource inside a module, and Terraform reports that the address is invalid. The instance exists in state. What is the most likely cause?<pre><code class=\"lang-sh\">terraform state show module.app.aws_instance.web[\"blue\"]</code></pre>",
+        "options": [
+          "<code>terraform state show</code> cannot address resources inside child modules; use <code>-target</code> instead",
+          "Instances created with <code>for_each</code> are always addressed by numeric index, such as <code>web[0]</code>",
+          "The module prefix must be written <code>module::app</code> when the resource uses <code>for_each</code> keys",
+          "The shell removed the double quotes, so Terraform received <code>web[blue]</code>; wrap the whole address in single quotes"
+        ],
+        "answer": [
+          3
+        ],
+        "explain": "Shells strip unescaped double quotes, so the key arrives unquoted and Terraform cannot parse it; quoting the address, e.g. <code>'module.app.aws_instance.web[\"blue\"]'</code>, fixes it. State commands accept full module paths, so the module-related distractor is wrong, and <code>for_each</code> instances are addressed by their string key, not by a number."
+      },
+      {
+        "type": "single",
+        "q": "Your root module calls <code>module \"network\"</code> with <code>count = 2</code>, and the child module declares <code>output \"vpc_id\"</code>. A security group in the root module must use the VPC ID from the first module instance. Which reference is correct?",
+        "options": [
+          "<code>module.network.vpc_id[0]</code>",
+          "<code>module.network[0].vpc_id</code>",
+          "<code>module.network[0].outputs.vpc_id</code>",
+          "<code>module.network[\"0\"].vpc_id</code>"
+        ],
+        "answer": [
+          1
+        ],
+        "explain": "With <code>count</code>, <code>module.network</code> is a list of module instances, so you index the instance first and then read the output name. <code>module.network.vpc_id[0]</code> is the tempting swap, but the list holds module objects, so the index must come before the output name. There is no <code>outputs</code> attribute on a module reference (that belongs to <code>terraform_remote_state</code>), and string keys are for <code>for_each</code>."
+      },
+      {
+        "type": "multi",
+        "q": "Your root module calls <code>module \"db\"</code>, which contains <code>resource \"aws_db_instance\" \"this\"</code>. The child module declares no outputs. In a root-module resource you write <code>address = module.db.aws_db_instance.this.endpoint</code>. Which statements are true? (Select all that apply — choose 3)",
+        "options": [
+          "The expression is invalid because a parent can only read values the child module exports as outputs",
+          "Adding <code>output \"endpoint\"</code> in the child and referencing <code>module.db.endpoint</code> fixes it",
+          "The CLI address <code>module.db.aws_db_instance.this</code> is still valid in <code>terraform state show</code>",
+          "The expression works because every resource in a configuration shares one global namespace",
+          "The expression works if <code>depends_on = [module.db]</code> is added to the root resource"
+        ],
+        "answer": [
+          0,
+          1,
+          2
+        ],
+        "explain": "Module resources are encapsulated: configuration references can only reach a child through its declared outputs, so adding an output and using <code>module.db.endpoint</code> is the fix. CLI resource addresses are a different system and do include module paths, so <code>state show module.db.aws_db_instance.this</code> works. <code>depends_on</code> only adds ordering; it never exposes a child's internal attributes."
+      }
+    ],
+    "4c": [
+      {
+        "type": "single",
+        "q": "Your working directory contains the files below and the shell has <code>TF_VAR_region=ap-south-1</code> exported. You run <code>terraform apply</code> with no <code>-var</code> or <code>-var-file</code> flags. Which value does <code>var.region</code> get?<pre><code class=\"lang-sh\"># terraform.tfvars\nregion = \"us-east-1\"\n\n# prod.auto.tfvars\nregion = \"eu-west-1\"</code></pre>",
+        "options": [
+          "<code>\"us-east-1\"</code>, from <code>terraform.tfvars</code>",
+          "<code>\"ap-south-1\"</code>, from the environment variable",
+          "<code>\"eu-west-1\"</code>, from <code>prod.auto.tfvars</code>",
+          "Terraform errors because the value is defined more than once"
+        ],
+        "answer": [
+          2
+        ],
+        "explain": "Later sources override earlier ones: environment variables first, then <code>terraform.tfvars</code>, then <code>*.auto.tfvars</code> files, then command-line <code>-var</code>/<code>-var-file</code>. With no CLI flags, the <code>.auto.tfvars</code> value wins. Choosing the environment variable is the common trap: <code>TF_VAR_</code> values have the lowest precedence, and defining a value in several places is allowed, not an error."
+      },
+      {
+        "type": "single",
+        "q": "A CI pipeline runs <code>terraform apply -input=false -auto-approve</code>. The configuration declares <code>variable \"db_name\" { type = string }</code> with no default, and the pipeline sets no value for it in any file, flag or environment variable. What happens?",
+        "options": [
+          "The run fails with an error that no value was given for the required variable",
+          "The pipeline hangs while Terraform waits at an interactive prompt for <code>db_name</code>",
+          "Terraform sets <code>db_name</code> to <code>null</code> and continues the run",
+          "Terraform sets <code>db_name</code> to an empty string because its type is <code>string</code>"
+        ],
+        "answer": [
+          0
+        ],
+        "explain": "A variable without a default is required. Interactive runs prompt for it, but <code>-input=false</code> disables prompting, so Terraform stops with an error instead. Hanging on a prompt is the tempting answer, but that is exactly what <code>-input=false</code> prevents. Terraform never makes up a <code>null</code> or empty value for a required variable."
+      },
+      {
+        "type": "single",
+        "q": "A child module declares the variable below. The root module calls it with <code>instance_type = var.override_type</code>, and <code>var.override_type</code> is <code>null</code> in this environment. What is <code>var.instance_type</code> inside the child module?<pre><code class=\"lang-hcl\">variable \"instance_type\" {\n  type    = string\n  default = \"t3.micro\"\n}</code></pre>",
+        "options": [
+          "<code>null</code>, because <code>nullable</code> defaults to <code>true</code> and an explicit null overrides the default",
+          "<code>\"t3.micro\"</code>, because a null argument always falls back to the variable's default",
+          "<code>\"\"</code>, because null is converted to the zero value of the <code>string</code> type",
+          "Terraform raises an error, because module arguments can never be set to <code>null</code>"
+        ],
+        "answer": [
+          0
+        ],
+        "explain": "Variables are nullable by default, and passing <code>null</code> as a module argument overrides any default, so the module sees null. The default is used for a null input only when the variable sets <code>nullable = false</code>, which is why the fallback answer is tempting but wrong here. Terraform does not convert null to an empty string, and null is a legal module argument."
+      },
+      {
+        "type": "single",
+        "q": "Your root module calls <code>module \"web\"</code>, and the child module declares <code>output \"public_ip\"</code>. After a successful <code>terraform apply</code>, running <code>terraform output</code> in the root directory does not list <code>public_ip</code>. What should you do?",
+        "options": [
+          "Run <code>terraform output -json</code>, which also lists the outputs of every child module",
+          "Run <code>terraform refresh</code>, because child outputs are recorded only after a refresh",
+          "Add a root-module <code>output</code> block whose <code>value</code> is <code>module.web.public_ip</code>",
+          "Mark the child output <code>sensitive = false</code> so it is promoted to the root module"
+        ],
+        "answer": [
+          2
+        ],
+        "explain": "<code>terraform output</code> shows only root-module outputs; a child output is available to the parent as <code>module.web.public_ip</code> and must be re-exported by a root <code>output</code> block to appear. <code>-json</code> only changes the format of the same root outputs, so it is the tempting but wrong choice. Refreshing or toggling <code>sensitive</code> does not make a child output a root output."
+      }
+    ],
+    "4d": [
+      {
+        "type": "single",
+        "q": "Given the variable and <code>terraform.tfvars</code> below, what is the value of <code>var.subnets[\"app\"].public</code>?<pre><code class=\"lang-hcl\">variable \"subnets\" {\n  type = map(object({\n    cidr   = string\n    public = optional(bool, false)\n  }))\n}\n\n# terraform.tfvars\nsubnets = {\n  app = { cidr = \"10.0.1.0/24\" }\n  web = { cidr = \"10.0.2.0/24\", public = true }\n}</code></pre>",
+        "options": [
+          "<code>null</code>",
+          "<code>false</code>",
+          "<code>true</code>",
+          "An error: every object in the map must set <code>public</code>"
+        ],
+        "answer": [
+          1
+        ],
+        "explain": "<code>optional(bool, false)</code> lets the caller omit the attribute and fills in the default <code>false</code>. <code>null</code> is what you would get with <code>optional(bool)</code> and no default, which makes it the tempting distractor. Each map element is converted independently, so the <code>web</code> entry's <code>true</code> does not affect <code>app</code>, and omitting an optional attribute is not an error."
+      },
+      {
+        "type": "single",
+        "q": "A module needs one input describing a server: <code>name</code> must be a string, <code>port</code> a number and <code>enabled</code> a bool, and a caller who passes <code>port = \"abc\"</code> should get a type error. Which type constraint meets the requirement?",
+        "options": [
+          "<code>map(any)</code>",
+          "<code>tuple([string, number, bool])</code>",
+          "<code>list(any)</code>",
+          "<code>object({ name = string, port = number, enabled = bool })</code>"
+        ],
+        "answer": [
+          3
+        ],
+        "explain": "An object type gives each named attribute its own type, so a non-numeric <code>port</code> fails conversion. <code>map(any)</code> is the tempting choice, but a map requires one element type, so Terraform converts all three values to a common type (string) and would accept <code>\"abc\"</code>. A tuple is positional rather than named, and <code>list(any)</code> also forces a single element type."
+      },
+      {
+        "type": "single",
+        "q": "A variable is declared as <code>type = set(number)</code>, and a teammate writes <code>port = var.allowed_ports[0]</code> in a resource to use the first port. What happens at plan?",
+        "options": [
+          "Plan succeeds and uses the smallest number, because number sets are kept sorted",
+          "Plan succeeds and uses the port that was listed first in the <code>.tfvars</code> file",
+          "Plan succeeds but shows <code>port</code> as <code>(known after apply)</code>",
+          "Plan fails, because set elements have no index and cannot be accessed with <code>[0]</code>"
+        ],
+        "answer": [
+          3
+        ],
+        "explain": "Sets are unordered collections of unique values, so they do not support index access; you would need <code>tolist()</code> or a <code>for</code> expression first. The tempting idea that the original or a sorted order is preserved does not apply to indexing: a set has no positions to index at all, so the plan errors rather than picking any element."
+      },
+      {
+        "type": "tf",
+        "q": "A <code>.tfvars</code> file supplies <code>listener = [\"web\", \"8080\"]</code> for a variable declared with <code>type = tuple([string, number])</code>. Terraform accepts the value, and <code>var.listener[1]</code> is the number <code>8080</code>.",
+        "options": [
+          "True",
+          "False"
+        ],
+        "answer": [
+          0
+        ],
+        "explain": "Terraform converts primitive values automatically when the conversion is valid, so the string <code>\"8080\"</code> becomes the number <code>8080</code> for the second tuple position. The tuple length (2) also matches the declared type. It would fail only if the string were not a valid number (e.g. <code>\"http\"</code>) or the element count differed."
+      }
+    ],
+    "4e": [
+      {
+        "type": "single",
+        "q": "The resource below has no <code>for_each</code> of its own. <code>terraform validate</code> reports an error on the <code>from_port</code> line. What is wrong?<pre><code class=\"lang-hcl\">resource \"aws_security_group\" \"web\" {\n  name = \"web\"\n\n  dynamic \"ingress\" {\n    for_each = var.rules\n    content {\n      from_port   = each.value.port\n      to_port     = each.value.port\n      protocol    = \"tcp\"\n      cidr_blocks = each.value.cidrs\n    }\n  }\n}</code></pre>",
+        "options": [
+          "<code>for_each</code> in a dynamic block accepts only a set of strings, so <code>var.rules</code> must be wrapped in <code>toset()</code>",
+          "Inside a dynamic block the iterator is named after the block label, so it should be <code>ingress.value.port</code>",
+          "Dynamic blocks cannot generate <code>ingress</code> because it is a meta-argument block of the resource",
+          "The <code>content</code> block must be renamed <code>ingress</code> so Terraform knows which nested block to generate"
+        ],
+        "answer": [
+          1
+        ],
+        "explain": "A dynamic block's temporary iterator defaults to the block label (<code>ingress</code>) unless <code>iterator</code> is set, and it exposes <code>.key</code> and <code>.value</code>. <code>each</code> exists only in resources or modules that set <code>for_each</code> themselves. The <code>toset()</code> rule applies to resource-level <code>for_each</code>; a dynamic block can iterate over any collection, including a list or map of objects."
+      },
+      {
+        "type": "single",
+        "q": "A plan fails with <code>Error: Invalid for_each argument</code> on the configuration below, saying the set includes values that cannot be determined until apply. What is the root cause?<pre><code class=\"lang-hcl\">resource \"aws_instance\" \"app\" {\n  count         = 3\n  ami           = var.ami\n  instance_type = \"t3.micro\"\n}\n\nresource \"aws_eip\" \"app\" {\n  for_each = toset(aws_instance.app[*].id)\n  instance = each.value\n}</code></pre>",
+        "options": [
+          "<code>for_each</code> cannot be used on a resource that references another resource that uses <code>count</code>",
+          "<code>toset()</code> cannot convert the result of a splat expression, so the value is not a valid set",
+          "The <code>for_each</code> keys come from instance IDs that are unknown until the instances are created",
+          "<code>each.value</code> is only valid when <code>for_each</code> is given a map rather than a set of strings"
+        ],
+        "answer": [
+          2
+        ],
+        "explain": "<code>for_each</code> keys must be known during plan, but new instance IDs are only assigned at apply. Keys built from values known at plan time (for example a map keyed by <code>range(3)</code> indices, whose values may still be unknown) or using <code>count</code> avoids it. Mixing <code>count</code> and <code>for_each</code> across different resources is fine, and for a set <code>each.value</code> equals <code>each.key</code>."
+      },
+      {
+        "type": "single",
+        "q": "Given the locals below, what is the value of <code>local.admins</code>?<pre><code class=\"lang-hcl\">locals {\n  users = {\n    carol = \"admin\"\n    bob   = \"dev\"\n    alice = \"admin\"\n  }\n  admins = [for name, role in local.users : name if role == \"admin\"]\n}</code></pre>",
+        "options": [
+          "<code>[\"alice\", \"carol\"]</code>",
+          "<code>[\"carol\", \"alice\"]</code>",
+          "<code>{ alice = \"admin\", carol = \"admin\" }</code>",
+          "<code>[\"admin\", \"admin\"]</code>"
+        ],
+        "answer": [
+          0
+        ],
+        "explain": "Square brackets produce a tuple, the <code>if</code> clause keeps only admins, and with two symbols the first is the map key (the name). Terraform iterates maps in lexical key order, so <code>alice</code> comes before <code>carol</code> regardless of the order in the source file, which is why the source-order answer is the trap. An object result would need braces and <code>=&gt;</code>."
+      },
+      {
+        "type": "single",
+        "q": "Using the same <code>local.users</code> map (<code>carol = \"admin\"</code>, <code>bob = \"dev\"</code>, <code>alice = \"admin\"</code>), a teammate needs names grouped by role. Which expression returns <code>{ admin = [\"alice\", \"carol\"], dev = [\"bob\"] }</code>?",
+        "options": [
+          "<code>{ for name, role in local.users : role =&gt; name... }</code>",
+          "<code>{ for name, role in local.users : role =&gt; name }</code>",
+          "<code>[ for name, role in local.users : { (role) = name } ]</code>",
+          "<code>{ for role, name in local.users : role =&gt; [name] }</code>"
+        ],
+        "answer": [
+          0
+        ],
+        "explain": "The ellipsis after the value enables grouping mode, collecting every value that shares a key into a list. Without <code>...</code>, two elements produce the key <code>admin</code> and Terraform raises a duplicate-key error, which makes that near-identical option the trap. The bracket form yields a list of objects, and swapping the symbol names does not change that the first symbol is the map key (the user name)."
+      }
+    ],
+    "4f": [
+      {
+        "type": "single",
+        "q": "Module <code>app</code> was given <code>depends_on = [module.network]</code>. Since then, whenever the network module has any pending change, the plan shows data sources inside <code>app</code> as read during apply and many app attributes as <code>(known after apply)</code>, sometimes forcing replacements. What is the recommended fix?",
+        "options": [
+          "Keep <code>depends_on</code> and add <code>-parallelism=1</code> so Terraform processes the modules one at a time",
+          "Move <code>depends_on = [module.network]</code> onto every resource inside the app module instead",
+          "Remove <code>depends_on</code> and pass the specific network outputs the app needs as module input variables",
+          "Add <code>lifecycle { ignore_changes = all }</code> to every data source in the app module"
+        ],
+        "answer": [
+          2
+        ],
+        "explain": "<code>depends_on</code> on a module makes every resource and data source in it wait for all changes in the dependency, which defers reads and spreads unknown values. Passing outputs as inputs creates implicit, fine-grained dependencies, so Terraform only waits where data actually flows. Lowering parallelism changes concurrency, not the dependency graph, so the unknown values remain; repeating <code>depends_on</code> on every resource has the same effect."
+      },
+      {
+        "type": "single",
+        "q": "Your configuration has a VPC, a subnet whose <code>vpc_id</code> references the VPC, and an instance whose <code>subnet_id</code> references the subnet. There is no <code>depends_on</code>. In what order does <code>terraform destroy</code> delete them?",
+        "options": [
+          "VPC, then subnet, then instance",
+          "Instance, then subnet, then VPC",
+          "All three in parallel, since destroy ignores dependencies",
+          "In the order the blocks appear in the <code>.tf</code> files"
+        ],
+        "answer": [
+          1
+        ],
+        "explain": "The references create implicit dependencies (instance -> subnet -> VPC), and destroy walks the same graph in reverse so dependants are removed before what they depend on. Creation order (VPC first) is the tempting answer, but deleting the VPC first would fail while the subnet still exists. Terraform never uses file order for sequencing."
+      },
+      {
+        "type": "single",
+        "q": "You want an instance to be replaced whenever the application version changes. Validation fails for the configuration below. How should you fix it?<pre><code class=\"lang-hcl\">variable \"app_version\" { type = string }\n\nresource \"aws_instance\" \"app\" {\n  ami           = var.ami\n  instance_type = \"t3.micro\"\n  lifecycle {\n    replace_triggered_by = [var.app_version]\n  }\n}</code></pre>",
+        "options": [
+          "Replace <code>replace_triggered_by</code> with <code>depends_on = [var.app_version]</code> so a version change triggers replacement",
+          "Wrap the reference in a string so it reads <code>replace_triggered_by = [\"${var.app_version}\"]</code>",
+          "Move the variable into a <code>locals</code> block and use <code>replace_triggered_by = [local.app_version]</code>",
+          "Store the version in a <code>terraform_data</code> resource's <code>input</code> and use <code>replace_triggered_by = [terraform_data.app_version]</code>"
+        ],
+        "answer": [
+          3
+        ],
+        "explain": "<code>replace_triggered_by</code> accepts only references to managed resources or their attributes, not variables or locals. The documented pattern is to put the value in a <code>terraform_data</code> resource, whose <code>input</code> change makes that resource change and therefore triggers replacement. A local is still not a managed resource, and <code>depends_on</code> only orders actions; it never forces replacement."
+      },
+      {
+        "type": "tf",
+        "q": "A configuration declares an S3 bucket and an IAM role that do not reference each other and have no <code>depends_on</code>. During <code>terraform apply</code> with default settings, Terraform may create both at the same time.",
+        "options": [
+          "True",
+          "False"
+        ],
+        "answer": [
+          0
+        ],
+        "explain": "Terraform walks its dependency graph in parallel, starting any node whose dependencies are done, with up to 10 concurrent operations by default. Two unrelated resources have no edge between them, so they can be created concurrently. Their order in the files does not matter."
+      }
+    ],
+    "4g": [
+      {
+        "type": "single",
+        "q": "After each deployment, your team wants Terraform to call the application's public <code>/health</code> URL and report if it does not return HTTP 200. A failing health endpoint must <strong>not</strong> stop or fail the pipeline run. Which construct fits best?",
+        "options": [
+          "A <code>postcondition</code> on a top-level <code>data \"http\"</code> block that tests the status code",
+          "A <code>precondition</code> on the load balancer resource that tests the HTTP status code",
+          "A <code>validation</code> block on a variable that holds the health-check URL",
+          "A <code>check</code> block containing a scoped <code>data \"http\"</code> source and an <code>assert</code> on its status code"
+        ],
+        "answer": [
+          3
+        ],
+        "explain": "Check block assertions run at the end of plan and apply and produce warnings only, and a scoped data source inside the check is meant for this kind of external health probe. A postcondition is the tempting choice, but a failing postcondition is an error that stops the run. Preconditions also block, and variable validation only checks the input value, not the live endpoint."
+      },
+      {
+        "type": "single",
+        "q": "A module must never expose its <code>url</code> output when the load balancer it creates is internal. If that happens, the run should stop with a clear message and the value must not be saved to state. Where should the condition go?",
+        "options": [
+          "A <code>postcondition</code> block inside the <code>output \"url\"</code> block",
+          "A <code>precondition</code> block inside the <code>output \"url\"</code> block",
+          "A <code>validation</code> block inside the <code>output \"url\"</code> block",
+          "A <code>check</code> block next to the <code>output \"url\"</code> block"
+        ],
+        "answer": [
+          1
+        ],
+        "explain": "Output blocks support <code>precondition</code>, which is checked before the value is exposed; a failure is an error and stops the value from being saved to state. Output blocks do not accept <code>postcondition</code> (that belongs to resources, data sources and ephemeral resources), which makes it the trap. <code>validation</code> belongs to variables, and a <code>check</code> block would only warn."
+      },
+      {
+        "type": "tf",
+        "q": "A resource's <code>lifecycle</code> has a postcondition that tests <code>self.id</code>, and the resource is being created in this run so its ID is not yet known. Terraform defers evaluating that postcondition until the apply phase.",
+        "options": [
+          "True",
+          "False"
+        ],
+        "answer": [
+          0
+        ],
+        "explain": "Terraform evaluates custom conditions as early as it can, but a condition that depends on values unknown at plan time is deferred until apply. A new resource's ID is assigned by the provider when it is created, so the condition is checked once the real value exists."
+      },
+      {
+        "type": "multi",
+        "q": "A variable is declared with the validation below, and a developer runs <code>terraform plan -var env=staging</code>. Which statements are true?<pre><code class=\"lang-hcl\">variable \"env\" {\n  type    = string\n  default = \"dev\"\n  validation {\n    condition     = contains([\"dev\", \"prod\"], var.env)\n    error_message = \"env must be dev or prod.\"\n  }\n}</code></pre> (Select all that apply — choose 2)",
+        "options": [
+          "The plan fails with an error and no resources are created, changed or destroyed",
+          "The output includes the text <code>env must be dev or prod.</code>",
+          "Terraform falls back to the default <code>\"dev\"</code> because the supplied value is invalid",
+          "Terraform prints a warning but continues, since validation is advisory like a <code>check</code> block",
+          "Resources that do not reference <code>var.env</code> are still planned and applied"
+        ],
+        "answer": [
+          0,
+          1
+        ],
+        "explain": "A failed variable validation is an error that stops the run during planning, and Terraform shows the <code>error_message</code>. Invalid values are rejected, not replaced with the default, and only <code>check</code> blocks produce warning-only results; nothing is applied when planning fails."
+      }
+    ],
+    "4h": [
+      {
+        "type": "single",
+        "q": "Your configuration reads a database password with a Vault provider data source and passes it to a database resource. A security audit finds the password in plaintext in the S3 state file. On Terraform 1.12 with providers that support it, which change keeps the password out of state and plan files?",
+        "options": [
+          "Mark the variable and outputs that carry the password with <code>sensitive = true</code>",
+          "Set <code>encrypt = true</code> on the S3 backend so the state file is encrypted at rest",
+          "Read it with an <code>ephemeral</code> block and pass it to the resource's write-only argument (for example <code>password_wo</code>)",
+          "Move the password into a <code>TF_VAR_db_password</code> environment variable on the runner"
+        ],
+        "answer": [
+          2
+        ],
+        "explain": "Ephemeral resources are never persisted, and write-only arguments accept values (including ephemeral ones) without storing them, so the secret never lands in state or plan. Backend encryption is good practice and the tempting answer, but the value is still stored in state, just encrypted at rest. <code>sensitive</code> only redacts CLI output, and an environment variable still flows into the normal argument and state."
+      },
+      {
+        "type": "single",
+        "q": "An engineer declares <code>variable \"api_token\" { type = string, ephemeral = true }</code> and passes <code>var.api_token</code> to a regular resource argument, <code>tags = { token = var.api_token }</code>. What happens on <code>terraform plan</code>?",
+        "options": [
+          "Terraform returns an error, because ephemeral values can only be used in specific contexts such as write-only arguments",
+          "The plan succeeds, and the tag value is stored in state but shown as <code>(sensitive value)</code> in output",
+          "The plan succeeds, and Terraform silently leaves the <code>token</code> tag out of the state file",
+          "The plan succeeds, but Terraform re-prompts for the token during apply because the plan omits it"
+        ],
+        "answer": [
+          0
+        ],
+        "explain": "Ephemeral values may only be referenced in allowed places, such as locals, other ephemeral variables or outputs, write-only arguments, ephemeral resources, provider blocks and provisioner/connection blocks. A normal resource argument is persisted to state, so Terraform rejects the reference. Treating it like <code>sensitive</code> (stored but redacted) is the trap: ephemeral is enforced, not cosmetic."
+      },
+      {
+        "type": "single",
+        "q": "Engineers currently run Terraform locally with long-lived AWS access keys in their shell profiles. The security team wants each run to use short-lived credentials that expire automatically and to be able to revoke access centrally. Which approach meets this goal?",
+        "options": [
+          "Configure Vault's AWS secrets engine and use the Vault provider's <code>vault_aws_access_credentials</code> data source to feed the <code>aws</code> provider",
+          "Store the existing access keys in Vault's KV secrets engine and read them with the Vault provider at plan time",
+          "Move the existing access keys into a <code>terraform.tfvars</code> file and mark both variables <code>sensitive = true</code>",
+          "Store the existing access keys as sensitive environment variables in an HCP Terraform variable set"
+        ],
+        "answer": [
+          0
+        ],
+        "explain": "Vault's AWS secrets engine generates dynamic credentials per request with a TTL, and Vault revokes them when the lease expires, so access is short-lived and centrally controlled. Storing the same keys in Vault KV is the tempting option, but it only relocates static long-lived keys. Sensitive tfvars or variable sets also keep static keys, and <code>sensitive</code> only hides them in output."
+      },
+      {
+        "type": "tf",
+        "q": "After saving a workspace variable in HCP Terraform with the <em>Sensitive</em> option checked, a workspace administrator can later open the variable in the UI to read its value.",
+        "options": [
+          "True",
+          "False"
+        ],
+        "answer": [
+          1
+        ],
+        "explain": "Sensitive workspace variables are write-only in HCP Terraform: they can be updated or deleted, but their values cannot be viewed in the UI or read back through the API once saved. Terraform runs still receive the value, but no user, including an administrator, can display it again."
+      }
+    ]
+  }
+}

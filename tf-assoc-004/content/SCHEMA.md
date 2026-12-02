@@ -20,3 +20,8 @@
  } ]
 }
 Rules: Terraform 1.12 only; label other-version behavior (e.g. "(1.10+)", "removed in 1.x"). Paraphrase docs. Never invent facts; if a doc fetch fails say so in a "gaps" string field on the sub. Include "gaps": "" otherwise.
+
+# Scenario questions (content/scenario/0N.json, one per objective)
+{ "objective": 3, "subs": { "3b": [ <question objects, same shape as "questions" above> ] } }
+Scenario-first stems (team / situation / snippet / error, then the ask), 3-4 per sub. The app appends them to each sub's
+questions with ids "<sub>-s<n>" and scenario: true, so the quiz can filter them ("Scenario only").

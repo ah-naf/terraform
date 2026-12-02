@@ -1,0 +1,198 @@
+{
+  "objective": 8,
+  "subs": {
+    "8a": [
+      {
+        "type": "single",
+        "q": "Your root module has a <code>cloud</code> block pointing at workspace <code>app-prod</code>, which uses Remote execution. AWS credentials exist only as sensitive environment variables on that workspace. A colleague runs the command below from a laptop that has no AWS credentials configured and gets <code>No valid credential sources found</code>.<pre><code class=\"lang-sh\">terraform import aws_s3_bucket.logs acme-logs</code></pre>What is the cause, and what is the recommended fix?",
+        "options": [
+          "The workspace is locked during import; unlock it in the UI and repeat the same <code>terraform import</code> command",
+          "<code>terraform import</code> runs locally and cannot read workspace environment variables; add an <code>import</code> block and run a remote plan/apply",
+          "Sensitive variables are write-only, so no run can read them; mark the variables non-sensitive and repeat the import",
+          "Import requires the <code>-remote</code> flag to execute on HCP Terraform; rerun it as <code>terraform import -remote</code>"
+        ],
+        "answer": [1],
+        "explain": "With HCP Terraform, <code>terraform import</code> executes on the local machine and only uses the workspace as the state backend, so workspace environment variables (the AWS credentials) are not available. An <code>import</code> block (1.5+) makes the import part of a normal remote plan/apply that does receive the workspace variables. Sensitive is tempting, but sensitive only hides values in the UI/API; remote runs still receive them."
+      },
+      {
+        "type": "single",
+        "q": "Workspace <code>billing-prod</code> has <strong>auto-apply</strong> enabled and is driven from the CLI with a <code>cloud</code> block (Terraform 1.12). For a change-review process, an engineer runs:<pre><code class=\"lang-sh\">terraform plan -out=release.tfplan</code></pre>The plan shows 3 resources to change. What happens next?",
+        "options": [
+          "Because auto-apply is on, the run applies right after the plan and <code>release.tfplan</code> is only a local record",
+          "The command fails, because <code>-out</code> cannot be used when the workspace uses a <code>cloud</code> block",
+          "A saved-plan run is created that will not auto-apply; it is applied later with <code>terraform apply release.tfplan</code>",
+          "A speculative plan is created; it can never be applied and must be rerun with <code>terraform apply</code>"
+        ],
+        "answer": [2],
+        "explain": "Since Terraform 1.6, <code>plan -out</code> with HCP Terraform creates a saved-plan run, and saved plans never auto-apply regardless of the workspace auto-apply setting. You confirm it later with <code>terraform apply release.tfplan</code>. The speculative-plan option is the main trap: a plain <code>terraform plan</code> is speculative, but a saved plan can be applied."
+      },
+      {
+        "type": "multi",
+        "q": "To debug a provider issue, an admin switches workspace <code>data-lake</code> from Remote to <strong>Local</strong> execution mode. The workspace has Terraform variables defined, a Sentinel policy set attached and cost estimation enabled. Which consequences follow while it stays in Local mode? (Select all that apply — choose 3)",
+        "options": [
+          "Plan and apply run on the machine or CI runner where the engineer invokes Terraform",
+          "The workspace's Terraform variables are not evaluated for those runs",
+          "The Sentinel policy set no longer checks those runs",
+          "State is written to a local <code>terraform.tfstate</code> instead of the workspace",
+          "Cost estimation still runs because it only needs the state stored in the workspace"
+        ],
+        "answer": [0, 1, 2],
+        "explain": "In Local execution mode HCP Terraform is only used to store and lock state; operations run where you invoke them, workspace variables are not evaluated, and remote-only features such as policy checks, cost estimation and notifications are unavailable. State still lives in the HCP Terraform workspace, not a local file. Cost estimation is a remote-run stage, so it does not run either."
+      },
+      {
+        "type": "single",
+        "q": "In workspace <code>web-prod</code>, Alice's run has finished planning and is waiting at <em>Needs Confirmation</em>. Meanwhile Bob, in a local directory with a <code>cloud</code> block for the same workspace, runs <code>terraform plan</code> to preview an unrelated change. What happens to Bob's plan?",
+        "options": [
+          "It starts right away as a speculative plan, because plan-only runs do not wait in the workspace run queue",
+          "It stays Pending until Alice's run is applied or discarded, since a workspace runs one thing at a time",
+          "It fails immediately with a state lock error, because Alice's run holds the workspace state lock",
+          "It cancels Alice's run, because the most recent run always takes over the workspace"
+        ],
+        "answer": [0],
+        "explain": "A CLI <code>terraform plan</code> against HCP Terraform creates a speculative (plan-only) run, and plan-only runs bypass the workspace run queue, so it starts without waiting. The one-run-at-a-time queue applies to runs that can apply, so the Pending option is the tempting misconception. HCP Terraform does not cancel an existing run because a new one is created."
+      }
+    ],
+    "8b": [
+      {
+        "type": "single",
+        "q": "A security audit forbids long-lived AWS access keys in HCP Terraform. The platform team creates an IAM role that trusts HCP Terraform's OIDC provider and sets these environment variables on workspace <code>payments-prod</code>:<pre><code class=\"lang-sh\">TFC_AWS_PROVIDER_AUTH = true\nTFC_AWS_RUN_ROLE_ARN  = arn:aws:iam::111122223333:role/tfc-payments</code></pre>How are AWS credentials obtained for runs in this workspace?",
+        "options": [
+          "HCP Terraform creates an access key for the role once and rotates it on a fixed schedule in the workspace",
+          "A HashiCorp Vault cluster is required to mint the keys, and HCP Terraform reads them from Vault",
+          "The role is assumed once when the workspace is created, and those credentials last for the workspace lifetime",
+          "Each plan and apply gets a signed workload identity token that AWS exchanges for temporary credentials"
+        ],
+        "answer": [3],
+        "explain": "Dynamic provider credentials give each plan and apply phase its own OIDC workload identity token; AWS verifies it against the trust relationship and returns short-lived credentials that are discarded after the run. Vault is one supported target, not a requirement for AWS. Rotated or workspace-lifetime credentials are still long-lived secrets, which is exactly what this feature avoids."
+      },
+      {
+        "type": "single",
+        "q": "A workspace has an <strong>OPA</strong> policy set with one policy at enforcement level <code>mandatory</code>. A run fails that policy and stops. The developer who started the run has write access to the workspace but no policy-related permissions. How can this run continue?",
+        "options": [
+          "A user whose team has the Manage Policy Overrides permission overrides the failed policy",
+          "The developer reruns it with <code>terraform apply -override-policy</code> from the CLI",
+          "It cannot continue, because OPA <code>mandatory</code> works like Sentinel <code>hard-mandatory</code>",
+          "The developer discards the run and the workspace auto-approves the next run on that commit"
+        ],
+        "answer": [0],
+        "explain": "OPA has two enforcement levels, advisory and mandatory, and a failed mandatory policy can be overridden by users with the Manage Policy Overrides permission. Equating OPA mandatory with Sentinel hard-mandatory is the trap; Sentinel's hard-mandatory has no override unless the policy set allows overrides. There is no CLI override flag."
+      },
+      {
+        "type": "multi",
+        "q": "A health assessment on workspace <code>edge-prod</code> reports drift: someone added an inbound rule to a security group in the AWS console. The configuration was not changed. Which actions resolve the drift report? (Select all that apply — choose 2)",
+        "options": [
+          "Start a normal plan and apply so Terraform puts the security group back to match the configuration",
+          "Update the configuration to include the new rule, then plan and apply so it is tracked as intended",
+          "Wait for the next assessment, which automatically reverts the console change",
+          "Run <code>terraform state rm</code> on the security group so it is no longer compared",
+          "Lower the workspace's Terraform version below 0.15.4 to switch off drift detection"
+        ],
+        "answer": [0, 1],
+        "explain": "Drift can be fixed by applying the configuration again to overwrite the out-of-band change, or by changing the configuration to adopt the change. Health assessments only detect and report; they never change infrastructure, so waiting does nothing. <code>state rm</code> just stops Terraform managing the security group, and downgrading only disables the feature instead of fixing anything."
+      },
+      {
+        "type": "tf",
+        "q": "An organization owner builds an Explorer query showing workspaces running Terraform versions older than 1.5 and saves it as a view. A week later, after teams upgrade several workspaces, she opens the saved view. True or False: the view shows the workspace list as it was when the view was saved, not the current data.",
+        "options": ["True", "False"],
+        "answer": [1],
+        "explain": "False. A saved view stores the query (its conditions), not a snapshot of results; Explorer queries return live data when you run them. Upgraded workspaces therefore no longer appear when the view is opened."
+      }
+    ],
+    "8c": [
+      {
+        "type": "single",
+        "q": "An organization-owned variable set <code>guardrails</code> is attached to the <code>finance</code> project and marked as a <strong>priority</strong> variable set. It defines Terraform variable <code>region = \"eu-central-1\"</code>. Workspace <code>finance-reports</code> in that project defines its own Terraform variable <code>region = \"us-east-1\"</code>. Which value does the next run use?",
+        "options": [
+          "<code>us-east-1</code>, because a workspace variable always beats a same-key variable set value",
+          "<code>us-east-1</code>, because workspace-scoped values override project-scoped values",
+          "<code>eu-central-1</code>, because a priority set overrides values set at more specific scopes",
+          "Neither; the run fails because a workspace variable and a variable set share the same key"
+        ],
+        "answer": [2],
+        "explain": "Normally a workspace variable overrides a same-key variable set value, but a priority variable set reverses that and wins over more specific scopes, including workspace variables and CLI values. The first option describes the default rule without the priority setting, which is the trap. Duplicate keys across a set and a workspace are allowed; precedence decides."
+      },
+      {
+        "type": "single",
+        "q": "Team <code>app-devs</code> has <strong>write</strong> access to workspace <code>app-prod</code> and read access to runs in <code>net-prod</code>. They want <code>app-prod</code> to queue a run automatically after <code>net-prod</code> applies, but the option to add <code>net-prod</code> as a source workspace is not available to them. What is missing?",
+        "options": [
+          "Write access to <code>net-prod</code>, because the run trigger is created on the source workspace",
+          "Admin access to <code>app-prod</code>, because run triggers are configured on the downstream workspace",
+          "The Auto-apply run triggers setting, which must be enabled before any trigger can be added",
+          "A paid Premium plan, because run triggers are only available to Premium organizations"
+        ],
+        "answer": [1],
+        "explain": "Run triggers are configured in the downstream (destination) workspace's settings and require admin access to that workspace, plus permission to read runs on the source. Write access to <code>app-prod</code> is not enough. Auto-apply run triggers only controls whether triggered runs apply without confirmation; it does not gate creating a trigger."
+      },
+      {
+        "type": "multi",
+        "q": "The <code>payments</code> team needs access to all current and future payments workspaces (dev, staging, prod for several services) without granting access workspace by workspace. Those workspaces, and only those, must also get the same AWS credentials. Which approach meets these requirements? (Select all that apply — choose 2)",
+        "options": [
+          "Put the payments workspaces in a <code>payments</code> project and grant the team access at the project level",
+          "Create a variable set with the credentials and apply it to the <code>payments</code> project",
+          "Create a global variable set with the credentials so new workspaces receive them automatically",
+          "Give the team the organization-level Manage Workspaces permission so it covers new workspaces",
+          "Use Terraform CLI workspaces inside one HCP Terraform workspace for each environment"
+        ],
+        "answer": [0, 1],
+        "explain": "Project-level team access covers every workspace in the project, including ones added later, and a variable set applied to the project delivers the credentials only to those workspaces. A global variable set would reach every workspace in the organization, breaking the 'only those' requirement. Manage Workspaces is organization-wide and far broader than needed."
+      },
+      {
+        "type": "single",
+        "q": "Project <code>analytics</code> has its default execution mode set to <strong>Agent</strong>. Workspaces <code>etl-dev</code> and <code>etl-prod</code> use the <em>Project Default</em> setting, while <code>etl-sandbox</code> was explicitly set to <strong>Remote</strong>. An admin later changes the project default to <strong>Local</strong>. What is the result?",
+        "options": [
+          "All three workspaces switch to Local, because the project setting overrides workspace settings",
+          "No workspace changes; a new project default only applies to workspaces created after the change",
+          "Only <code>etl-sandbox</code> changes, because explicitly configured workspaces follow the project",
+          "<code>etl-dev</code> and <code>etl-prod</code> become Local, while <code>etl-sandbox</code> stays Remote"
+        ],
+        "answer": [3],
+        "explain": "Workspaces set to Project Default inherit the project's execution mode, including later changes, so <code>etl-dev</code> and <code>etl-prod</code> become Local. A workspace with an explicitly chosen mode keeps it, so <code>etl-sandbox</code> stays Remote. The project default is a default, not a forced override."
+      }
+    ],
+    "8d": [
+      {
+        "type": "single",
+        "q": "Your team used <code>backend \"remote\"</code> with <code>prefix = \"billing-\"</code>, selecting workspaces with <code>terraform workspace select prod</code>. You replace it with the block below. The workspaces <code>billing-dev</code> and <code>billing-prod</code> already carry the <code>app = \"billing\"</code> tag.<pre><code class=\"lang-hcl\">terraform {\n  cloud {\n    organization = \"acme\"\n    workspaces {\n      tags = { app = \"billing\" }\n    }\n  }\n}</code></pre>After <code>terraform init</code>, how do you switch to the production workspace?",
+        "options": [
+          "<code>terraform workspace select billing-prod</code>",
+          "<code>terraform workspace select prod</code>",
+          "<code>terraform workspace select -prefix=billing- prod</code>",
+          "<code>terraform init -workspace=prod</code>"
+        ],
+        "answer": [0],
+        "explain": "The <code>cloud</code> block has no <code>prefix</code> argument, so the CLI refers to HCP Terraform workspaces by their full names, such as <code>billing-prod</code>. The short name <code>prod</code> only worked because the old <code>remote</code> backend stripped the prefix. Neither <code>-prefix</code> nor <code>init -workspace</code> exist for this purpose."
+      },
+      {
+        "type": "single",
+        "q": "A CLI-driven workspace takes minutes before each remote plan even starts. The repository root that holds the <code>cloud</code> block also contains a 2 GB <code>testdata/</code> folder that Terraform never reads. The folder is already listed in <code>.gitignore</code>. What reduces the delay?",
+        "options": [
+          "Nothing more is needed; the CLI already skips everything listed in <code>.gitignore</code> when uploading",
+          "Set <code>TF_CLI_ARGS_plan=-refresh=false</code> so the large folder is not scanned during the plan",
+          "Switch the workspace to the VCS-driven workflow so that only <code>.tf</code> files are fetched",
+          "Add <code>testdata/</code> to a <code>.terraformignore</code> file so it is left out of the uploaded configuration"
+        ],
+        "answer": [3],
+        "explain": "For CLI-driven remote runs the whole working directory is uploaded as a configuration version, and <code>.terraformignore</code> (gitignore syntax) controls what is excluded; <code>.gitignore</code> is not used for this. By default only <code>.git/</code> and <code>.terraform/</code> (except modules) are skipped. Disabling refresh does not change what gets uploaded."
+      },
+      {
+        "type": "single",
+        "q": "Your company runs Terraform Enterprise at <code>tfe.corp.example</code>. An engineer runs <code>terraform login tfe.corp.example</code> successfully, then uses this configuration:<pre><code class=\"lang-hcl\">terraform {\n  cloud {\n    organization = \"corp\"\n    workspaces {\n      name = \"core-net\"\n    }\n  }\n}</code></pre><code>terraform init</code> fails with an authentication error. What is the most likely cause?",
+        "options": [
+          "<code>terraform login</code> tokens only work for HCP Terraform, so Enterprise needs a team token",
+          "The <code>cloud</code> block has no <code>hostname</code>, so Terraform contacts app.terraform.io, where no token is stored",
+          "The workspace <code>core-net</code> must be created in the UI before <code>terraform init</code> can authenticate",
+          "The <code>cloud</code> block cannot be used with Terraform Enterprise; it needs <code>backend \"remote\"</code>"
+        ],
+        "answer": [1],
+        "explain": "Without <code>hostname</code>, the <code>cloud</code> block defaults to <code>app.terraform.io</code>, and the stored token belongs to <code>tfe.corp.example</code>, so authentication fails; set <code>hostname = \"tfe.corp.example\"</code>. Terraform Enterprise supports both <code>terraform login</code> and the <code>cloud</code> block. A missing workspace named in <code>name</code> is created at init, so it is not the cause of an auth error."
+      },
+      {
+        "type": "tf",
+        "q": "Workspace <code>legacy-app</code> was created two years ago and its Terraform version setting was never changed. A developer upgrades the CLI on their laptop to 1.12 and runs <code>terraform apply</code> through the <code>cloud</code> block in Remote execution mode. True or False: the remote run automatically uses Terraform 1.12 because it matches the CLI that started it.",
+        "options": ["True", "False"],
+        "answer": [1],
+        "explain": "False. Remote runs use the Terraform version configured on the workspace, which defaults to the release that was current when the workspace was created. To use 1.12 you change the workspace's version setting (an exact version or a constraint); the local CLI version does not decide it."
+      }
+    ]
+  }
+}

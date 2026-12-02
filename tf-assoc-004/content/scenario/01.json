@@ -1,0 +1,148 @@
+{
+  "objective": 1,
+  "subs": {
+    "1a": [
+      {
+        "type": "single",
+        "q": "Your team used to provision web servers with the script below. Running it twice by mistake left four instances running instead of two.<pre><code class=\"lang-sh\">#!/bin/bash\naws ec2 run-instances --image-id ami-0abc1234 --count 2 --instance-type t3.micro</code></pre>You replace the script with a Terraform resource that uses <code>count = 2</code>. The first <code>terraform apply</code> creates two instances. Nobody changes the configuration or touches the instances, and an engineer runs <code>terraform apply</code> again. What happens?",
+        "options": [
+          "Terraform compares the configuration with state and the real objects, finds they already match, and reports that no changes are needed",
+          "Terraform creates two more instances, because every apply executes the resource blocks again from the top of the file",
+          "Terraform destroys both instances and creates two new ones, because apply always rebuilds the resources it manages",
+          "Terraform stops with an error saying the instances already exist and must first be brought under management with terraform import"
+        ],
+        "answer": [0],
+        "explain": "Terraform is declarative: it compares the desired state in configuration with what state and the refreshed real objects show, and only proposes the difference. With nothing changed, apply reports no changes. Creating two more instances is the imperative behaviour of the old script, which runs its steps again every time."
+      },
+      {
+        "type": "single",
+        "q": "A new engineer clones a repository that holds a configuration using the <code>hashicorp/aws</code> provider. Credentials are already set as environment variables. Without running any other command, they run <code>terraform plan</code> in the fresh clone and get an error saying the required provider is not installed and suggesting <code>terraform init</code>. What is the underlying reason?",
+        "options": [
+          "Providers are separate plugins that terraform init downloads into the working directory; Terraform Core does not include any cloud's API logic",
+          "The AWS credentials are not being read, and Terraform reports missing credentials as a missing provider until init has validated them",
+          "The state file is missing from the clone, and plan cannot start until the state has been created with terraform state push",
+          "Plan only works with a saved plan file, so the engineer must first run terraform plan -out=tfplan and then terraform init"
+        ],
+        "answer": [0],
+        "explain": "Terraform Core knows nothing about AWS itself; platform logic lives in provider plugins, which terraform init installs for each working directory. A fresh clone has no installed plugins, so plan cannot run. Credentials are a plausible distractor, but missing credentials cause an authentication error from the provider, not a provider-not-installed error."
+      },
+      {
+        "type": "tf",
+        "q": "During a change review, a junior engineer refuses to run <code>terraform plan</code> against the production configuration because they fear it will modify live servers. True or false: running <code>terraform plan</code> on its own (no apply, no saved plan being applied) can create, update or destroy real infrastructure objects.",
+        "options": ["True", "False"],
+        "answer": [1],
+        "explain": "Plan only reads: it refreshes what it knows about the real objects and compares them with the configuration to show proposed changes. Changes happen only in terraform apply. The refresh step reads remote objects; it does not change them."
+      },
+      {
+        "type": "multi",
+        "q": "A company keeps a wiki runbook of console clicks for building its network and wants to replace it with Terraform. During the kickoff meeting, which statements correctly describe what Terraform will do for them? (Select all that apply — choose 3)",
+        "options": [
+          "Work out the order of operations from references between resources, so the runbook's step order no longer has to be maintained by hand",
+          "Automatically find the resources already created by hand in the console and add them to state the first time terraform plan runs",
+          "Record the objects it manages in a state file and compare that with the configuration to decide what must change",
+          "Show a plan of the changes it intends to make, so it can be reviewed before anything is changed",
+          "Act mainly as a configuration-management tool that installs and patches software packages inside the existing servers"
+        ],
+        "answer": [0, 2, 3],
+        "explain": "Terraform derives ordering from dependencies, tracks managed objects in state, and previews changes with a plan. It does not adopt console-created resources on its own; they must be imported explicitly (terraform import or an import block). Installing and patching software inside servers is configuration-management territory, not Terraform's main purpose."
+      }
+    ],
+    "1b": [
+      {
+        "type": "single",
+        "q": "Given the configuration below, how will <code>terraform apply</code> create these resources on the first run?<pre><code class=\"lang-hcl\">resource \"aws_subnet\" \"a\" {\n  vpc_id     = aws_vpc.main.id\n  cidr_block = \"10.0.1.0/24\"\n}\n\nresource \"aws_subnet\" \"b\" {\n  vpc_id     = aws_vpc.main.id\n  cidr_block = \"10.0.2.0/24\"\n}\n\nresource \"aws_vpc\" \"main\" {\n  cidr_block = \"10.0.0.0/16\"\n}</code></pre>",
+        "options": [
+          "Subnet a, then subnet b, then the VPC, strictly in the order the blocks appear in the file",
+          "The VPC first, then both subnets at the same time, since neither subnet depends on the other",
+          "All three at the same time, then the subnets are attached to the VPC once its ID is known",
+          "The VPC first, then subnet a, then subnet b, because resources of one type are created one by one"
+        ],
+        "answer": [1],
+        "explain": "Terraform builds a dependency graph from references: both subnets reference aws_vpc.main.id, so the VPC comes first, and the two independent subnets can then be created in parallel. File order has no effect on ordering, which rules out the first option, and nothing makes resources of the same type wait for each other."
+      },
+      {
+        "type": "single",
+        "q": "A CI pipeline runs <code>terraform apply -auto-approve</code> on every merge to main. Last week a merged change renamed a resource, and the pipeline destroyed and recreated a production database before anyone saw what would happen. The team wants to keep Terraform's \"review before change\" benefit while still automating the apply. Which change to the pipeline gives them that?",
+        "options": [
+          "Run terraform validate before the apply step, so any destroy action is reported as a validation error",
+          "Run terraform fmt -check before the apply step, so changes that would replace resources are rejected",
+          "Replace the apply step with terraform apply -refresh-only, which only applies non-destructive updates",
+          "Run terraform plan -out=tfplan, have a person review it, then apply exactly that file with terraform apply tfplan"
+        ],
+        "answer": [3],
+        "explain": "A saved plan captures the exact proposed changes; after review, terraform apply tfplan carries out that plan and nothing else. terraform validate is tempting, but it only checks that the configuration is syntactically valid and internally consistent. It does not look at what will be created or destroyed."
+      },
+      {
+        "type": "tf",
+        "q": "An engineer changes the <code>ami</code> of an existing <code>aws_instance</code>. The AWS API cannot change that argument on a running instance, so <code>terraform plan</code> marks the instance with <code>-/+</code> and says it must be replaced. True or false: replacing the resource instead of changing it in place matches the immutable approach to infrastructure that the Terraform introduction lists as an advantage.",
+        "options": ["True", "False"],
+        "answer": [0],
+        "explain": "The Terraform intro says Terraform takes an immutable approach, replacing components rather than mutating them, which simplifies upgrades and changes. A -/+ replacement is that approach in action. The plan shows the replacement before it happens, so the team can review it first."
+      },
+      {
+        "type": "multi",
+        "q": "A startup moves from hand-built console infrastructure to Terraform, keeping all configuration in a Git repository and using the open-source CLI with a local backend. Which outcomes follow directly from this move? (Select all that apply — choose 3)",
+        "options": [
+          "Console changes to Terraform-managed resources become impossible, so drift can no longer happen",
+          "Infrastructure changes can go through pull requests, where reviewers see the exact configuration diff",
+          "A second environment can be built from the same configuration in its own workspace with different input variables",
+          "Secrets recorded in the local state file are encrypted automatically by the CLI",
+          "Commit history shows who changed an infrastructure definition, when, and with what message"
+        ],
+        "answer": [1, 2, 4],
+        "explain": "Configuration in VCS gives code review, repeatable environments from the same code, and an audit trail in commit history. Terraform does not block console changes, so drift is still possible; plan shows it, but cannot prevent it. The local backend stores state as plain JSON, so sensitive values in it are not encrypted and the state file must be protected."
+      }
+    ],
+    "1c": [
+      {
+        "type": "single",
+        "q": "Your company runs workloads in AWS and in an on-premises VMware vSphere data center. An engineer runs the open-source Terraform CLI from a jump host that can reach both the AWS API and the vCenter API. They want the on-premises VMs to go through the same review process as cloud resources. How does Terraform support this hybrid setup?",
+        "options": [
+          "It does not; Terraform manages only public cloud APIs, so on-premises VMs need a separate tool and workflow",
+          "On-premises platforms need Terraform Enterprise, because the open-source CLI cannot talk to private APIs",
+          "Add the vSphere provider and declare the VMs as resources, using the same write, plan and apply workflow as for AWS",
+          "Install a Terraform agent on every ESXi host, so the hosts can report their VMs into the AWS state file"
+        ],
+        "answer": [2],
+        "explain": "Terraform works with any platform that has an API and a provider, including on-premises ones such as vSphere. The VMs become resources in configuration and follow the same plan and apply workflow. Terraform Enterprise is a tempting distractor, but the CLI can call any API it can reach over the network; nothing about on-premises requires Enterprise."
+      },
+      {
+        "type": "single",
+        "q": "A configuration manages AWS infrastructure, Datadog monitors and GitHub repositories. Running <code>terraform init</code> prints the following (abbreviated):<pre><code class=\"lang-out\">Initializing provider plugins...\n- Finding hashicorp/aws versions matching \"~&gt; 5.0\"...\n- Finding datadog/datadog versions matching \"~&gt; 3.0\"...\n- Finding integrations/github versions matching \"~&gt; 6.0\"...</code></pre>Which statement best explains how Terraform handles these three very different services?",
+        "options": [
+          "Terraform Core includes AWS support, and only the Datadog and GitHub plugins have to be downloaded from the Registry",
+          "Each service has its own provider plugin with its own version, and Core runs the same plan and apply workflow for all of them",
+          "Datadog and GitHub are SaaS products, so their providers are only installed when the run happens in HCP Terraform",
+          "Because three providers are installed, Terraform keeps three separate state files, one for each provider in the working directory"
+        ],
+        "answer": [1],
+        "explain": "Terraform is service-agnostic because all platform-specific logic lives in separately installed, separately versioned providers, while Core gives one workflow over all of them. AWS is not built into Core; hashicorp/aws is downloaded like any other provider. A working directory has one state per workspace, holding resources from every provider."
+      },
+      {
+        "type": "single",
+        "q": "An Azure team and an AWS team keep separate Terraform configurations, each with its own remote state. The Azure configuration exposes the VPN gateway's public IP as a root-module output named <code>vpn_gateway_ip</code>. The AWS team needs that IP for an <code>aws_customer_gateway</code>. What should the AWS configuration use to read the value?",
+        "options": [
+          "A direct reference to azurerm_public_ip.gw.ip_address, because Terraform resolves resource addresses across all configurations",
+          "A depends_on argument that points at the Azure configuration's directory, so its outputs are loaded before planning",
+          "terraform workspace select azure, so that the Azure configuration's resources become available in the AWS run",
+          "A terraform_remote_state data source pointing at the Azure state, then reading outputs.vpn_gateway_ip from it"
+        ],
+        "answer": [3],
+        "explain": "The terraform_remote_state data source reads the root-module outputs of another configuration's state, which makes cross-cloud dependencies possible between separate configurations. A direct resource reference only works for resources declared in the same configuration. Here it would fail as a reference to an undeclared resource."
+      },
+      {
+        "type": "multi",
+        "q": "A company wants one Terraform configuration to manage an on-premises Kubernetes cluster, AWS networking, PagerDuty schedules and Cloudflare DNS records. Which statements about this setup are accurate? (Select all that apply — choose 2)",
+        "options": [
+          "The same write, plan and apply workflow and the same HCL language are used for all four platforms",
+          "Terraform offers a generic compute resource that is translated into each platform's API automatically",
+          "Managing the on-premises Kubernetes cluster requires a paid edition, while public cloud works with the CLI",
+          "Each resource type, such as cloudflare_record or aws_subnet, has arguments defined by its own provider",
+          "A configuration can contain only one provider per category, so AWS and Kubernetes cannot both manage compute"
+        ],
+        "answer": [0, 3],
+        "explain": "Terraform standardizes the language and workflow, while each provider defines its own resource types and arguments. There is no generic cross-platform resource type; switching platforms means rewriting resources. Nothing limits providers per category, and on-premises platforms work with the open-source CLI like any other API."
+      }
+    ]
+  }
+}

@@ -607,3 +607,4 @@ fieldset.chpick{border:0;margin:0;padding:0}
 .chip.on b{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 @media (max-width:640px){.chips{grid-template-columns:1fr}.chip{min-height:48px}}
 .chips>.chip{margin:0;align-self:stretch;min-height:44px}
+.qscen{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn);border-radius:99px;padding:2px 9px;font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.04em}

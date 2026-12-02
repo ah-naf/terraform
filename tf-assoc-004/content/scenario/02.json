@@ -1,0 +1,255 @@
+{
+ "objective": 2,
+ "subs": {
+  "2a": [
+   {
+    "type": "single",
+    "q": "Your team's root module declares <code>hashicorp/aws</code> with <code>version = \"~&gt; 5.0\"</code>, and the committed <code>.terraform.lock.hcl</code> pins 5.31.0. AWS provider 5.80.0 is now on the registry. A teammate wants the working directory to move to the newest allowed 5.x release and record it in the lock file. What should they run?",
+    "options": [
+     "Delete the <code>.terraform/</code> directory, then run <code>terraform init</code>",
+     "Run <code>terraform init -upgrade</code>",
+     "Run <code>terraform get -update</code>",
+     "Run <code>terraform init -reconfigure</code>"
+    ],
+    "answer": [
+     1
+    ],
+    "explain": "<code>terraform init -upgrade</code> ignores the locked selection, picks the newest version that satisfies <code>~&gt; 5.0</code>, and rewrites the lock file. Deleting <code>.terraform/</code> only removes the installed plugins; a plain init then reinstalls exactly what the lock file pins (5.31.0). <code>terraform get -update</code> deals with modules, and <code>-reconfigure</code> is about backend settings, not provider versions."
+   },
+   {
+    "type": "single",
+    "q": "A platform team publishes an in-house provider at <code>examplecorp/widget</code> on the public registry. An engineer writes the block below and <code>terraform init</code> fails, saying it cannot find a provider named <code>registry.terraform.io/hashicorp/widget</code>. What is the cause?<pre><code class=\"lang-hcl\">terraform {\n  required_providers {\n    widget = {\n      version = \"~&gt; 1.4\"\n    }\n  }\n}</code></pre>",
+    "options": [
+     "The <code>~&gt;</code> operator is not allowed for third-party providers",
+     "The local name <code>widget</code> must match the namespace <code>examplecorp</code>",
+     "Third-party providers must be configured in a <code>provider</code> block before init",
+     "With no <code>source</code>, Terraform assumes <code>hashicorp/widget</code>"
+    ],
+    "answer": [
+     3
+    ],
+    "explain": "When <code>source</code> is omitted, Terraform falls back to <code>registry.terraform.io/hashicorp/&lt;local name&gt;</code>, which does not exist here; adding <code>source = \"examplecorp/widget\"</code> fixes it. A <code>provider</code> block configures a provider but never tells Terraform where to install it from, so adding one would not help. Version constraint operators work the same for every provider."
+   },
+   {
+    "type": "single",
+    "q": "There is no lock file yet. The root module requires <code>hashicorp/aws</code> with <code>version = \"~&gt; 5.0\"</code>, and a child module it calls declares <code>version = \"&gt;= 5.20\"</code> for the same provider. The registry offers 5.10.0, 5.40.0 and 6.0.0. Which version does <code>terraform init</code> select?",
+    "options": [
+     "5.40.0, the newest version that satisfies both constraints",
+     "5.10.0, because the root module constraint is applied first",
+     "6.0.0, because the child module allows any version from 5.20 upward",
+     "None; init fails because two modules give different constraints"
+    ],
+    "answer": [
+     0
+    ],
+    "explain": "Terraform combines the constraints from every module that needs the provider and picks the newest version matching all of them: <code>&gt;= 5.0, &lt; 6.0</code> plus <code>&gt;= 5.20</code> gives 5.40.0. 6.0.0 meets the child's minimum but breaks the root's <code>~&gt; 5.0</code> upper bound. Different constraints across modules are normal and only fail if no version satisfies them all."
+   },
+   {
+    "type": "multi",
+    "q": "A new repository for a root module contains <code>main.tf</code>, <code>variables.tf</code>, <code>.terraform.lock.hcl</code>, a <code>.terraform/</code> directory and a local <code>terraform.tfstate</code>. The team will use a remote backend from now on. Which items should be committed to version control? (Select all that apply — choose 3)",
+    "options": [
+     "<code>main.tf</code>",
+     "<code>.terraform.lock.hcl</code>",
+     "<code>.terraform/</code>",
+     "<code>variables.tf</code>",
+     "<code>terraform.tfstate</code>"
+    ],
+    "answer": [
+     0,
+     1,
+     3
+    ],
+    "explain": "Configuration files and the dependency lock file belong in version control so every run installs the same provider versions. <code>.terraform/</code> holds downloaded plugins and cached modules that <code>terraform init</code> recreates, and it is platform-specific. State can contain secrets in plaintext and should live in a backend, not in Git."
+   }
+  ],
+  "2b": [
+   {
+    "type": "single",
+    "q": "A developer clones a repository on a new laptop and immediately runs <code>terraform plan</code>. The configuration has a <code>required_providers</code> entry for <code>hashicorp/random</code> but no <code>provider \"random\"</code> block, and the <code>.terraform/</code> directory does not exist yet. Plan fails, reporting that the provider is not installed and the working directory must be initialized. What should the developer do?",
+    "options": [
+     "Add an empty <code>provider \"random\" {}</code> block and run plan again",
+     "Run <code>terraform providers</code> to download the missing plugin",
+     "Run <code>terraform init</code> so the provider plugin is installed",
+     "Run <code>terraform plan -upgrade</code> to fetch the provider"
+    ],
+    "answer": [
+     2
+    ],
+    "explain": "Terraform Core cannot plan anything until the provider plugin is installed in the working directory, which is the job of <code>terraform init</code>. An empty provider block is not needed: random has no required arguments, and a provider block configures a plugin but never installs it. <code>terraform providers</code> only shows requirements, and <code>-upgrade</code> is an init flag, not a plan flag."
+   },
+   {
+    "type": "single",
+    "q": "During a long <code>terraform apply</code>, a security engineer notices that the <code>terraform</code> process has started separate child processes such as <code>terraform-provider-aws_v5.x</code>. Which statement best explains this?",
+    "options": [
+     "Core launches each provider as a separate plugin process and talks to it over RPC",
+     "Provisioners always run in a separate process for every resource being created",
+     "Terraform starts a new process to download each provider again on every apply",
+     "The AWS provider is compiled into the CLI and forks itself to speed up API calls"
+    ],
+    "answer": [
+     0
+    ],
+    "explain": "Terraform Core contains no cloud-specific code: providers are separate executables that Core starts as child processes and drives over RPC. Providers are downloaded by <code>terraform init</code>, not on each apply (HCP Terraform installs them per run, but that is a different environment). Provisioners are a separate feature and do not explain a process named after the provider."
+   },
+   {
+    "type": "single",
+    "q": "Given the configuration below, what happens when you run <code>terraform init</code> in an empty working directory?<pre><code class=\"lang-hcl\">terraform {\n  required_providers {\n    random = { source = \"hashicorp/random\", version = \"~&gt; 3.6\" }\n  }\n}\n\nresource \"random_pet\" \"name\" {}\n\nresource \"local_file\" \"note\" {\n  filename = \"${path.module}/pet.txt\"\n  content  = random_pet.name.id\n}</code></pre>",
+    "options": [
+     "Init fails because <code>local</code> is missing from <code>required_providers</code>",
+     "Init installs only <code>random</code>; <code>local_file</code> fails later at plan time",
+     "Init installs <code>random</code> and asks interactively for the <code>local</code> source",
+     "Init installs both, inferring <code>hashicorp/local</code> from the type prefix"
+    ],
+    "answer": [
+     3
+    ],
+    "explain": "Terraform infers a provider from the resource type prefix (<code>local_file</code> uses local name <code>local</code>) and, with no explicit entry, assumes the source <code>hashicorp/local</code> with no version constraint, so init installs both. That is a legacy convenience; best practice is still to declare every provider explicitly with a version. Init never prompts for provider sources."
+   },
+   {
+    "type": "multi",
+    "q": "A trainee asks which parts of a <code>terraform apply</code> are handled by Terraform Core rather than by a provider plugin. Which tasks belong to Core? (Select all that apply — choose 3)",
+    "options": [
+     "Reading the configuration and building the resource dependency graph",
+     "Authenticating to the cloud API with the configured credentials",
+     "Persisting the updated state through the configured backend",
+     "Turning a create request into the specific HTTP calls for the service",
+     "Deciding which resources can be worked on in parallel"
+    ],
+    "answer": [
+     0,
+     2,
+     4
+    ],
+    "explain": "Core reads configuration, builds and walks the dependency graph (which decides what can run in parallel), and manages state through the backend. Authentication and translating create/read/update/delete requests into real API calls are the provider's job. A common trap is assuming Core knows how to talk to AWS or Azure; it does not."
+   }
+  ],
+  "2c": [
+   {
+    "type": "single",
+    "q": "A root module has a default <code>provider \"aws\"</code> and a second block with <code>alias = \"west\"</code>. An engineer removes an <code>aws_s3_bucket</code> resource that used <code>provider = aws.west</code> and, in the same commit, deletes the <code>west</code> provider block because nothing else uses it. <code>terraform plan</code> now errors, saying the original provider configuration for that bucket is required but has been removed. What is the correct fix?",
+    "options": [
+     "Run <code>terraform init -upgrade</code> so the provider plugin is downloaded again",
+     "Restore the <code>west</code> provider block, apply to destroy the bucket, then remove the block",
+     "Add <code>provider = aws</code> to the default provider block so it covers the bucket",
+     "Delete the bucket's entry from <code>.terraform.lock.hcl</code> and run plan again"
+    ],
+    "answer": [
+     1
+    ],
+    "explain": "State records which provider configuration (including aliases) manages each resource, and Terraform needs that configuration to destroy the object. Keep the alias block until the bucket has been destroyed, then remove it. The plugin is still installed, so <code>init -upgrade</code> does nothing for a missing <em>configuration</em>, and the lock file tracks provider versions, not resources."
+   },
+   {
+    "type": "single",
+    "q": "Given the configuration below, which uses two different providers, in what order does <code>terraform apply</code> create the resources?<pre><code class=\"lang-hcl\">resource \"local_file\" \"tag\" {\n  filename = \"${path.module}/name.txt\"\n  content  = random_pet.server.id\n}\n\nresource \"random_pet\" \"server\" {\n  length = 2\n}</code></pre>",
+    "options": [
+     "<code>local_file.tag</code> first, because it is written first in the file",
+     "Both at the same time, because they use different providers",
+     "<code>random_pet.server</code> first, because <code>local_file.tag</code> references it",
+     "In alphabetical order of provider name, so <code>local</code> runs before <code>random</code>"
+    ],
+    "answer": [
+     2
+    ],
+    "explain": "Order comes from the dependency graph: <code>local_file.tag</code> references <code>random_pet.server.id</code>, so the pet must exist first. The order of blocks in the file does not matter. Using different providers does not make resources independent; references between them still create dependencies."
+   },
+   {
+    "type": "single",
+    "q": "The root module declares <code>widget = { source = \"examplecorp/widget\", version = \"~&gt; 1.2\" }</code> and has a <code>provider \"widget\"</code> block. A child module in <code>./modules/app</code> uses a <code>widget_service</code> resource but has no <code>terraform</code> block. <code>terraform init</code> fails while trying to install <code>hashicorp/widget</code>. How should you fix this?",
+    "options": [
+     "Add a <code>required_providers</code> entry with <code>source = \"examplecorp/widget\"</code> to the child",
+     "Pass <code>providers = { widget = widget }</code> in the module block",
+     "Copy the root's <code>provider \"widget\"</code> block into the child module",
+     "Add <code>provider = widget</code> to the <code>module \"app\"</code> block"
+    ],
+    "answer": [
+     0
+    ],
+    "explain": "Each module must declare its own provider requirements. Child modules inherit provider <em>configurations</em>, but not source addresses, so the child falls back to <code>hashicorp/widget</code>. The <code>providers</code> map only passes configurations and cannot change which provider the child's undeclared local name points to. Putting provider blocks in child modules is discouraged, and <code>provider</code> (singular) is a resource argument, not a module argument."
+   },
+   {
+    "type": "tf",
+    "q": "Your team plans to keep two separate working directories, one for <code>us-east-1</code> and one for <code>eu-west-1</code>, because they believe a single root module can only hold one configuration of the AWS provider. This belief is correct.",
+    "options": [
+     "True",
+     "False"
+    ],
+    "answer": [
+     1
+    ],
+    "explain": "A single module can define several configurations of the same provider with the <code>alias</code> meta-argument, for example a default for <code>us-east-1</code> and <code>aws.eu</code> for <code>eu-west-1</code>, and resources choose one with <code>provider = aws.eu</code>. All aliases share one installed plugin. Separate directories may still be a valid design choice, but they are not required by Terraform."
+   }
+  ],
+  "2d": [
+   {
+    "type": "single",
+    "q": "Two engineers manage the same infrastructure, each with a local <code>terraform.tfstate</code> on their own laptop. After both ran <code>terraform apply</code> on the same day, duplicate resources appeared and each engineer's plan now looks different. What should the team change?",
+    "options": [
+     "Commit <code>terraform.tfstate</code> to Git and pull before every apply",
+     "Give each engineer a separate CLI workspace with <code>terraform workspace new</code>",
+     "Always run <code>terraform plan -refresh=false</code> so plans match",
+     "Move state to a shared remote backend that supports state locking"
+    ],
+    "answer": [
+     3
+    ],
+    "explain": "A remote backend gives everyone the same state, and locking stops two operations from writing it at once. Committing state to Git is discouraged: it can hold secrets in plaintext and does not prevent two people from applying at the same time. Separate workspaces would give each engineer separate state, which makes the duplication worse."
+   },
+   {
+    "type": "single",
+    "q": "Someone edited a tag on a VM in the cloud console. The team wants Terraform state to record the real current value, without changing infrastructure, and they want to review the detected changes and confirm before state is written. Which command fits?",
+    "options": [
+     "<code>terraform refresh</code>",
+     "<code>terraform apply -refresh-only</code>",
+     "<code>terraform plan -refresh-only</code>",
+     "<code>terraform apply -refresh=false</code>"
+    ],
+    "answer": [
+     1
+    ],
+    "explain": "<code>terraform apply -refresh-only</code> shows the drift it found and asks for approval before updating state, without changing any real infrastructure. The deprecated <code>terraform refresh</code> does the same update but as if <code>-auto-approve</code> were set, so there is no review step. <code>plan -refresh-only</code> only shows the drift and never writes state."
+   },
+   {
+    "type": "single",
+    "q": "An engineer renames a resource as shown below and runs <code>terraform plan</code>. No <code>moved</code> block was added. What will the plan show, and why?<pre><code class=\"lang-hcl\"># before\nresource \"aws_instance\" \"web\" { ... }\n\n# after\nresource \"aws_instance\" \"app\" { ... }</code></pre>",
+    "options": [
+     "An in-place update, because Terraform matches resources by their arguments",
+     "No changes, because the real instance ID in state is unchanged",
+     "Destroy <code>aws_instance.web</code> and create <code>aws_instance.app</code>, since state maps the object to the old address",
+     "An error, because a resource cannot be renamed while it exists in state"
+    ],
+    "answer": [
+     2
+    ],
+    "explain": "State binds each real object to a resource address. The object is bound to <code>aws_instance.web</code>, which is no longer in the configuration, and <code>aws_instance.app</code> has no binding, so Terraform plans a destroy and a create. Terraform does not match objects by argument values; to keep the instance you add a <code>moved</code> block or run <code>terraform state mv</code>."
+   },
+   {
+    "type": "multi",
+    "q": "A security audit finds a database password in plaintext in <code>terraform.tfstate</code>, even though the input variable is marked <code>sensitive = true</code>. Which actions actually reduce the risk from the state file? (Select all that apply — choose 2)",
+    "options": [
+     "Store state in a remote backend with encryption at rest and strict access control",
+     "Also mark the output that exposes the password as <code>sensitive = true</code>",
+     "Keep the state file out of version control",
+     "Move the password from an input variable into a <code>locals</code> value",
+     "Run all future plans with <code>-refresh=false</code>"
+    ],
+    "answer": [
+     0,
+     2
+    ],
+    "explain": "<code>sensitive</code> only hides values in CLI output; the values are still written to state, so state must be protected: an encrypted backend with access controls, and never committed to Git. Marking the output sensitive does the same hiding and still leaves the value in state. Moving the value into a local does not keep it out of state, and <code>-refresh=false</code> only skips reading real infrastructure."
+   },
+   {
+    "type": "tf",
+    "q": "An engineer deletes a resource block from the configuration. Even though the block is gone, Terraform can still plan to destroy that resource in the correct order relative to others, because the dependency information is kept in state.",
+    "options": [
+     "True",
+     "False"
+    ],
+    "answer": [
+     0
+    ],
+    "explain": "State stores metadata, including each resource's dependencies, so Terraform can work out a safe destroy order for objects that are no longer in the configuration. Without that metadata it would only have the current configuration, which no longer describes the removed resource. This is one of the documented reasons why state is required."
+   }
+  ]
+ }
+}

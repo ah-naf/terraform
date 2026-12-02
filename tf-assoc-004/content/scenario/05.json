@@ -1,0 +1,194 @@
+{
+  "objective": 5,
+  "subs": {
+    "5a": [
+      {
+        "type": "single",
+        "q": "Your platform team publishes a VPC module named <code>vpc</code> for the <code>aws</code> provider to the private registry of the HCP Terraform organization <code>acme</code>. An application team wants to consume it and keep using the <code>version</code> argument. Which <code>source</code> value should they write?",
+        "options": [
+          "<code>source = \"acme/vpc/aws\"</code>",
+          "<code>source = \"registry.terraform.io/acme/vpc/aws\"</code>",
+          "<code>source = \"app.terraform.io/acme/vpc/aws\"</code>",
+          "<code>source = \"git::https://app.terraform.io/acme/vpc.git\"</code>"
+        ],
+        "answer": [2],
+        "explain": "A private registry address has four parts: <code>&lt;HOSTNAME&gt;/&lt;NAMESPACE&gt;/&lt;NAME&gt;/&lt;PROVIDER&gt;</code>, and HCP Terraform uses the hostname <code>app.terraform.io</code>. The three-part <code>acme/vpc/aws</code> (and its explicit <code>registry.terraform.io</code> form) points at the public Terraform Registry, where this private module does not exist. A <code>git::</code> source is not a registry source and would not accept <code>version</code>."
+      },
+      {
+        "type": "single",
+        "q": "A team stores reusable modules in an S3 bucket and writes the module call below. During review, a senior engineer says the source does not meet the documented requirements for S3 module sources. What is the problem?<pre><code class=\"lang-hcl\">module \"vpc\" {\n  source = \"s3::https://s3-eu-west-1.amazonaws.com/acme-modules/vpc/main.tf\"\n}</code></pre>",
+        "options": [
+          "An S3 source must point to an archive object (for example a <code>.zip</code>) that contains the module, not a single <code>.tf</code> file",
+          "S3 is not a supported module source type; the module must first be published to a registry",
+          "S3 sources require a <code>version</code> argument so Terraform knows which object version to fetch",
+          "The <code>s3::</code> prefix is invalid; S3 sources must use the <code>s3://bucket/key</code> URL form"
+        ],
+        "answer": [0],
+        "explain": "Terraform can fetch modules from S3 using the <code>s3::</code> prefix followed by the object URL, but the object must be an archive of the module directory. S3 is a supported source type and uses the AWS default credential chain. The <code>version</code> argument only applies to registry sources, so adding it would not help."
+      },
+      {
+        "type": "multi",
+        "q": "A new engineer clones a repository whose root module contains the calls below and runs <code>terraform init</code> for the first time. Which statements are true?<pre><code class=\"lang-hcl\">module \"app\" {\n  source = \"./modules/app\"\n}\n\nmodule \"vpc\" {\n  source  = \"terraform-aws-modules/vpc/aws\"\n  version = \"5.8.1\"\n}\n\nmodule \"dns\" {\n  source = \"github.com/acme/terraform-dns\"\n}</code></pre> (Select all that apply — choose 3)",
+        "options": [
+          "The <code>./modules/app</code> code is used directly from disk and is not copied into <code>.terraform/modules</code>",
+          "The <code>vpc</code> module is downloaded from the public registry and cached under the <code>.terraform</code> directory",
+          "The <code>dns</code> module is fetched by running <code>git clone</code>, using the engineer's local Git credentials",
+          "Adding <code>version = \"1.2.0\"</code> to the <code>dns</code> block would pin it to the Git tag <code>v1.2.0</code>",
+          "Each later plain <code>terraform init</code> re-downloads the <code>vpc</code> module to check for a newer release"
+        ],
+        "answer": [0, 1, 2],
+        "explain": "Local paths are not installed; Terraform reads them in place. Registry and GitHub sources are downloaded during init into <code>.terraform/modules</code>, and GitHub sources are cloned with Git using your local credentials. The <code>version</code> argument works only for registry sources (Git sources pin with <code>?ref=</code>), and plain init leaves already-installed modules alone unless <code>-upgrade</code> is used."
+      },
+      {
+        "type": "tf",
+        "q": "A team needs two separate S3 buckets with different settings. They write two module blocks, <code>module \"logs\"</code> and <code>module \"artifacts\"</code>, both with <code>source = \"./modules/bucket\"</code>. True or false: this is valid, and each block is an independent module instance with its own inputs and its own resource addresses in state.",
+        "options": ["True", "False"],
+        "answer": [0],
+        "explain": "The same source can be called by any number of module blocks as long as each block has a unique label in the calling module. Each call is a separate instance, so its resources appear under different addresses such as <code>module.logs.aws_s3_bucket.this</code> and <code>module.artifacts.aws_s3_bucket.this</code>. Nothing requires copying the module directory to reuse it."
+      }
+    ],
+    "5b": [
+      {
+        "type": "single",
+        "q": "The root module declares <code>variable \"env\" {}</code> and calls a child module as shown. The child declares <code>variable \"env\" { default = \"dev\" }</code> and uses <code>var.env</code> in its resource names. An engineer runs <code>terraform apply -var env=prod</code>. Which value does the child module use for <code>var.env</code>?<pre><code class=\"lang-hcl\">module \"app\" {\n  source = \"./modules/app\"\n}</code></pre>",
+        "options": [
+          "<code>\"prod\"</code>, because a child module inherits values from parent variables with the same name",
+          "<code>\"dev\"</code>, because <code>-var</code> sets only the root variable and the module block does not pass it on",
+          "Neither; plan fails because two modules cannot declare a variable with the same name",
+          "Neither; Terraform prompts for the child's value because <code>-var</code> cannot reach child modules"
+        ],
+        "answer": [1],
+        "explain": "Values from <code>-var</code>, <code>-var-file</code> and <code>TF_VAR_</code> are assigned only to root module variables. A child receives a value only through an argument in its module block, so here it falls back to its own default <code>\"dev\"</code>. Matching names give no implicit inheritance, and the same variable name in different modules is perfectly valid because each module has its own scope."
+      },
+      {
+        "type": "single",
+        "q": "The root module calls <code>module \"platform\"</code>, and inside that module there is a nested call <code>module \"network\"</code> whose code has <code>output \"vpc_id\"</code>. In the root, an engineer writes <code>value = module.platform.module.network.vpc_id</code> and gets an error. What is the correct way to make the VPC ID available in the root module?",
+        "options": [
+          "Reference <code>module.network.vpc_id</code> directly from the root, because module labels are global",
+          "Add <code>depends_on = [module.platform]</code> to the root output so the nested output is resolved first",
+          "Mark the <code>vpc_id</code> output in the network module with <code>sensitive = false</code> to make it public",
+          "Add an output to the platform module that returns <code>module.network.vpc_id</code>, then read <code>module.platform.&lt;that output&gt;</code>"
+        ],
+        "answer": [3],
+        "explain": "A module can only read the outputs of its direct children, so the intermediate <code>platform</code> module has to re-export the value with its own output block. Module labels are scoped to the module that declares them, so <code>module.network</code> does not exist in the root. <code>depends_on</code> changes ordering, not visibility."
+      },
+      {
+        "type": "multi",
+        "q": "An engineer moves database code into a child module called with <code>module \"db\"</code>. Inside the module there is <code>resource \"aws_db_instance\" \"main\"</code>, <code>locals { db_port = 5432 }</code>, <code>variable \"db_password\"</code> and <code>output \"endpoint\"</code>. The root module declares none of these names itself. Which references written in the root module will fail validation? (Select all that apply — choose 3)",
+        "options": [
+          "<code>module.db.endpoint</code>",
+          "<code>module.db.aws_db_instance.main.address</code>",
+          "<code>local.db_port</code>",
+          "<code>var.db_password</code>",
+          "<code>module.db</code> used as a whole object"
+        ],
+        "answer": [1, 2, 3],
+        "explain": "Resources, locals and variables declared in a child module are visible only inside that module, so the root cannot reach <code>module.db.aws_db_instance.main</code>, <code>local.db_port</code> or <code>var.db_password</code>. The only way out of a module is an output, so <code>module.db.endpoint</code> is valid. <code>module.db</code> on its own is also valid, because it evaluates to an object holding all of the module's outputs."
+      },
+      {
+        "type": "tf",
+        "q": "A shared module declares <code>variable \"instance_type\"</code> with a <code>validation</code> block that only allows <code>t3.*</code> types. A team calls the module and passes <code>instance_type = \"m5.large\"</code> in their module block. True or false: <code>terraform plan</code> fails with the error message defined in the child module's validation block.",
+        "options": ["True", "False"],
+        "answer": [0],
+        "explain": "Validation rules belong to the variable declaration, so they run against whatever value the caller passes, whether it comes from the CLI for a root module or from a module block argument for a child. This lets module authors reject bad inputs early with a clear message. Validation is not limited to root module variables."
+      }
+    ],
+    "5c": [
+      {
+        "type": "single",
+        "q": "To follow a naming standard, a team renames <code>module \"web\"</code> to <code>module \"frontend\"</code> without changing anything else. <code>terraform plan</code> now proposes to destroy every resource under <code>module.web</code> and create the same resources under <code>module.frontend</code>. The change must be reviewable in a pull request and must not recreate infrastructure. What should they do?",
+        "options": [
+          "Add a <code>moved</code> block with <code>from = module.web</code> and <code>to = module.frontend</code>, then plan again",
+          "Run <code>terraform apply -replace=module.frontend</code> so the instances are adopted under the new label",
+          "Run <code>terraform init -upgrade</code> so the module is re-registered under its new label",
+          "Add <code>lifecycle { prevent_destroy = true }</code> inside the module block to block the destroy"
+        ],
+        "answer": [0],
+        "explain": "A <code>moved</code> block records in code that the objects at <code>module.web</code> now live at <code>module.frontend</code>, so the plan shows a move instead of destroy and create. <code>-replace</code> does the opposite: it forces recreation. Module blocks do not accept a <code>lifecycle</code> block, and <code>init</code> only installs code; it never changes addresses in state."
+      },
+      {
+        "type": "single",
+        "q": "A root module creates monitoring only in some environments. The root output below fails validation. The output must work in every environment and return <code>null</code> when monitoring is disabled. Which <code>value</code> meets the requirement?<pre><code class=\"lang-hcl\">module \"monitoring\" {\n  source = \"./modules/monitoring\"\n  count  = var.enable_monitoring ? 1 : 0\n}\n\noutput \"dashboard_url\" {\n  value = module.monitoring.dashboard_url\n}</code></pre>",
+        "options": [
+          "<code>value = module.monitoring.dashboard_url[0]</code>",
+          "<code>value = module.monitoring[0].dashboard_url</code>",
+          "<code>value = one(module.monitoring[*].dashboard_url)</code>",
+          "<code>value = module.monitoring[\"dashboard_url\"]</code>"
+        ],
+        "answer": [2],
+        "explain": "With <code>count</code>, <code>module.monitoring</code> is a list of instances, so outputs must be read per instance. The splat produces a list with zero or one element, and <code>one()</code> turns it into the value or <code>null</code> when the list is empty. <code>module.monitoring[0].dashboard_url</code> works only while monitoring is enabled and fails with an invalid index when <code>count</code> is 0."
+      },
+      {
+        "type": "multi",
+        "q": "A root module already has <code>provider \"aws\" { region = \"us-east-1\" }</code> and calls <code>module \"app_us\"</code> with <code>source = \"./modules/app\"</code>. The team now needs a second copy, <code>module \"app_eu\"</code>, deployed to <code>eu-west-1</code> in the same configuration and state. The child module contains no provider blocks. Which two changes in the root module achieve this? (Select all that apply — choose 2)",
+        "options": [
+          "Add a second <code>provider \"aws\"</code> block with <code>alias = \"eu\"</code> and <code>region = \"eu-west-1\"</code>",
+          "In <code>module \"app_eu\"</code>, set <code>providers = { aws = aws.eu }</code>",
+          "In <code>module \"app_eu\"</code>, set <code>providers = [aws.eu]</code>",
+          "In <code>module \"app_eu\"</code>, set <code>provider = aws.eu</code>",
+          "Run <code>terraform workspace new eu</code> before applying <code>module \"app_eu\"</code>"
+        ],
+        "answer": [0, 1],
+        "explain": "An aliased provider configuration in the root plus a <code>providers</code> map on the module block passes the eu-west-1 configuration to the child as its default <code>aws</code> provider. The <code>providers</code> meta-argument is a map, not a list, and the singular <code>provider</code> meta-argument is for resources, not module blocks. A new workspace would create a separate state, which breaks the same-state requirement."
+      },
+      {
+        "type": "tf",
+        "q": "A developer makes a fresh clone of a repository whose configuration uses an S3 backend, the <code>aws</code> provider and two registry modules. To save time, they run only <code>terraform get</code> instead of <code>terraform init</code>. True or false: this is enough preparation for <code>terraform plan</code> to succeed.",
+        "options": ["True", "False"],
+        "answer": [1],
+        "explain": "<code>terraform get</code> only downloads and updates modules. It does not install providers or initialize the backend, so <code>plan</code> still fails and asks for <code>terraform init</code>. <code>terraform init</code> does all three steps, which is why it is the usual first command in a new working directory."
+      }
+    ],
+    "5d": [
+      {
+        "type": "single",
+        "q": "A registry module has published versions <code>3.4.0</code>, <code>3.4.7</code>, <code>3.5.2</code> and <code>4.0.0</code>. A CI job starts from a fresh clone with no modules installed and runs <code>terraform init</code> on a module block with <code>version = \"~&gt; 3.4.0\"</code>. Which version is installed?",
+        "options": [
+          "<code>3.4.0</code>, because <code>~&gt;</code> pins the exact version written",
+          "<code>3.4.7</code>, the newest version that only increases the rightmost part",
+          "<code>3.5.2</code>, the newest version below the next major release",
+          "<code>4.0.0</code>, because with nothing installed init takes the latest release"
+        ],
+        "answer": [1],
+        "explain": "<code>~&gt; 3.4.0</code> allows only the last part to increase, so it means <code>&gt;= 3.4.0, &lt; 3.5.0</code>. With nothing installed, Terraform downloads the newest version that matches, which is 3.4.7. <code>3.5.2</code> would match <code>~&gt; 3.4</code> (two parts), which is the usual confusion."
+      },
+      {
+        "type": "single",
+        "q": "A module author publishes <code>2.0.0-beta1</code> to the registry next to the stable <code>1.9.0</code>. A tester's configuration below keeps installing <code>1.9.0</code>, even after <code>terraform init -upgrade</code>. How should the tester select the beta?<pre><code class=\"lang-hcl\">module \"queue\" {\n  source  = \"acme/queue/aws\"\n  version = \"&gt;= 1.5.0\"\n}</code></pre>",
+        "options": [
+          "Run <code>terraform init -upgrade</code> again with <code>-get=true</code> to include pre-releases",
+          "Change the constraint to <code>version = \"~&gt; 2.0\"</code> so only 2.x versions match",
+          "Add <code>?ref=v2.0.0-beta1</code> to the end of the registry <code>source</code> string",
+          "Set <code>version = \"2.0.0-beta1\"</code> as an exact version constraint"
+        ],
+        "answer": [3],
+        "explain": "Pre-release versions match only an exact version constraint; range operators such as <code>&gt;=</code> and <code>~&gt;</code> skip them. So the tester must write <code>2.0.0-beta1</code> exactly. <code>~&gt; 2.0</code> still ignores the pre-release, and <code>?ref=</code> is for Git and Mercurial sources, not registry addresses."
+      },
+      {
+        "type": "single",
+        "q": "A module block uses <code>version = \"&gt;= 3.0, &lt; 4.0\"</code> for a registry module. A developer's laptop has 3.1 installed, but the CI pipeline, which starts from a fresh clone every run, installs 3.9 and produces a different plan. The team wants both to use 3.1 now and later. The repository already commits <code>.terraform.lock.hcl</code>. What should they do?",
+        "options": [
+          "Change the constraint to the exact version <code>version = \"3.1.0\"</code>",
+          "Run <code>terraform providers lock</code> so the lock file records the module version",
+          "Run <code>terraform init -upgrade</code> on the laptop so both use the same version",
+          "Add <code>?ref=v3.1.0</code> to the registry module's <code>source</code> address"
+        ],
+        "answer": [0],
+        "explain": "The dependency lock file records providers only, not modules, so a fresh CI clone installs the newest version allowed by the range. An exact constraint is the way to make every working directory use the same registry module version. Running <code>init -upgrade</code> on the laptop would move it to 3.9, not keep it at 3.1, and <code>?ref=</code> is not valid on registry sources."
+      },
+      {
+        "type": "multi",
+        "q": "A working directory has registry modules with range constraints, one Git module with <code>?ref=v1.2.0</code>, and providers with <code>~&gt;</code> constraints. A newer Git tag <code>v1.3.0</code> and newer matching registry and provider releases now exist. An engineer runs <code>terraform init -upgrade</code>. Which outcomes are expected? (Select all that apply — choose 3)",
+        "options": [
+          "Registry modules are updated to the newest versions their constraints allow",
+          "Providers are updated to the newest versions their constraints allow",
+          "<code>.terraform.lock.hcl</code> is updated with the newly selected provider versions",
+          "The <code>version</code> strings in the <code>.tf</code> files are rewritten to the new versions",
+          "The Git module moves to tag <code>v1.3.0</code> because <code>-upgrade</code> ignores <code>?ref=</code>"
+        ],
+        "answer": [0, 1, 2],
+        "explain": "<code>-upgrade</code> re-checks modules and providers and picks the newest versions each constraint allows, recording the new provider selections in the lock file. It never edits your configuration files. A Git module is re-fetched at the ref you wrote, so it stays on <code>v1.2.0</code> until you change <code>?ref=</code>."
+      }
+    ]
+  }
+}

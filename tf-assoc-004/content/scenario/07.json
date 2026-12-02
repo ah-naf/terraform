@@ -1,0 +1,147 @@
+{
+  "objective": 7,
+  "subs": {
+    "7a": [
+      {
+        "type": "single",
+        "q": "A platform team wants to bring an existing S3 bucket under Terraform. An engineer adds only the block below to <code>imports.tf</code>. There is no <code>resource \"aws_s3_bucket\" \"logs\"</code> block anywhere in the configuration. They run <code>terraform plan</code> with no extra flags. What happens?<pre><code class=\"lang-hcl\">import {\n  to = aws_s3_bucket.logs\n  id = \"acme-prod-logs\"\n}</code></pre>",
+        "options": [
+          "Terraform writes a matching resource block into imports.tf and then plans the import",
+          "The plan shows the bucket as imported, and apply records it in state with an empty resource body",
+          "The plan fails because the import target has no configuration; add a resource block or use -generate-config-out",
+          "The plan proposes to create a new bucket named acme-prod-logs because no resource block exists yet"
+        ],
+        "answer": [2],
+        "explain": "An import block needs a destination resource block. Without one, plan stops with an error unless you pass <code>-generate-config-out</code>, which writes HCL for the missing block. Terraform never writes configuration unless you ask it to, so the first option is wrong. Import also never turns into a create."
+      },
+      {
+        "type": "single",
+        "q": "You add an import block for an existing EC2 instance and write its resource block by hand, setting <code>tags = { Team = \"web\" }</code>. The real instance is tagged <code>Team = \"frontend\"</code>. <code>terraform plan</code> ends with the line below. What will <code>terraform apply</code> do?<pre><code class=\"lang-out\">Plan: 1 to import, 0 to add, 1 to change, 0 to destroy.</code></pre>",
+        "options": [
+          "Import the instance into state and update its tags in place to match the configuration",
+          "Import the instance into state only, and leave the tag difference for a later apply",
+          "Destroy the existing instance and create a replacement that carries the configured tags",
+          "Fail, because one apply cannot both import an object and change its attributes"
+        ],
+        "answer": [0],
+        "explain": "The plan shows one import and one in-place change, so apply does both: it records the instance in state, then updates the tags to match your configuration. If you did not mean to change the tags, edit the resource block to match the real object and plan again. Nothing is destroyed, because the plan shows 0 to destroy and tags can be updated in place."
+      },
+      {
+        "type": "multi",
+        "q": "An engineer runs <code>terraform plan -generate-config-out=generated.tf</code> for ten import blocks that have no resource blocks yet. <code>generated.tf</code> is created, but plan reports that two arguments conflict in one generated resource. Which statements are correct? (Select all that apply — choose 3)",
+        "options": [
+          "generated.tf was written even though plan reported an error; remove one conflicting argument and plan again",
+          "The generated HCL is a starting point to review and edit, for example to use variables or move it to other files",
+          "The import blocks are still needed, because generated.tf holds resource blocks, not the import instructions",
+          "Running the same command again overwrites generated.tf with corrected output",
+          "The ten objects were written into state when the plan ran, before any apply"
+        ],
+        "answer": [0, 1, 2],
+        "explain": "Terraform still writes the file when the generated config has conflicting arguments. You fix it by removing one argument and planning again. The output is only a template, and the import blocks are what tell apply to import. Running the same command again fails because the <code>-generate-config-out</code> path must not already exist. Plan only previews imports, and state changes at apply."
+      },
+      {
+        "type": "single",
+        "q": "Your configuration has a default <code>aws</code> provider for us-east-1 and a second one with <code>alias = \"eu\"</code> for eu-west-1. A reporting instance that already exists in eu-west-1 must be imported with the block below, using <code>-generate-config-out</code> to write its resource block. Plan fails because the instance cannot be found. Which change fixes this?<pre><code class=\"lang-hcl\">import {\n  to = aws_instance.reporting\n  id = \"i-0f1e2d3c4b5a69788\"\n}</code></pre>",
+        "options": [
+          "Add <code>region = \"eu-west-1\"</code> as an argument inside the import block",
+          "Run <code>terraform plan -provider=aws.eu -generate-config-out=generated.tf</code>",
+          "Replace <code>id</code> with the instance ARN so the identifier carries its region",
+          "Add <code>provider = aws.eu</code> as an argument inside the import block"
+        ],
+        "answer": [3],
+        "explain": "The import block takes an optional <code>provider</code> argument that picks a non-default provider configuration, so <code>provider = aws.eu</code> makes Terraform look for the instance in eu-west-1. Without it, Terraform uses the default us-east-1 provider and cannot find the instance. <code>region</code> is not an argument of the import block, and <code>plan</code> has no <code>-provider</code> flag."
+      }
+    ],
+    "7b": [
+      {
+        "type": "single",
+        "q": "During an incident, a CloudWatch alarm points at instance <code>i-0a1b2c3d4e5f60718</code>. Your state tracks dozens of instances across several modules. You need the Terraform resource address that manages this instance, without dumping every attribute of every resource. Which command gives you that address directly?",
+        "options": [
+          "<code>terraform state show i-0a1b2c3d4e5f60718</code>",
+          "<code>terraform state list -id=i-0a1b2c3d4e5f60718</code>",
+          "<code>terraform state pull -id=i-0a1b2c3d4e5f60718</code>",
+          "<code>terraform show -id=i-0a1b2c3d4e5f60718</code>"
+        ],
+        "answer": [1],
+        "explain": "<code>terraform state list -id=ID</code> filters the list to the resource with that ID and prints its address. <code>state show</code> takes a resource address, not a cloud ID, so passing the instance ID fails. <code>state pull</code> and <code>terraform show</code> have no <code>-id</code> option."
+      },
+      {
+        "type": "single",
+        "q": "A deploy script needs the database host from your root module to build a connection string. The output is declared with <code>sensitive = true</code>, and running plain <code>terraform output</code> prints the block below. Which command prints just the bare value, without quotes, so the script can capture it?<pre><code class=\"lang-out\">db_host = &lt;sensitive&gt;\nvpc_id = \"vpc-0123abcd\"</code></pre>",
+        "options": [
+          "<code>terraform output -json db_host</code>",
+          "<code>terraform state show output.db_host</code>",
+          "<code>terraform output -no-sensitive db_host</code>",
+          "<code>terraform output -raw db_host</code>"
+        ],
+        "answer": [3],
+        "explain": "<code>-raw</code> prints a string, number or bool output as plain text with no quotes. It shows sensitive values too, because the redaction applies only to the full output list. <code>-json</code> also shows the value, but as a JSON-encoded string in quotes, so it does not meet the no-quotes requirement. <code>state show</code> works only on resources, and <code>-no-sensitive</code> is not a flag."
+      },
+      {
+        "type": "single",
+        "q": "The root module calls a child module as shown. The child declares <code>output \"vpc_id\"</code>, and the root has no outputs. An engineer runs <code>terraform output vpc_id</code> and gets an error that the output is not found. How do they get the VPC ID from <code>terraform output</code>?<pre><code class=\"lang-hcl\">module \"network\" {\n  source = \"./modules/network\"\n}</code></pre>",
+        "options": [
+          "Add a root <code>output \"vpc_id\" { value = module.network.vpc_id }</code>, apply, then run <code>terraform output vpc_id</code>",
+          "Run <code>terraform output module.network.vpc_id</code> to read the child module's output directly",
+          "Run <code>terraform output -module=network vpc_id</code> to select the child module",
+          "Run <code>terraform state show module.network.vpc_id</code> to print the child output value"
+        ],
+        "answer": [0],
+        "explain": "<code>terraform output</code> reads root module outputs only. To expose a child module output, pass it through a root output, then apply so the value is saved in state. <code>terraform output</code> does not accept module addresses, and <code>-module</code> is not a flag of the command in 1.12. <code>state show</code> works only on resource addresses."
+      },
+      {
+        "type": "tf",
+        "q": "A colleague wants to review every attribute of all resources inside <code>module.network</code> and runs <code>terraform state show module.network</code>. True or false: this prints the attributes of every resource in that module.",
+        "options": ["True", "False"],
+        "answer": [1],
+        "explain": "<code>terraform state show</code> takes exactly one resource instance address, so a module address does not work. Run <code>terraform state list module.network</code> to list the addresses, then run <code>state show</code> on each one, or use <code>terraform show</code> to see the whole state. The address filter that accepts modules belongs to <code>state list</code>, not <code>state show</code>."
+      }
+    ],
+    "7c": [
+      {
+        "type": "single",
+        "q": "After a Terraform upgrade, plans for one configuration hang before any provider calls finish. You suspect Terraform itself rather than the AWS provider. You want detailed logs from Terraform core without the provider plugin's request chatter. Which environment variable setting fits best?",
+        "options": [
+          "<code>TF_LOG_PROVIDER=TRACE</code>",
+          "<code>TF_LOG_CORE=TRACE</code>",
+          "<code>TF_LOG=TRACE</code> with <code>TF_LOG_PATH=core.log</code>",
+          "<code>TF_LOG=ERROR</code>"
+        ],
+        "answer": [1],
+        "explain": "<code>TF_LOG_CORE</code> takes the same levels as <code>TF_LOG</code> but turns on only Terraform core's logs. Setting it to TRACE gives full core detail without provider plugin output. <code>TF_LOG=TRACE</code> sends everything to the file, provider logs included, so it does not leave out the provider noise. <code>TF_LOG_PROVIDER</code> isolates the opposite side."
+      },
+      {
+        "type": "multi",
+        "q": "Your team is writing a runbook on when to turn on <code>TF_LOG</code>. In which situations is verbose logging the right tool? (Select all that apply — choose 3)",
+        "options": [
+          "<code>terraform apply</code> fails with a short provider error and you need to see the underlying API interaction",
+          "You are reporting a Terraform crash or bug, and the maintainers ask you to attach a detailed log",
+          "An apply seems stuck, and you want to see which operation Terraform is still working on",
+          "You want to see which resource addresses are currently tracked in the state file",
+          "You want to preview which attributes a change will modify before you approve it"
+        ],
+        "answer": [0, 1, 2],
+        "explain": "Verbose logs are for diagnosis: unclear provider or API failures, crashes or bug reports, and seeing what Terraform is doing internally. Listing tracked resources is a job for <code>terraform state list</code>. Previewing attribute changes is what <code>terraform plan</code> output already shows, so logging adds noise there rather than answers."
+      },
+      {
+        "type": "tf",
+        "q": "A CI pipeline exports <code>TF_LOG=DEBUG</code> for every step while the team chases a flaky provider error. A later step runs <code>terraform output -json &gt; outputs.json</code>, and a parser reads the file. True or false: the debug lines do not end up in <code>outputs.json</code>, so the file is still valid JSON.",
+        "options": ["True", "False"],
+        "answer": [0],
+        "explain": "When <code>TF_LOG</code> is set, Terraform writes logs to stderr, and the <code>&gt;</code> redirect captures only stdout. The JSON from <code>terraform output -json</code> therefore stays clean. The logs still show up in the CI console through stderr, which is where the confusion usually comes from."
+      },
+      {
+        "type": "single",
+        "q": "A support engineer asks you to reproduce a failing plan with the most detailed log Terraform can produce and send them the file. Your shell is currently set up as shown below. Which command gives them what they asked for?<pre><code class=\"lang-sh\">export TF_LOG=INFO\nterraform plan</code></pre>",
+        "options": [
+          "<code>TF_LOG=DEBUG TF_LOG_PATH=support.log terraform plan</code>",
+          "<code>TF_LOG=WARN TF_LOG_PATH=support.log terraform plan</code>",
+          "<code>TF_LOG=TRACE TF_LOG_PATH=support.log terraform plan</code>",
+          "<code>TF_LOG=ERROR TF_LOG_PATH=support.log terraform plan</code>"
+        ],
+        "answer": [2],
+        "explain": "From most to least verbose, the levels are TRACE, DEBUG, INFO, WARN, ERROR, so TRACE gives the most detail. <code>TF_LOG_PATH</code> together with <code>TF_LOG</code> writes the log to a file. DEBUG is the tempting choice, but it is one step less detailed than TRACE. WARN and ERROR are less detailed than the current INFO setting."
+      }
+    ]
+  }
+}
