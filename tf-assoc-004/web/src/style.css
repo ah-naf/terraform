@@ -592,3 +592,18 @@ body.mode-all .tablist{background:var(--surface)}
   .resulthead .score{font-size:44px}
   .quiz .qnav .btn{flex:1 1 100%}
 }
+/* multi-chapter picker */
+fieldset.chpick{border:0;margin:0;padding:0}
+.chpick legend{display:flex;align-items:center;gap:6px;width:100%;padding:0;margin-bottom:6px}
+.chpick-actions{margin-left:auto;display:flex;gap:2px}
+.chpick-actions .linkbtn:hover{color:var(--accent)}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
+.chip{display:flex!important;flex-direction:row!important;align-items:center;gap:10px!important;padding:9px 12px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer;font:500 14px/1.3 var(--sans)!important;position:relative}
+.chip:hover{border-color:var(--accent)}
+.chip input{position:absolute;opacity:0;pointer-events:none}
+.chip:has(input:focus-visible){outline:3px solid var(--accent);outline-offset:2px}
+.chip b{flex:0 0 26px;height:26px;display:grid;place-items:center;border-radius:6px;border:1.5px solid var(--line);font:700 13px var(--sans);color:var(--muted)}
+.chip.on{border-color:var(--accent);background:var(--surface2)}
+.chip.on b{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+@media (max-width:640px){.chips{grid-template-columns:1fr}.chip{min-height:48px}}
+.chips>.chip{margin:0;align-self:stretch;min-height:44px}

@@ -14,12 +14,14 @@ const mkRun = (q: Question[], exam: boolean, label: string): Run => ({
 })
 
 const scopeLabel = (s: ScopeSel) =>
-  s.scope === 'obj' ? `Chapter ${s.obj}: ${objectives.find(o => String(o.n) === s.obj)?.title ?? ''}`
+  s.scope === 'obj' ? (s.objs.length === 1
+    ? `Chapter ${s.objs[0]}: ${objectives.find(o => String(o.n) === s.objs[0])?.title ?? ''}`
+    : `Chapters ${s.objs.slice().sort((a, b) => +a - +b).join(', ')}`)
     : s.scope === 'sub' ? `${s.sub} ${subById.get(s.sub)?.title ?? ''}`
       : s.scope === 'weak' ? 'Weak areas' : 'All chapters'
 
 export function QuizView({ p, active }: { p: Progress; active: boolean }) {
-  const [sel, setSel] = useState<ScopeSel>({ scope: 'all', obj: String(objectives[0].n), sub: allSubs[0].id })
+  const [sel, setSel] = useState<ScopeSel>({ scope: 'all', objs: [String(objectives[0].n)], sub: allSubs[0].id })
   const [n, setN] = useState(20)
   const [exam, setExam] = useState(false)
   const [mins, setMins] = useState(60)
@@ -241,7 +243,7 @@ export function QuizView({ p, active }: { p: Progress; active: boolean }) {
           )}
         </div>
         <button className="btn primary big" disabled={!pool.length} onClick={() => start(sel, n, exam, mins)}>
-          {pool.length ? `Start ${count} question${count > 1 ? 's' : ''}` : 'No questions in this scope'}
+          {pool.length ? `Start ${count} question${count > 1 ? 's' : ''}` : sel.scope === 'obj' && !sel.objs.length ? 'Pick at least one chapter' : 'No questions in this scope'}
         </button>
         {msg && <p role="alert" className="err">{msg}</p>}
       </div>
@@ -259,7 +261,7 @@ export function QuizView({ p, active }: { p: Progress; active: boolean }) {
       <div className="chgrid">
         {objectives.map(o => {
           const total = o.subs.reduce((t, s) => t + s.questions.length, 0)
-          const scope: ScopeSel = { ...sel, scope: 'obj', obj: String(o.n) }
+          const scope: ScopeSel = { ...sel, scope: 'obj', objs: [String(o.n)] }
           return (
             <button key={o.n} className="chcard" onClick={() => start(scope, total, exam, Math.max(5, Math.round(total * 60 / 57)))}>
               <span className="chn">{o.n}</span>

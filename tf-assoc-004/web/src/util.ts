@@ -6,9 +6,10 @@ export const shuffle = <T,>(a: T[]): T[] => {
   return a
 }
 export type Scope = 'all' | 'obj' | 'sub' | 'weak'
-export interface ScopeSel { scope: Scope; obj: string; sub: string }
+/** objs: chapter numbers (as strings) used when scope is 'obj' */
+export interface ScopeSel { scope: Scope; objs: string[]; sub: string }
 export function inScope(s: ScopeSel, p: Progress, x: { sub: string; obj: number }) {
-  if (s.scope === 'obj') return String(x.obj) === s.obj
+  if (s.scope === 'obj') return s.objs.includes(String(x.obj))
   if (s.scope === 'sub') return x.sub === s.sub
   if (s.scope === 'weak') { const c = p.conf(x.sub); return c === 'r' || c === 'a' || (!c && !p.studied(x.sub)) }
   return true

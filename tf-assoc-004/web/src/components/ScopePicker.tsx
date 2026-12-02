@@ -3,7 +3,7 @@ import type { ScopeSel, Scope } from '../util'
 
 const SCOPES: { v: Scope; label: string }[] = [
   { v: 'all', label: 'Everything' },
-  { v: 'obj', label: 'One chapter' },
+  { v: 'obj', label: 'Chapters' },
   { v: 'sub', label: 'One sub-objective' },
   { v: 'weak', label: 'Weak areas' },
 ]
@@ -23,17 +23,33 @@ export function ScopePicker({ sel, set, allLabel }: { sel: ScopeSel; set: (s: Sc
         </div>
         <span className="fhint">
           {sel.scope === 'all' && allLabel}
-          {sel.scope === 'obj' && 'Every sub-objective inside the chapter.'}
+          {sel.scope === 'obj' && 'Pick one or more chapters. Every sub-objective inside them is included.'}
           {sel.scope === 'sub' && 'A single sub-objective only.'}
           {sel.scope === 'weak' && 'Sub-objectives rated red or amber, or not yet studied.'}
         </span>
       </div>
       {sel.scope === 'obj' && (
-        <label className="wide">Chapter
-          <select value={sel.obj} onChange={e => set({ ...sel, obj: e.target.value })}>
-            {objectives.map(o => <option key={o.n} value={o.n}>{o.n}. {o.title}</option>)}
-          </select>
-        </label>
+        <fieldset className="field wide chpick">
+          <legend className="flabel">
+            Chapters <span className="fhint">({sel.objs.length} of {objectives.length} selected)</span>
+            <span className="chpick-actions">
+              <button type="button" className="linkbtn" onClick={() => set({ ...sel, objs: objectives.map(o => String(o.n)) })}>All</button>
+              <button type="button" className="linkbtn" onClick={() => set({ ...sel, objs: [] })}>None</button>
+            </span>
+          </legend>
+          <div className="chips">
+            {objectives.map(o => {
+              const v = String(o.n), on = sel.objs.includes(v)
+              return (
+                <label key={o.n} className={'chip' + (on ? ' on' : '')}>
+                  <input type="checkbox" checked={on}
+                    onChange={() => set({ ...sel, objs: on ? sel.objs.filter(x => x !== v) : [...sel.objs, v] })} />
+                  <b>{o.n}</b> <span>{o.title}</span>
+                </label>
+              )
+            })}
+          </div>
+        </fieldset>
       )}
       {sel.scope === 'sub' && (
         <label className="wide">Sub-objective

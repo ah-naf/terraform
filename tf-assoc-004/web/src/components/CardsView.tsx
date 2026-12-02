@@ -6,7 +6,7 @@ import { Html } from './Html'
 import { ScopePicker } from './ScopePicker'
 
 export function CardsView({ p, active }: { p: Progress; active: boolean }) {
-  const [sel, setSel] = useState<ScopeSel>({ scope: 'all', obj: String(objectives[0].n), sub: allSubs[0].id })
+  const [sel, setSel] = useState<ScopeSel>({ scope: 'all', objs: [String(objectives[0].n)], sub: allSubs[0].id })
   const [hide, setHide] = useState(false)
   const [msg, setMsg] = useState('')
   const [deck, setDeck] = useState<Card[] | null>(null)
