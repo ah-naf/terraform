@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { allSubs, objectives, questions, type Question } from '../data'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { allSubs, objectives, questions, subById, type Question } from '../data'
 import type { Progress } from '../store'
 import { L, inScope, keyBlocked, optionKey, sameSet, shuffle, typeLabel, type ScopeSel } from '../util'
 import { Html } from './Html'
@@ -7,11 +7,16 @@ import { ScopePicker } from './ScopePicker'
 
 const fmt = (s: number) => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0')
 
-interface Run { q: Question[]; ans: number[][]; checked: boolean[]; flag: boolean[]; exam: boolean; i: number }
+interface Run { q: Question[]; ans: number[][]; checked: boolean[]; flag: boolean[]; exam: boolean; i: number; label: string }
 
-const mkRun = (q: Question[], exam: boolean): Run => ({
-  q, ans: q.map(() => []), checked: q.map(() => false), flag: q.map(() => false), exam, i: 0,
+const mkRun = (q: Question[], exam: boolean, label: string): Run => ({
+  q, ans: q.map(() => []), checked: q.map(() => false), flag: q.map(() => false), exam, i: 0, label,
 })
+
+const scopeLabel = (s: ScopeSel) =>
+  s.scope === 'obj' ? `Chapter ${s.obj}: ${objectives.find(o => String(o.n) === s.obj)?.title ?? ''}`
+    : s.scope === 'sub' ? `${s.sub} ${subById.get(s.sub)?.title ?? ''}`
+      : s.scope === 'weak' ? 'Weak areas' : 'All chapters'
 
 export function QuizView({ p, active }: { p: Progress; active: boolean }) {
   const [sel, setSel] = useState<ScopeSel>({ scope: 'all', obj: String(objectives[0].n), sub: allSubs[0].id })
@@ -24,12 +29,15 @@ export function QuizView({ p, active }: { p: Progress; active: boolean }) {
   const [left, setLeft] = useState(0)
   const topRef = useRef<HTMLDivElement>(null)
 
-  const start = (scope: ScopeSel, count: number, isExam: boolean, minutes: number) => {
-    const pool = questions.filter(x => inScope(scope, p, x))
-    if (!pool.length) { setMsg('No questions in this scope. Rate some confidence levels red/amber or pick another scope.'); return }
+  const pool = useMemo(() => questions.filter(x => inScope(sel, p, x)), [sel, p])
+  const count = Math.max(1, Math.min(n || 20, pool.length))
+
+  const start = (scope: ScopeSel, cnt: number, isExam: boolean, minutes: number) => {
+    const all = questions.filter(x => inScope(scope, p, x))
+    if (!all.length) { setMsg('No questions in this scope. Rate some confidence levels red/amber or pick another scope.'); return }
     setMsg('')
-    const q = shuffle(pool.slice()).slice(0, Math.max(1, Math.min(count || 20, pool.length)))
-    setRun(mkRun(q, isExam)); setDone(false)
+    const q = shuffle(all.slice()).slice(0, Math.max(1, Math.min(cnt || 20, all.length)))
+    setRun(mkRun(q, isExam, scopeLabel(scope))); setDone(false)
     if (isExam) setLeft(Math.max(1, minutes || 60) * 60)
   }
 
@@ -41,7 +49,7 @@ export function QuizView({ p, active }: { p: Progress; active: boolean }) {
     return () => clearInterval(id)
   }, [running, exm])
   useEffect(() => { if (running && exm && left <= 0) setDone(true) }, [left, running, exm])
-  useEffect(() => { if (done) topRef.current?.scrollIntoView() }, [done])
+  useEffect(() => { if (run) topRef.current?.scrollIntoView({ block: 'start' }) }, [done, run?.i, !!run]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const act = useRef<(e: KeyboardEvent) => void>(() => {})
   useEffect(() => { const h = (e: KeyboardEvent) => act.current(e); addEventListener('keydown', h); return () => removeEventListener('keydown', h) }, [])
@@ -61,23 +69,40 @@ export function QuizView({ p, active }: { p: Progress; active: boolean }) {
     else if (e.key === 'ArrowLeft' && run.i > 0) setRun({ ...run, i: run.i - 1 })
   }
 
+  /* ---------- results ---------- */
   if (run && done) {
     const res = run.q.map((q, i) => sameSet(q.answer, run.ans[i]))
     const ok = res.filter(Boolean).length, pct = Math.round(ok / run.q.length * 100)
     const bySub: Record<string, { n: number; ok: number }> = {}
     run.q.forEach((q, i) => { const b = bySub[q.sub] || (bySub[q.sub] = { n: 0, ok: 0 }); b.n++; if (res[i]) b.ok++ })
-    const weak = Object.entries(bySub).filter(([, b]) => b.ok < b.n)
+    const rows = Object.entries(bySub).sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))
     return (
-      <div className="panel" ref={topRef}>
-        <h2>Result</h2>
-        <div className={'score ' + (pct >= 70 ? 'pass' : 'fail')}>{pct}%</div>
-        <p>{ok} of {run.q.length} correct. The real exam does not publish a fixed pass mark; 70%+ here is a comfortable target.</p>
-        {weak.length > 0 && <p><b>Sub-objectives to revisit:</b> {weak.map(([k, b], i) => <span key={k}>{i > 0 && ', '}<a href={'#s-' + k}>{k}</a> ({b.ok}/{b.n})</span>)}</p>}
+      <div className="panel quiz" ref={topRef}>
+        <p className="qlabel">{run.label} · {run.exam ? 'exam' : 'practice'}</p>
+        <div className="resulthead">
+          <div className={'score ' + (pct >= 70 ? 'pass' : 'fail')}>{pct}%</div>
+          <div>
+            <b>{ok} of {run.q.length} correct</b>
+            <p>The real exam does not publish a fixed pass mark; 70%+ here is a comfortable target.</p>
+          </div>
+        </div>
         <div className="qnav">
           <button className="btn primary" onClick={() => setRun(null)}>New quiz</button>
-          <button className="btn" disabled={ok === run.q.length} onClick={() => { setRun(mkRun(shuffle(run.q.filter((_, i) => !res[i])), false)); setDone(false) }}>Retry wrong answers</button>
+          <button className="btn" disabled={ok === run.q.length} onClick={() => { setRun(mkRun(shuffle(run.q.filter((_, i) => !res[i])), false, run.label + ' · retry')); setDone(false) }}>Retry wrong answers</button>
         </div>
-        <h3 style={{ marginTop: 22 }}>Review of wrong answers</h3>
+
+        <h3>By sub-objective</h3>
+        <ul className="bysub">
+          {rows.map(([k, b]) => (
+            <li key={k}>
+              <a href={'#s-' + k}><b>{k}</b> {subById.get(k)?.title}</a>
+              <span className={b.ok === b.n ? 'good' : 'bad'}>{b.ok}/{b.n}</span>
+              <i><i style={{ width: `${(b.ok / b.n) * 100}%` }} /></i>
+            </li>
+          ))}
+        </ul>
+
+        <h3>Review of wrong answers</h3>
         {ok === run.q.length ? <p>No wrong answers. Nice.</p> : run.q.map((q, i) => res[i] ? null : (
           <div className="rev" key={q.id}>
             <div className="qtext">{i + 1}. <Html as="span" html={q.q} /></div>
@@ -90,22 +115,48 @@ export function QuizView({ p, active }: { p: Progress; active: boolean }) {
     )
   }
 
+  /* ---------- running ---------- */
   if (run) {
     const q = run.q[run.i], a = run.ans[run.i]
     const locked = !run.exam && run.checked[run.i]
     const multi = q.type === 'multi'
+    const last = run.i >= run.q.length - 1
     const upd = (patch: Partial<Run>) => setRun({ ...run, ...patch })
     const setAns = (v: number[]) => upd({ ans: run.ans.map((x, k) => (k === run.i ? v : x)) })
+    const check = () => { if (a.length) upd({ checked: run.checked.map((x, k) => (k === run.i ? true : x)) }) }
     const finish = () => {
       const un = run.ans.filter(x => !x.length).length
       if (!un || confirm(`${un} question(s) unanswered. Finish anyway?`)) setDone(true)
     }
-    const flagged = run.flag.map((f, i) => (f ? i + 1 : 0)).filter(Boolean)
+    const quit = () => { if (confirm('Quit this quiz? Your answers will be lost.')) setRun(null) }
+    const answered = run.ans.filter(x => x.length).length
+    const flagged = run.flag.filter(Boolean).length
+    const correct = run.q.filter((x, i) => run.checked[i] && sameSet(x.answer, run.ans[i])).length
+    const sub = subById.get(q.sub)
+
+    let primary: { label: string; on: () => void; disabled?: boolean }
+    if (!run.exam && !locked) primary = { label: 'Check answer', on: check, disabled: !a.length }
+    else if (!last) primary = { label: 'Next question', on: () => upd({ i: run.i + 1 }) }
+    else primary = { label: run.exam ? 'Finish exam' : 'See results', on: finish }
+
     return (
-      <div className="panel">
+      <div className="panel quiz" ref={topRef}>
+        <div className="qbar">
+          <span className="qlabel">{run.label}</span>
+          <button className="linkbtn" onClick={quit}>Quit</button>
+        </div>
+        <div className="qprog" role="progressbar" aria-valuemin={0} aria-valuemax={run.q.length} aria-valuenow={run.i + 1}>
+          <i style={{ width: `${((run.i + 1) / run.q.length) * 100}%` }} />
+        </div>
         <div className="qhead">
-          <span>Question {run.i + 1} / {run.q.length} · {typeLabel(q.type)}</span>
-          <span>{run.exam ? <>⏱ <b>{fmt(Math.max(left, 0))}</b></> : 'practice'}</span>
+          <span>Q {run.i + 1} / {run.q.length}</span>
+          {run.exam
+            ? <span className={'timer' + (left < 300 ? ' low' : '')}>⏱ {fmt(Math.max(left, 0))}</span>
+            : <span>{correct} correct</span>}
+        </div>
+        <div className="qmeta">
+          <a href={'#s-' + q.sub} className="qtag">{q.sub}{sub ? ` · ${sub.title}` : ''}</a>
+          <span className="qtype">{typeLabel(q.type)}{multi ? ' · pick all that apply' : ''}</span>
         </div>
         <Html html={q.q} className="qtext" />
         <div className="opts" role={multi ? 'group' : 'radiogroup'}>
@@ -115,58 +166,110 @@ export function QuizView({ p, active }: { p: Progress; active: boolean }) {
             if (locked) { if (q.answer.includes(i)) cls += ' right'; else if (a.includes(i)) cls += ' wrong' }
             return (
               <label key={i} className={cls}>
-                <input type={multi ? 'checkbox' : 'radio'} name="o" checked={a.includes(i)} disabled={locked}
+                <input type={multi ? 'checkbox' : 'radio'} name={'o-' + q.id} checked={a.includes(i)} disabled={locked}
                   onChange={() => setAns(multi ? (a.includes(i) ? a.filter(x => x !== i) : [...a, i]) : [i])} />
-                <span><b>{L[i]}.</b> <Html as="span" html={o} /></span>
+                <b className="olet">{L[i]}</b>
+                <Html as="span" html={o} />
               </label>
             )
           })}
         </div>
-        {!locked && <p className="kbdhint">Keys: <kbd>A</kbd>–<kbd>{L[q.options.length - 1]}</kbd> pick, <kbd>Enter</kbd> {run.exam ? 'next' : 'check'}, <kbd>←</kbd> <kbd>→</kbd> move</p>}
         {locked && (
-          <div className="fb"><b>{sameSet(q.answer, a) ? 'Correct.' : 'Incorrect.'}</b> Answer: {q.answer.map(i => L[i]).join(', ')}. <Html as="span" html={q.explain} /></div>
+          <div className={'fb ' + (sameSet(q.answer, a) ? 'ok' : 'no')}>
+            <b>{sameSet(q.answer, a) ? 'Correct.' : 'Incorrect.'}</b> Answer: {q.answer.map(i => L[i]).join(', ')}. <Html as="span" html={q.explain} />
+          </div>
         )}
-        <div className="qnav">
-          <button className="btn" disabled={!run.i} onClick={() => upd({ i: run.i - 1 })}>Previous</button>
-          {!run.exam && !locked && (
-            <button className="btn primary" onClick={() => { if (a.length) upd({ checked: run.checked.map((x, k) => (k === run.i ? true : x)) }) }}>Check answer</button>
-          )}
-          <button className="btn" disabled={run.i >= run.q.length - 1} onClick={() => upd({ i: run.i + 1 })}>Next</button>
+        <div className="qactions">
+          <button className="btn" disabled={!run.i} onClick={() => upd({ i: run.i - 1 })} aria-label="Previous question">← Prev</button>
           {run.exam && (
             <button className="btn" aria-pressed={run.flag[run.i]} onClick={() => upd({ flag: run.flag.map((x, k) => (k === run.i ? !x : x)) })}>
-              {run.flag[run.i] ? 'Unflag' : 'Flag for review'}
+              {run.flag[run.i] ? '⚑ Flagged' : '⚐ Flag'}
             </button>
           )}
-          <button className="btn" style={{ marginLeft: 'auto' }} onClick={finish}>Finish</button>
+          <button className="btn primary" disabled={primary.disabled} onClick={primary.on}>{primary.label}</button>
         </div>
-        {run.exam && (
-          <p style={{ font: '14px var(--sans)', color: 'var(--muted)' }}>
-            Answered {run.ans.filter(x => x.length).length} of {run.q.length}{flagged.length > 0 && ` · flagged: ${flagged.join(', ')}`}
-          </p>
-        )}
+        <p className="kbdhint">Keys: <kbd>A</kbd>–<kbd>{L[q.options.length - 1]}</kbd> pick, <kbd>Enter</kbd> {run.exam ? 'next' : 'check / next'}, <kbd>←</kbd> <kbd>→</kbd> move</p>
+
+        <details className="qmap">
+          <summary>
+            Question map · answered {answered}/{run.q.length}{run.exam && flagged > 0 && ` · ${flagged} flagged`}
+          </summary>
+          <div className="qgrid">
+            {run.q.map((x, i) => {
+              let cls = ''
+              if (i === run.i) cls += ' cur'
+              if (!run.exam && run.checked[i]) cls += sameSet(x.answer, run.ans[i]) ? ' ok' : ' no'
+              else if (run.ans[i].length) cls += ' done'
+              if (run.flag[i]) cls += ' flag'
+              return <button key={x.id} className={cls} aria-current={i === run.i} onClick={() => upd({ i })}>{i + 1}</button>
+            })}
+          </div>
+          <button className="btn" onClick={finish}>Finish now</button>
+        </details>
       </div>
     )
   }
 
+  /* ---------- setup ---------- */
   return (
-    <div className="panel">
-      <h2>Quiz</h2>
-      <div className="form">
-        <ScopePicker sel={sel} set={setSel} allLabel="All objectives (mixed)" />
-        <label>Questions<input type="number" min={1} max={200} value={n} onChange={e => setN(+e.target.value)} /></label>
-        <label>Mode
-          <select value={exam ? 'exam' : 'practice'} onChange={e => setExam(e.target.value === 'exam')}>
-            <option value="practice">Practice (feedback after each answer)</option>
-            <option value="exam">Exam (timer, results at the end)</option>
-          </select>
-        </label>
-        <label>Timer minutes (exam mode)<input type="number" min={1} max={180} value={mins} onChange={e => setMins(+e.target.value)} /></label>
+    <div className="quiz">
+      <div className="panel">
+        <h2>Quiz</h2>
+        <p className="lede">Build a custom quiz, take a whole chapter, or sit a timed mock exam.</p>
+        <div className="form">
+          <ScopePicker sel={sel} set={setSel} allLabel="Mixed questions from every chapter." />
+          <div className="field">
+            <span className="flabel">Mode</span>
+            <div className="seg" role="radiogroup" aria-label="Mode">
+              <button type="button" role="radio" aria-checked={!exam} aria-pressed={!exam} onClick={() => setExam(false)}>Practice</button>
+              <button type="button" role="radio" aria-checked={exam} aria-pressed={exam} onClick={() => setExam(true)}>Exam</button>
+            </div>
+            <span className="fhint">{exam ? 'Timer on, results at the end.' : 'See the answer after each question.'}</span>
+          </div>
+          <div className="field">
+            <label className="flabel" htmlFor="q-n">Questions</label>
+            <div className="numrow">
+              <input id="q-n" type="number" inputMode="numeric" min={1} max={pool.length || 1} value={n} onChange={e => setN(+e.target.value)} />
+              <button type="button" className="btn" disabled={!pool.length} onClick={() => setN(pool.length)}>All {pool.length}</button>
+            </div>
+            <span className="fhint">{pool.length} available in this scope</span>
+          </div>
+          {exam && (
+            <label>Timer (minutes)
+              <input type="number" inputMode="numeric" min={1} max={180} value={mins} onChange={e => setMins(+e.target.value)} />
+            </label>
+          )}
+        </div>
+        <button className="btn primary big" disabled={!pool.length} onClick={() => start(sel, n, exam, mins)}>
+          {pool.length ? `Start ${count} question${count > 1 ? 's' : ''}` : 'No questions in this scope'}
+        </button>
+        {msg && <p role="alert" className="err">{msg}</p>}
       </div>
-      <div className="qnav">
-        <button className="btn primary" onClick={() => start(sel, n, exam, mins)}>Start quiz</button>
-        <button className="btn" onClick={() => { const all: ScopeSel = { ...sel, scope: 'all' }; setSel(all); setN(57); setExam(true); setMins(60); start(all, 57, true, 60) }}>Mock exam: 57 questions, 60 minutes</button>
+
+      <div className="panel mock">
+        <div>
+          <h3>Mock exam</h3>
+          <p>57 questions from all chapters, 60 minutes, results at the end.</p>
+        </div>
+        <button className="btn primary" onClick={() => start({ ...sel, scope: 'all' }, 57, true, 60)}>Start mock exam</button>
       </div>
-      <p role="alert" style={{ color: 'var(--bad)' }}>{msg}</p>
+
+      <h3 className="chhead">Quiz by chapter</h3>
+      <p className="lede">All questions from every sub-objective in the chapter, shuffled. Uses the mode chosen above ({exam ? 'exam' : 'practice'}).</p>
+      <div className="chgrid">
+        {objectives.map(o => {
+          const total = o.subs.reduce((t, s) => t + s.questions.length, 0)
+          const scope: ScopeSel = { ...sel, scope: 'obj', obj: String(o.n) }
+          return (
+            <button key={o.n} className="chcard" onClick={() => start(scope, total, exam, Math.max(5, Math.round(total * 60 / 57)))}>
+              <span className="chn">{o.n}</span>
+              <span className="cht">{o.title}</span>
+              <span className="chm">{o.subs.length} sub-objectives · {total} questions</span>
+              <span className="chs">{o.subs.map(s => s.id).join(' ')}</span>
+            </button>
+          )
+        })}
+      </div>
     </div>
   )
 }
