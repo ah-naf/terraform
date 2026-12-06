@@ -8,6 +8,7 @@ import { Hero } from './components/Hero'
 import { RefArticle, SubArticle, type ArticleProps } from './components/SubArticle'
 import { QuizView } from './components/QuizView'
 import { CardsView } from './components/CardsView'
+import { HistoryView } from './components/HistoryView'
 import { Palette } from './components/Palette'
 
 const orderSet = new Set(order)
@@ -57,7 +58,7 @@ export default function App() {
   const [pal, setPal] = useState(false)
   const searchRef = useRef<HTMLInputElement>(null)
 
-  const view: View = hash === 'quiz' || hash === 'cards' ? hash : 'notes'
+  const view: View = hash === 'quiz' || hash === 'cards' || hash === 'history' ? hash : 'notes'
   const curId = orderSet.has(hash) ? hash : null
   const focus = p.mode === 'focus'
   const needle = dq.trim().toLowerCase()
@@ -167,6 +168,7 @@ export default function App() {
           </section>
           <section className={'view' + (view === 'quiz' ? ' on' : '')} id="v-quiz"><QuizView p={p} active={view === 'quiz'} /></section>
           <section className={'view' + (view === 'cards' ? ' on' : '')} id="v-cards"><CardsView p={p} active={view === 'cards'} /></section>
+          <section className={'view' + (view === 'history' ? ' on' : '')} id="v-history"><HistoryView p={p} active={view === 'history'} /></section>
         </div>
       </main>
     </>

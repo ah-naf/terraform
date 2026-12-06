@@ -27,3 +27,4 @@ export const keyBlocked = (e: KeyboardEvent, root?: Element | null) => {
 }
 /** "a"-"e" or "1"-"5" -> option position, else -1 */
 export const optionKey = (k: string) => { const i = 'abcde'.indexOf(k.toLowerCase()); return k.length === 1 ? (i >= 0 ? i : '12345'.indexOf(k)) : -1 }
+

@@ -608,3 +608,60 @@ fieldset.chpick{border:0;margin:0;padding:0}
 @media (max-width:640px){.chips{grid-template-columns:1fr}.chip{min-height:48px}}
 .chips>.chip{margin:0;align-self:stretch;min-height:44px}
 .qscen{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn);border-radius:99px;padding:2px 9px;font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+
+/* ---------- quiz history ---------- */
+.hist{display:grid;gap:16px}
+.hstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:0 0 16px}
+.hstats>div{background:var(--surface2);border-radius:8px;padding:12px 14px;display:grid;gap:2px}
+.hstats b{font:700 28px/1.1 var(--sans);letter-spacing:-.02em}
+.hstats span{font-size:13px;color:var(--muted)}
+.hstats .good,.hscore.good{color:var(--ok)}.hstats .bad,.hscore.bad{color:var(--bad)}
+.hbar{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+.hbar select{padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:500 14px var(--sans);max-width:100%}
+.hfilter{flex-wrap:wrap;margin-bottom:12px}
+.hfilter small{opacity:.75;margin-left:4px}
+.hempty{color:var(--muted);margin:8px 0}
+.hlist{display:grid;gap:8px;margin:8px 0}
+.hrow{border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.hrow>summary{display:flex;gap:12px;align-items:center;padding:10px 12px;cursor:pointer;list-style:none;font:14px/1.4 var(--sans)}
+.hrow>summary::-webkit-details-marker{display:none}
+.hrow[open]>summary{border-bottom:1px solid var(--line)}
+.hrow .dots{flex:0 0 auto;gap:3px}
+.hrow .dots i{width:10px;height:10px}
+.hq{flex:1;min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.hrow[open] .hq{-webkit-line-clamp:unset}
+.hscore{flex:0 0 auto;font:700 15px var(--sans);min-width:44px}
+.hdate{flex:0 0 auto;color:var(--muted);font-size:13px}
+.hbody{padding:12px 14px;font:15px/1.5 var(--sans)}
+.hbody p{margin:0 0 10px}
+.hmeta{color:var(--muted);font-size:13px}
+.hopts,.hmiss{margin:0 0 12px;padding:0;list-style:none;display:grid;gap:6px}
+.hopts li{padding:7px 10px;border:1.5px solid var(--line);border-radius:6px}
+.hopts li.right{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,var(--bg))}
+.hopts li.wrong{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,var(--bg))}
+.hopts em{font-size:12px;font-style:normal;font-weight:700;margin-left:6px;color:var(--muted)}
+.hmiss li{padding-left:12px;border-left:3px solid var(--bad)}
+@media(max-width:640px){.hrow>summary{flex-wrap:wrap}.hdate{flex-basis:100%}}
+
+.hrow.bad{border-left:4px solid var(--bad)}.hrow.good{border-left:4px solid var(--ok)}
+.htop{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 12px 0}
+.hres{margin-left:auto;font:700 12px var(--sans);text-transform:uppercase;letter-spacing:.04em}
+.hres.good{color:var(--ok)}.hres.bad{color:var(--bad)}
+.hqfull{padding:8px 12px;font:600 15px/1.5 var(--sans)}
+.hans{display:grid;grid-template-columns:120px 1fr;gap:10px;margin:0 12px 8px;padding:8px 10px;border-radius:6px;font:14px/1.5 var(--sans)}
+.hans.good{background:color-mix(in srgb,var(--ok) 10%,var(--bg));border:1px solid var(--ok)}
+.hans.bad{background:color-mix(in srgb,var(--bad) 10%,var(--bg));border:1px solid var(--bad)}
+.hlab{font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);padding-top:2px}
+.hmore{margin:0;border-top:1px solid var(--line)}
+.hmore>summary{padding:9px 12px;cursor:pointer;font:600 13px var(--sans);color:var(--accent)}
+.hmore>.hopts,.hmore>p{margin-left:12px;margin-right:12px}
+@media(max-width:640px){.hans{grid-template-columns:1fr;gap:2px}}
+
+.hrun{display:grid;grid-template-columns:auto 1fr auto;gap:2px 14px;align-items:center;text-align:left;width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font:14px/1.4 var(--sans);color:var(--ink)}
+.hrun:hover{border-color:var(--accent)}
+.hrun .hscore{grid-row:1/3;font-size:20px;min-width:56px}
+.hrun .hq{-webkit-line-clamp:1;font-weight:600}
+.hrun .hkind{font:700 12px var(--sans);text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.hrun .hdate{grid-column:2/4;font-size:13px}
+.hh{margin:12px 0 4px!important}
+.hnum{font:700 14px var(--mono);color:var(--muted)}

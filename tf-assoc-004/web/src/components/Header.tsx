@@ -4,7 +4,7 @@ import { allSubs, cards, questions } from '../data'
 import { goMap, replaceHash } from '../route'
 import { setTheme, type Progress } from '../store'
 
-export type View = 'notes' | 'quiz' | 'cards'
+export type View = 'notes' | 'quiz' | 'cards' | 'history'
 export const setView = (v: View) => replaceHash(v === 'notes' ? '' : v)
 
 const LABEL = { off: 'Sign in to sync', connecting: 'Connecting', synced: 'Synced', saving: 'Saving', error: 'Sync error' } as const
@@ -30,7 +30,7 @@ export function Header({ p, view, q, onQ, searchRef, navOpen, onBurger, onPalett
   const answered = questions.filter(x => p.qres(x.id) !== undefined)
   const acc = answered.length ? Math.round(answered.filter(x => p.qres(x.id) === 1).length / answered.length * 100) : null
   const known = cards.filter(c => p.known(c.id)).length
-  const counts: Record<View, string> = { notes: `${studied}/${allSubs.length}`, quiz: acc === null ? '' : acc + '%', cards: known ? `${known}/${cards.length}` : '' }
+  const counts: Record<View, string> = { notes: `${studied}/${allSubs.length}`, quiz: acc === null ? '' : acc + '%', cards: known ? `${known}/${cards.length}` : '', history: p.runs.length ? String(p.runs.length) : '' }
 
   const syncTitle = cloud.status === 'off' ? 'Sign in with Google to sync progress across browsers'
     : cloud.status === 'error' ? 'Sync error: ' + cloud.error + ' (click to sign out)'
@@ -40,7 +40,7 @@ export function Header({ p, view, q, onQ, searchRef, navOpen, onBurger, onPalett
     if (cloud.status === 'error') alert(cloud.error)
     if (confirm('Sign out of sync?')) signOut()
   }
-  const TABS: [View, string][] = [['notes', 'Notes'], ['quiz', 'Quiz'], ['cards', 'Flashcards']]
+  const TABS: [View, string][] = [['notes', 'Notes'], ['quiz', 'Quiz'], ['history', 'History'], ['cards', 'Flashcards']]
   const closeSearch = () => setSopen(false)
 
   return (
@@ -76,7 +76,7 @@ export function Header({ p, view, q, onQ, searchRef, navOpen, onBurger, onPalett
 }
 
 export function BottomTabs({ view }: { view: View }) {
-  const TABS: [View, string][] = [['notes', 'Notes'], ['quiz', 'Quiz'], ['cards', 'Flashcards']]
+  const TABS: [View, string][] = [['notes', 'Notes'], ['quiz', 'Quiz'], ['history', 'History'], ['cards', 'Flashcards']]
   return (
     <nav className="bottomtabs" aria-label="Sections">
       {TABS.map(([v, l]) => <button key={v} aria-current={view === v} onClick={() => setView(v)}>{l}</button>)}

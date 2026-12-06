@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { allSubs, objectives, questions, subById, type Question } from '../data'
-import type { Progress } from '../store'
+import { takeQuiz } from '../launch'
+import { recordRun, type Progress } from '../store'
 import { L, inScope, keyBlocked, optionKey, sameSet, shuffle, typeLabel, type ScopeSel } from '../util'
 import { Html } from './Html'
 import { ScopePicker } from './ScopePicker'
@@ -31,6 +32,28 @@ export function QuizView({ p, active }: { p: Progress; active: boolean }) {
   const [done, setDone] = useState(false)
   const [left, setLeft] = useState(0)
   const topRef = useRef<HTMLDivElement>(null)
+  const logged = useRef<Run | null>(null)
+
+  /* save the quiz to History once, when it finishes or is quit. Only answered questions are kept. */
+  const save = (r: Run) => {
+    if (logged.current === r) return
+    logged.current = r
+    const items = r.q.flatMap((q, i) => r.ans[i].length ? [{ id: q.id, a: r.ans[i], ok: sameSet(q.answer, r.ans[i]) }] : [])
+    if (!items.length) return
+    const okIds = new Set(items.filter(x => x.ok).map(x => x.id))
+    recordRun({ label: r.label, exam: r.exam, n: r.q.length, ok: okIds.size, wrong: r.q.filter(q => !okIds.has(q.id)).map(q => q.id), items })
+  }
+  useEffect(() => { if (run && done) save(run) }, [run, done]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* "Practise these" from the History tab */
+  useEffect(() => {
+    if (!active) return
+    const job = takeQuiz()
+    if (!job) return
+    const ids = new Set(job.ids)
+    const q = shuffle(questions.filter(x => ids.has(x.id)))
+    if (q.length) { setRun(mkRun(q, false, job.label)); setDone(false) }
+  }, [active])
 
   const pool = useMemo(() => questions.filter(x => inScope(sel, p, x) && (!scen || x.scenario)), [sel, p, scen])
   const count = Math.max(1, Math.min(n || 20, pool.length))
@@ -131,7 +154,11 @@ export function QuizView({ p, active }: { p: Progress; active: boolean }) {
       const un = run.ans.filter(x => !x.length).length
       if (!un || confirm(`${un} question(s) unanswered. Finish anyway?`)) setDone(true)
     }
-    const quit = () => { if (confirm('Quit this quiz? Your answers will be lost.')) setRun(null) }
+    const quit = () => {
+      const some = run.ans.some(x => x.length)
+      if (!confirm(some ? 'Quit this quiz? Questions you answered are saved to History.' : 'Quit this quiz?')) return
+      save(run); setRun(null)
+    }
     const answered = run.ans.filter(x => x.length).length
     const flagged = run.flag.filter(Boolean).length
     const correct = run.q.filter((x, i) => run.checked[i] && sameSet(x.answer, run.ans[i])).length

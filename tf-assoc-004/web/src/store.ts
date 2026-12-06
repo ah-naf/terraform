@@ -69,7 +69,14 @@ export function mergeRemote(remote: Items): boolean {
   return Object.keys(items).some(k => !remote[k] || items[k].t > remote[k].t)
 }
 
+/** one answered question inside a finished quiz: options picked and whether that was right */
+export interface RunItem { id: string; a: number[]; ok: boolean }
+/** one finished (or quit) quiz from the Quiz tab. Older records have no items. */
+export interface RunRec { at: number; label: string; exam: boolean; n: number; ok: number; wrong: string[]; items?: RunItem[] }
+const RUN_CAP = 50
+
 export interface Progress {
+  runs: RunRec[]
   studied: (id: string) => boolean
   conf: (id: string) => Conf | undefined
   known: (id: string) => boolean
@@ -83,6 +90,7 @@ const val = (it: Items, k: string) => it[k]?.v ?? undefined
 export function useProgress(): Progress {
   const it = useSyncExternalStore(subscribe, getItems)
   return useMemo<Progress>(() => ({
+    runs: Object.entries(it).filter(([k, x]) => k.startsWith('qrun:') && x.v !== null).map(([, x]) => x.v as RunRec).sort((a, b) => b.at - a.at),
     studied: id => val(it, 'studied:' + id) === true,
     conf: id => val(it, 'conf:' + id) as Conf | undefined,
     known: id => val(it, 'known:' + id) === true,
@@ -96,6 +104,25 @@ export const setStudied = (id: string, on: boolean) => setVal('studied:' + id, o
 export const setConf = (id: string, c: Conf | undefined) => setVal('conf:' + id, c)
 export const setKnown = (id: string, on: boolean) => setVal('known:' + id, on ? true : undefined)
 export const setQres = (id: string, ok: boolean) => setVal('qres:' + id, ok ? 1 : 0)
+
+/** save one quiz to History and mirror each answer into the latest-result record */
+export function recordRun(run: Omit<RunRec, 'at'>) {
+  const at = Date.now()
+  const e: Record<string, unknown> = { ['qrun:' + at]: { ...run, at } satisfies RunRec }
+  for (const x of run.items ?? []) e['qres:' + x.id] = x.ok ? 1 : 0
+  const old = Object.keys(items).filter(k => k.startsWith('qrun:') && items[k].v !== null).sort()
+  for (const k of old.slice(0, Math.max(0, old.length + 1 - RUN_CAP))) e[k] = undefined
+  setMany(e)
+}
+
+export const deleteRun = (at: number) => setVal('qrun:' + at, undefined)
+
+export function clearHistory() {
+  const e: Record<string, undefined> = {}
+  for (const k of Object.keys(items)) if (/^(qh|qrun):/.test(k) && items[k].v !== null) e[k] = undefined
+  setMany(e)
+}
+
 export const setMode = (m: 'focus' | 'all') => setVal('pref:mode', m)
 export const setTheme = (t: 'light' | 'dark') => setVal('pref:theme', t)
 
