@@ -1,0 +1,582 @@
+{
+ "questions": [
+  {
+   "sub": "5a",
+   "type": "multi",
+   "q": "A platform team is writing <code>module</code> blocks and is unsure which <code>source</code> values Terraform accepts. Consider these candidate lines:<pre><code class=\"lang-hcl\">source = \"./modules/vpc\"\nsource = \"modules/vpc\"\nsource = \"git::https://example.com/org/net.git?ref=v1.2.0\"\nsource = \"github.com/acme/terraform-net\"\nsource = \"registry.terraform.io/acme/net\"</code></pre>Which of these are valid module sources? (Select all that apply — choose 3)",
+   "options": [
+    "<code>\"modules/vpc\"</code>",
+    "<code>\"registry.terraform.io/acme/net\"</code>",
+    "<code>\"github.com/acme/terraform-net\"</code>",
+    "<code>\"./modules/vpc\"</code>",
+    "<code>\"git::https://example.com/org/net.git?ref=v1.2.0\"</code>"
+   ],
+   "answer": [
+    2,
+    3,
+    4
+   ],
+   "explain": "Local paths must begin with <code>./</code> or <code>../</code>, so <code>modules/vpc</code> is parsed as a registry address and fails. The <code>git::</code> prefix with <code>?ref=</code> and the GitHub shorthand are valid. A registry address needs namespace, name and provider (<code>HOST/NAMESPACE/NAME/PROVIDER</code> with a host), so the two-part name after the host is incomplete."
+  },
+  {
+   "sub": "5a",
+   "type": "single",
+   "q": "A team writes:<pre><code class=\"lang-hcl\">module \"network\" {\n  source  = \"acme/network/aws\"\n  version = \"2.3.0\"\n}</code></pre>How does Terraform interpret this <code>source</code>?",
+   "options": [
+    "A Terraform Registry module named <code>network</code> from namespace <code>acme</code> for provider <code>aws</code>",
+    "A GitHub repository <code>acme/network</code> on branch <code>aws</code>",
+    "A local directory called <code>acme/network/aws</code> relative to the root module",
+    "An S3 object at path <code>acme/network/aws</code>"
+   ],
+   "answer": [
+    0
+   ],
+   "explain": "A bare three-part address is <code>NAMESPACE/NAME/PROVIDER</code> on the public Terraform Registry, and <code>version</code> is allowed because it is a registry source. A local path would need a <code>./</code> or <code>../</code> prefix, and GitHub sources use the <code>github.com/</code> prefix."
+  },
+  {
+   "sub": "5a",
+   "type": "single",
+   "q": "A team references a module like this:<pre><code class=\"lang-hcl\">module \"db\" {\n  source = \"git::https://example.com/infra/modules.git//modules/db?ref=v2.0.0\"\n}</code></pre>What does Terraform do on <code>terraform init</code>?",
+   "options": [
+    "Clones the repository at tag <code>v2.0.0</code> and uses the <code>modules/db</code> subdirectory as the module",
+    "Fails because Git sources cannot include a subdirectory",
+    "Downloads the module from the Terraform Registry and ignores <code>?ref</code>",
+    "Clones the default branch and uses the whole repository root as the module"
+   ],
+   "answer": [
+    0
+   ],
+   "explain": "The double slash separates the repository address from a subdirectory inside it, and <code>?ref=</code> selects the tag, branch or commit to check out. Subdirectories are supported for Git sources, and the <code>git::</code> prefix means it is not a registry lookup."
+  },
+  {
+   "sub": "5b",
+   "type": "single",
+   "q": "The root module defines a variable and calls a child module:<pre><code class=\"lang-hcl\"># root main.tf\nvariable \"region\" {\n  type    = string\n  default = \"eu-west-1\"\n}\n\nmodule \"app\" {\n  source = \"./app\"\n}\n\n# ./app/variables.tf\nvariable \"region\" {\n  type = string\n}</code></pre>What happens on <code>terraform plan</code>?",
+   "options": [
+    "Terraform prompts for <code>region</code> interactively",
+    "The child variable defaults to an empty string",
+    "Terraform errors because the required argument <code>region</code> is not set in the <code>module \"app\"</code> block",
+    "The child receives <code>eu-west-1</code> because variables with the same name are shared"
+   ],
+   "answer": [
+    2
+   ],
+   "explain": "Each module has its own variable scope; values must be passed explicitly as arguments in the module block. A child variable without a default and without a passed value is a configuration error, not a prompt (prompts happen only for root module variables)."
+  },
+  {
+   "sub": "5b",
+   "type": "multi",
+   "q": "A child module in <code>./app</code> contains:<pre><code class=\"lang-hcl\">resource \"aws_instance\" \"web\" {\n  # ...\n}\n\noutput \"instance_ip\" {\n  value = aws_instance.web.private_ip\n}</code></pre>The root module has <code>module \"app\" { source = \"./app\" }</code>. Which statements are true? (Select all that apply — choose 3)",
+   "options": [
+    "The root can read it as <code>module.app.aws_instance.web.private_ip</code>",
+    "Without the child <code>output</code> block, the root could still read <code>module.app.aws_instance.web</code>",
+    "The root can use <code>module.app.instance_ip</code> as an argument in another <code>module</code> block",
+    "The value is only shown by <code>terraform output</code> if the root declares its own <code>output</code> block that references it",
+    "The root can read the address as <code>module.app.instance_ip</code>"
+   ],
+   "answer": [
+    2,
+    3,
+    4
+   ],
+   "explain": "Child outputs are the only values visible to the caller, referenced as <code>module.NAME.OUTPUT</code>, and they can feed other resources or modules. Resources inside a child are encapsulated, so direct resource references fail. Child module outputs are not automatically root outputs, so <code>terraform output</code> lists only outputs declared in the root."
+  },
+  {
+   "sub": "5b",
+   "type": "single",
+   "q": "A root module configures two AWS providers and a module that must deploy in the west region:<pre><code class=\"lang-hcl\">provider \"aws\" {\n  region = \"us-east-1\"\n}\n\nprovider \"aws\" {\n  alias  = \"west\"\n  region = \"us-west-2\"\n}\n\nmodule \"dr_site\" {\n  source    = \"./dr_site\"\n  providers = {\n    aws = aws.west\n  }\n}</code></pre>What does the <code>providers</code> argument do?",
+   "options": [
+    "It is invalid because <code>providers</code> cannot be used with local modules",
+    "It makes the module inherit the default <code>us-east-1</code> configuration",
+    "It installs a second copy of the AWS provider plugin only for the module",
+    "The resources in <code>dr_site</code> use the <code>aws.west</code> configuration as their default <code>aws</code> provider"
+   ],
+   "answer": [
+    3
+   ],
+   "explain": "The <code>providers</code> map passes a specific provider configuration into the child, here mapping the child's default <code>aws</code> to the root's aliased one. Without it the child would implicitly inherit the default (non-aliased) configuration. It is valid for any module source and does not install additional plugins."
+  },
+  {
+   "sub": "5c",
+   "type": "multi",
+   "q": "A team creates several buckets with one module:<pre><code class=\"lang-hcl\">module \"bucket\" {\n  source   = \"./bucket\"\n  for_each = toset([\"logs\", \"data\"])\n  name     = each.key\n}</code></pre>Which statements are correct? (Select all that apply — choose 3)",
+   "options": [
+    "Inside the module block, <code>each.key</code> is <code>\"logs\"</code> for one instance and <code>\"data\"</code> for the other",
+    "The instances are addressed as <code>module.bucket[\"logs\"]</code> and <code>module.bucket[\"data\"]</code>",
+    "<code>module.bucket.arn</code> is a valid reference to the bucket ARN output",
+    "Module blocks support <code>count</code> but not <code>for_each</code>",
+    "<code>count</code> and <code>for_each</code> cannot be used together in the same module block"
+   ],
+   "answer": [
+    0,
+    1,
+    4
+   ],
+   "explain": "Module blocks support both <code>count</code> and <code>for_each</code> (since 0.13), but not together. With <code>for_each</code> the module is a map of instances, so outputs must be indexed like <code>module.bucket[\"logs\"].arn</code>; the unindexed form is invalid."
+  },
+  {
+   "sub": "5c",
+   "type": "single",
+   "q": "A module <code>./worker</code> declares:<pre><code class=\"lang-hcl\">variable \"env\" {\n  type = string\n}\n\nvariable \"size\" {\n  type    = string\n  default = \"small\"\n}</code></pre>The caller writes:<pre><code class=\"lang-hcl\">module \"worker\" {\n  source = \"./worker\"\n  size   = \"large\"\n}</code></pre>What is the result?",
+   "options": [
+    "Terraform plans successfully using <code>env = null</code>",
+    "Terraform uses <code>size = \"small\"</code> because defaults win over passed values",
+    "Terraform reports a missing required argument <code>env</code>",
+    "Terraform asks for <code>env</code> at the command line"
+   ],
+   "answer": [
+    2
+   ],
+   "explain": "A variable without a <code>default</code> is a required input and must be set in the module block. The passed <code>size</code> overrides the default, and prompting applies only to root module variables."
+  },
+  {
+   "sub": "5c",
+   "type": "single",
+   "q": "The <code>network</code> module has <code>output \"subnet_id\" { value = aws_subnet.main.id }</code>. How should the root reference it in a resource?<pre><code class=\"lang-hcl\">resource \"aws_instance\" \"app\" {\n  ami           = var.ami\n  instance_type = \"t3.micro\"\n  subnet_id     = ???\n}</code></pre>",
+   "options": [
+    "<code>var.network.subnet_id</code>",
+    "<code>network.subnet_id</code>",
+    "<code>module.network.output.subnet_id</code>",
+    "<code>module.network.subnet_id</code>"
+   ],
+   "answer": [
+    3
+   ],
+   "explain": "Module outputs are read with <code>module.&lt;module name&gt;.&lt;output name&gt;</code>. There is no <code>output.</code> segment, and <code>var.</code> refers only to input variables of the current module."
+  },
+  {
+   "sub": "5c",
+   "type": "multi",
+   "q": "The root module calls <code>module \"app\"</code>, and inside <code>./app</code> there is a block <code>module \"db\" { source = \"./db\" }</code>. The db module has an output <code>endpoint</code>. Which statements are correct? (Select all that apply — choose 3)",
+   "options": [
+    "A resource named <code>aws_db_instance.this</code> in the db module appears in plans as <code>module.app.module.db.aws_db_instance.this</code>",
+    "The root can reference <code>module.app.module.db.endpoint</code> directly",
+    "The root plan includes resources from nested modules",
+    "Each nesting level requires its own separate <code>terraform init</code>",
+    "For the root to use the db endpoint, the app module must declare its own output that exposes it"
+   ],
+   "answer": [
+    0,
+    2,
+    4
+   ],
+   "explain": "Nested module resources get chained addresses. Only the immediate children's outputs are visible, so app must re-export the value. One <code>terraform init</code> in the root installs the whole module tree."
+  },
+  {
+   "sub": "5c",
+   "type": "single",
+   "q": "A team wants nothing in a module to be created before an IAM policy exists, but the module has no input that references the policy:<pre><code class=\"lang-hcl\">module \"app\" {\n  source     = \"./app\"\n  depends_on = [aws_iam_role_policy.deploy]\n}</code></pre>What is the effect of <code>depends_on</code> here?",
+   "options": [
+    "Only the first resource declared in the module waits",
+    "The module is replaced on every apply",
+    "All resources and data sources in the module wait until the policy has been applied",
+    "It is ignored because <code>depends_on</code> is only valid on resources"
+   ],
+   "answer": [
+    2
+   ],
+   "explain": "<code>depends_on</code> is supported on module blocks and makes everything in the module depend on the listed objects. It is not ignored, and it does not force replacement; it only orders operations (and can defer reads of data sources to apply time)."
+  },
+  {
+   "sub": "5d",
+   "type": "single",
+   "q": "A registry module is declared as below. The registry has versions 3.0.5, 3.1.0, 3.4.2 and 4.0.0.<pre><code class=\"lang-hcl\">module \"vpc\" {\n  source  = \"acme/vpc/aws\"\n  version = \"~&gt; 3.1\"\n}</code></pre>Which version does <code>terraform init</code> install on a fresh checkout?",
+   "options": [
+    "3.0.5",
+    "3.1.0",
+    "4.0.0",
+    "3.4.2"
+   ],
+   "answer": [
+    3
+   ],
+   "explain": "<code>~> 3.1</code> allows the right-most component to increment, so any <code>&gt;= 3.1, &lt; 4.0</code>; the newest matching version is 3.4.2. 3.0.5 is below the minimum and 4.0.0 is a different major version."
+  },
+  {
+   "sub": "5d",
+   "type": "multi",
+   "q": "A team is hardening how modules are versioned. Which statements are true? (Select all that apply — choose 3)",
+   "options": [
+    "A <code>version</code> argument on a module with a local path source is rejected",
+    "A <code>version</code> argument pins the tag when the source is a Git URL",
+    "Using <code>version = \"&gt;= 1.0\"</code> guarantees no breaking changes will ever be installed",
+    "The <code>version</code> argument works with modules from a module registry",
+    "<code>terraform init -upgrade</code> re-selects the newest module version allowed by the constraints"
+   ],
+   "answer": [
+    0,
+    3,
+    4
+   ],
+   "explain": "Version constraints apply to registry modules only; local paths and Git URLs cannot take a <code>version</code> (pin Git with <code>?ref=</code>). An open-ended <code>&gt;=</code> allows major upgrades. <code>init -upgrade</code> refreshes selections within the constraints."
+  },
+  {
+   "sub": "5d",
+   "type": "single",
+   "q": "A developer writes the following and receives an error on <code>terraform init</code>:<pre><code class=\"lang-hcl\">module \"queue\" {\n  source  = \"git::https://example.com/infra/queue.git\"\n  version = \"1.4.0\"\n}</code></pre>What is the correct fix to pin to release <code>v1.4.0</code>?",
+   "options": [
+    "Prefix the version with <code>=</code>",
+    "Change <code>version</code> to <code>\"~&gt; 1.4\"</code>",
+    "Run <code>terraform init -upgrade</code>",
+    "Remove <code>version</code> and add <code>?ref=v1.4.0</code> to the source URL"
+   ],
+   "answer": [
+    3
+   ],
+   "explain": "The <code>version</code> argument is only valid for registry modules. For Git sources the revision is chosen with the <code>ref</code> query parameter (tag, branch or commit). Changing the constraint format or upgrading does not make <code>version</code> legal here."
+  },
+  {
+   "sub": "6a",
+   "type": "single",
+   "q": "A team has no <code>backend</code> block. An engineer runs:<pre><code class=\"lang-sh\">terraform workspace new staging\nterraform apply</code></pre>Where is the state stored?",
+   "options": [
+    "<code>.terraform/staging.tfstate</code>",
+    "<code>terraform.tfstate.d/staging/terraform.tfstate</code> in the working directory",
+    "In HCP Terraform under a workspace called staging",
+    "<code>terraform.tfstate</code> in the working directory, replacing the default workspace's state"
+   ],
+   "answer": [
+    1
+   ],
+   "explain": "With the implicit local backend, the default workspace uses <code>terraform.tfstate</code> and each other workspace gets its own file under <code>terraform.tfstate.d/&lt;name&gt;/</code>. The default workspace's file is untouched, and no remote storage is involved."
+  },
+  {
+   "sub": "6a",
+   "type": "multi",
+   "q": "A team configures:<pre><code class=\"lang-hcl\">terraform {\n  backend \"local\" {\n    path = \"state/prod.tfstate\"\n  }\n}</code></pre>Which statements are true? (Select all that apply — choose 2)",
+   "options": [
+    "Terraform encrypts the file with a managed key",
+    "Teammates on other machines automatically see the same state",
+    "The local backend locks state with system file locking during operations",
+    "State is written to <code>state/prod.tfstate</code> relative to the working directory",
+    "Terraform also writes the live state to <code>terraform.tfstate</code> in the working directory"
+   ],
+   "answer": [
+    2,
+    3
+   ],
+   "explain": "The <code>path</code> argument replaces the default <code>terraform.tfstate</code> location, so no extra live state file is kept at the default path. The local backend supports locking via the OS, but the file is on one machine and unencrypted by Terraform."
+  },
+  {
+   "sub": "6b",
+   "type": "single",
+   "q": "A CI job fails during <code>terraform apply</code>:<pre><code class=\"lang-out\">Error: Error acquiring the state lock\nLock Info:\n  ID:        6f1c...\n  Operation: OperationTypeApply\n  Who:       dana@laptop-17\n  Created:   2 minutes ago</code></pre>A colleague confirms Dana's apply is still running. What is the right action?",
+   "options": [
+    "Run <code>terraform force-unlock</code> with the lock ID immediately",
+    "Re-run with <code>-lock=false</code> so the pipeline is not blocked",
+    "Wait for Dana's operation to finish, then re-run",
+    "Delete the remote state file and re-run"
+   ],
+   "answer": [
+    2
+   ],
+   "explain": "The lock is doing its job: another operation is legitimately modifying state. Disabling locking or force-unlocking risks concurrent writes and state corruption, and deleting state loses tracking of real resources. Force-unlock is only for locks left behind by crashed runs."
+  },
+  {
+   "sub": "6b",
+   "type": "multi",
+   "q": "An apply crashed and left a stale lock in the remote backend. The error output contains a lock ID. Which statements are true about recovering? (Select all that apply — choose 2)",
+   "options": [
+    "<code>terraform force-unlock LOCK_ID</code> releases the lock using the ID from the error",
+    "<code>force-unlock</code> asks for confirmation unless <code>-force</code> is passed",
+    "It should be run immediately whenever any lock error appears",
+    "<code>force-unlock</code> deletes the state file",
+    "<code>force-unlock</code> only works with the local backend"
+   ],
+   "answer": [
+    0,
+    1
+   ],
+   "explain": "<code>force-unlock</code> removes only the lock, not the state, and prompts unless forced. It is a manual last resort after confirming nobody else is running Terraform, and it works with backends that support locking."
+  },
+  {
+   "sub": "6b",
+   "type": "multi",
+   "q": "A team uses this backend configuration:<pre><code class=\"lang-hcl\">terraform {\n  backend \"s3\" {\n    bucket       = \"acme-tf-state\"\n    key          = \"prod/network.tfstate\"\n    region       = \"eu-west-1\"\n    use_lockfile = true\n  }\n}</code></pre>Which statements are correct? (Select all that apply — choose 3)",
+   "options": [
+    "<code>use_lockfile</code> requires Terraform 1.10 or later",
+    "The lock is stored as an object in the S3 bucket next to the state, so no DynamoDB table is needed",
+    "The older <code>dynamodb_table</code> argument is deprecated in favor of S3 native locking",
+    "<code>use_lockfile = true</code> locks only <code>plan</code>, not <code>apply</code>",
+    "A DynamoDB table is required for locking"
+   ],
+   "answer": [
+    0,
+    1,
+    2
+   ],
+   "explain": "S3 native locking (added in 1.10, stable in 1.11) creates a <code>.tflock</code> object beside the state and removes the need for DynamoDB. The <code>dynamodb_table</code> argument still works but is deprecated. The lock applies to all state-locking operations."
+  },
+  {
+   "sub": "6c",
+   "type": "single",
+   "q": "A team tries to reuse a variable in the backend:<pre><code class=\"lang-hcl\">variable \"state_bucket\" {\n  type = string\n}\n\nterraform {\n  backend \"s3\" {\n    bucket = var.state_bucket\n    key    = \"app.tfstate\"\n    region = \"us-east-1\"\n  }\n}</code></pre>What happens on <code>terraform init</code>?",
+   "options": [
+    "It succeeds and defers the evaluation to <code>apply</code>",
+    "It prompts for <code>state_bucket</code> and continues",
+    "It errors because backend configuration cannot reference variables",
+    "It reads <code>TF_VAR_state_bucket</code> automatically"
+   ],
+   "answer": [
+    2
+   ],
+   "explain": "The backend block is evaluated before variables and other objects exist, so only literal values are allowed. Use partial configuration with <code>-backend-config</code> to supply dynamic values."
+  },
+  {
+   "sub": "6c",
+   "type": "multi",
+   "q": "A team keeps an empty block in code and supplies settings at init time:<pre><code class=\"lang-hcl\">terraform {\n  backend \"s3\" {}\n}\n\n# shell\nterraform init -backend-config=prod.s3.tfbackend -backend-config=\"region=eu-west-1\"</code></pre>Which statements are correct? (Select all that apply — choose 3)",
+   "options": [
+    "With <code>-backend-config</code> the <code>backend</code> block can be removed entirely and S3 is still selected",
+    "<code>-backend-config</code> can be given multiple times",
+    "The empty block declares the backend type; the remaining settings are supplied at init",
+    "A <code>-backend-config</code> file can contain plain <code>key = \"value\"</code> assignments",
+    "The file may reference input variables such as <code>var.env</code>"
+   ],
+   "answer": [
+    1,
+    2,
+    3
+   ],
+   "explain": "This is partial configuration. The block must still name the backend type; values come from files or <code>key=value</code> flags. Those files are not Terraform configuration and cannot use variables."
+  },
+  {
+   "sub": "6c",
+   "type": "single",
+   "q": "A team has used the default local backend for months. They add an <code>s3</code> backend block and run <code>terraform plan</code>, which reports that backend initialization is required. They want their existing state copied into the bucket. Which command achieves this?",
+   "options": [
+    "<code>terraform apply -refresh-only</code>",
+    "<code>terraform init -reconfigure</code>",
+    "<code>terraform init -migrate-state</code>",
+    "<code>terraform init -upgrade</code>"
+   ],
+   "answer": [
+    2
+   ],
+   "explain": "<code>-migrate-state</code> copies existing state to the newly configured backend. <code>-reconfigure</code> switches without migrating, <code>-upgrade</code> updates providers and modules, and a refresh-only apply does not move state."
+  },
+  {
+   "sub": "6c",
+   "type": "tf",
+   "q": "True or false: running <code>terraform init -reconfigure</code> after changing the backend bucket copies the existing state to the new bucket.",
+   "options": [
+    "True",
+    "False"
+   ],
+   "answer": [
+    1
+   ],
+   "explain": "<code>-reconfigure</code> ignores any previous backend configuration and does not migrate state; use <code>-migrate-state</code> for copying."
+  },
+  {
+   "sub": "6d",
+   "type": "single",
+   "q": "A <code>terraform plan</code> prints:<pre><code class=\"lang-out\">Note: Objects have changed outside of Terraform\n\n  # aws_instance.web has changed\n  ~ resource \"aws_instance\" \"web\" {\n      ~ instance_type = \"t3.micro\" -&gt; \"t3.large\"\n    }</code></pre>The configuration still says <code>t3.micro</code>. The team wants to accept the console change into the state without changing any infrastructure yet. Which command does that?",
+   "options": [
+    "<code>terraform apply -refresh-only</code>",
+    "<code>terraform apply -replace=aws_instance.web</code>",
+    "<code>terraform taint aws_instance.web</code>",
+    "<code>terraform state rm aws_instance.web</code>"
+   ],
+   "answer": [
+    0
+   ],
+   "explain": "A refresh-only apply updates the state to match reality without modifying resources. Replace and taint would recreate the instance, and <code>state rm</code> would make Terraform forget it."
+  },
+  {
+   "sub": "6d",
+   "type": "multi",
+   "q": "An instance is misbehaving and must be recreated. Which statements are correct? (Select all that apply — choose 3)",
+   "options": [
+    "<code>-replace</code> works only with <code>terraform plan</code>, never with <code>apply</code>",
+    "<code>terraform taint</code> marks the object in state so the next plan proposes replacing it",
+    "<code>terraform apply -replace=\"aws_instance.web\"</code> plans and shows the replacement before it is applied",
+    "<code>terraform taint</code> immediately destroys the instance",
+    "<code>terraform taint</code> is deprecated in favor of the <code>-replace</code> option"
+   ],
+   "answer": [
+    1,
+    2,
+    4
+   ],
+   "explain": "<code>-replace</code> is supported on both plan and apply and keeps the change reviewable. Taint only marks state; nothing is destroyed until an apply, and the command is deprecated."
+  },
+  {
+   "sub": "6d",
+   "type": "single",
+   "q": "A team renames a resource in code and adds a <code>moved</code> block:<pre><code class=\"lang-hcl\">moved {\n  from = aws_s3_bucket.logs\n  to   = aws_s3_bucket.audit_logs\n}\n\nresource \"aws_s3_bucket\" \"audit_logs\" {\n  bucket = \"acme-logs\"\n}</code></pre>What does the next <code>terraform plan</code> show for this bucket?",
+   "options": [
+    "An in-place update of the bucket name",
+    "An error, because <code>moved</code> blocks only work for modules",
+    "Destroy of <code>logs</code> and create of <code>audit_logs</code>",
+    "The object is moved to the new address in state, with no destroy or create"
+   ],
+   "answer": [
+    3
+   ],
+   "explain": "A <code>moved</code> block records the refactor so Terraform updates the state address instead of replacing the object. It works for resources as well as modules."
+  },
+  {
+   "sub": "6d",
+   "type": "multi",
+   "q": "A legacy instance is being handed to another team. Which statements are true about state commands? (Select all that apply — choose 3)",
+   "options": [
+    "If the resource block remains in code after <code>state rm</code>, the next plan proposes creating it again",
+    "<code>state rm</code> also deletes the resource block from the configuration file",
+    "<code>terraform state mv</code> changes an object's address in state without touching real infrastructure",
+    "<code>terraform state rm</code> removes the object from state but leaves the real instance",
+    "<code>terraform state rm aws_instance.legacy</code> destroys the real instance"
+   ],
+   "answer": [
+    0,
+    2,
+    3
+   ],
+   "explain": "State commands operate only on state. After removal, Terraform no longer tracks the real object, so a still-present resource block looks new."
+  },
+  {
+   "sub": "7a",
+   "type": "single",
+   "q": "A team adds this to a configuration that already contains the matching resource:<pre><code class=\"lang-hcl\">import {\n  to = aws_s3_bucket.logs\n  id = \"acme-logs\"\n}\n\nresource \"aws_s3_bucket\" \"logs\" {\n  bucket = \"acme-logs\"\n}</code></pre>What happens when they run <code>terraform plan</code> followed by <code>terraform apply</code>?",
+   "options": [
+    "The plan shows the bucket as to be imported, and apply records it in state",
+    "An error, because <code>import</code> blocks only generate configuration",
+    "Nothing, because import blocks require the CLI command to run",
+    "The plan marks the existing bucket for destroy"
+   ],
+   "answer": [
+    0
+   ],
+   "explain": "Import blocks are processed during plan/apply, so the import is previewed and then written to state on apply. They do not require the CLI command and do not themselves generate configuration unless <code>-generate-config-out</code> is used."
+  },
+  {
+   "sub": "7a",
+   "type": "multi",
+   "q": "Comparing <code>terraform import</code> (CLI) with <code>import</code> blocks. Which statements are true? (Select all that apply — choose 3)",
+   "options": [
+    "The CLI command generates the resource block for you",
+    "The CLI command requires the destination resource block to already exist in configuration",
+    "An import block must also be followed by a CLI import to take effect",
+    "The CLI command updates the state immediately",
+    "Import blocks are previewed in the plan before changing state"
+   ],
+   "answer": [
+    1,
+    3,
+    4
+   ],
+   "explain": "The CLI command writes to state right away with no preview, while blocks flow through plan. Config generation is a feature of plan with <code>-generate-config-out</code>, not of the CLI command."
+  },
+  {
+   "sub": "7a",
+   "type": "single",
+   "q": "A team has an <code>import</code> block for an existing bucket but no matching resource block. They run:<pre><code class=\"lang-sh\">terraform plan -generate-config-out=generated.tf</code></pre>Which statement is correct?",
+   "options": [
+    "This works with the <code>terraform import</code> CLI command as well",
+    "Terraform imports the bucket into state immediately",
+    "Terraform writes draft resource configuration to <code>generated.tf</code>, which must not already exist and should be reviewed",
+    "Terraform overwrites any existing <code>generated.tf</code>"
+   ],
+   "answer": [
+    2
+   ],
+   "explain": "Config generation writes draft HCL for resources targeted by import blocks, and it fails if the output file already exists. It is only a plan option and does not change state until apply."
+  },
+  {
+   "sub": "7b",
+   "type": "single",
+   "q": "An engineer wants to see all attributes recorded for one instance of a module resource. Which command is appropriate?",
+   "options": [
+    "<code>terraform state list 'module.app.aws_instance.web[0]'</code>",
+    "<code>terraform output module.app.aws_instance.web[0]</code>",
+    "<code>terraform state show 'module.app.aws_instance.web[0]'</code>",
+    "<code>terraform show module.app.aws_instance.web[0]</code>"
+   ],
+   "answer": [
+    2
+   ],
+   "explain": "<code>state list</code> prints addresses only, <code>state show</code> prints one object's attributes, <code>terraform show</code> prints the whole state or a plan, and <code>output</code> handles output values."
+  },
+  {
+   "sub": "7b",
+   "type": "multi",
+   "q": "A pipeline script needs data from a finished apply. Which statements about <code>terraform output</code> are true? (Select all that apply — choose 3)",
+   "options": [
+    "It reads output values from the state",
+    "<code>terraform output -json</code> prints outputs in JSON",
+    "<code>terraform output -raw api_url</code> prints a string value without quotes",
+    "It can print outputs declared in child modules directly",
+    "It contacts providers to recompute each value"
+   ],
+   "answer": [
+    0,
+    1,
+    2
+   ],
+   "explain": "Only root module outputs are available, and values come from state, not a fresh evaluation."
+  },
+  {
+   "sub": "7b",
+   "type": "single",
+   "q": "A team wants a picture of resource dependencies. Which command pipeline is correct?",
+   "options": [
+    "<code>terraform state graph</code>",
+    "<code>terraform show -graph</code>",
+    "<code>terraform graph | dot -Tsvg &gt; graph.svg</code>",
+    "<code>terraform graph -format=svg</code>"
+   ],
+   "answer": [
+    2
+   ],
+   "explain": "<code>terraform graph</code> emits DOT text, which is rendered with Graphviz's <code>dot</code>. It has no built-in image format option."
+  },
+  {
+   "sub": "7c",
+   "type": "single",
+   "q": "A team runs <code>TF_LOG=trace terraform plan</code> to diagnose a provider issue. Where does the output go by default?",
+   "options": [
+    "Standard output only",
+    "The remote backend",
+    "A file named <code>terraform.log</code>",
+    "The standard error stream"
+   ],
+   "answer": [
+    3
+   ],
+   "explain": "Logs go to stderr unless <code>TF_LOG_PATH</code> is set."
+  },
+  {
+   "sub": "7c",
+   "type": "multi",
+   "q": "A developer wants persistent debug logs. Which statements are true? (Select all that apply — choose 3)",
+   "options": [
+    "With <code>TF_LOG</code> set, <code>TF_LOG_PATH</code> appends logs to the named file",
+    "<code>TF_LOG_PATH</code> writes to <code>.terraform/</code>",
+    "Valid levels include TRACE, DEBUG, INFO, WARN and ERROR",
+    "Setting only <code>TF_LOG_PATH</code> turns logging on at trace level",
+    "Logs are written to stderr when no path is set"
+   ],
+   "answer": [
+    0,
+    2,
+    4
+   ],
+   "explain": "A path alone does not enable logging, and the file is wherever the path says."
+  },
+  {
+   "sub": "7c",
+   "type": "single",
+   "q": "A team sets:<pre><code class=\"lang-sh\">export TF_LOG_CORE=off\nexport TF_LOG_PROVIDER=trace</code></pre>What is the effect?",
+   "options": [
+    "The settings are ignored without <code>TF_LOG</code>",
+    "Both are trace",
+    "Core logging is disabled while provider plugin logs are at trace level",
+    "Providers are disabled"
+   ],
+   "answer": [
+    2
+   ],
+   "explain": "Core and provider logging are controlled separately by these variables."
+  }
+ ]
+}

@@ -1,0 +1,523 @@
+{
+ "questions": [
+  {
+   "sub": "4a",
+   "type": "single",
+   "q": "A platform team deploys web servers from the newest approved image:<pre><code class=\"lang-hcl\">data \"aws_ami\" \"web\" {\n  most_recent = true\n  owners      = [\"self\"]\n  filter {\n    name   = \"name\"\n    values = [\"web-golden-*\"]\n  }\n}\n\nresource \"aws_instance\" \"web\" {\n  ami           = data.aws_ami.web.id\n  instance_type = \"t3.micro\"\n}</code></pre>Last week the instance was applied. Today the image pipeline published a newer <code>web-golden-*</code> image. What happens on the next <code>terraform plan</code>?",
+   "options": [
+    "Terraform re-reads the data source during planning, sees a new AMI ID, and proposes replacing the instance if <code>ami</code> forces replacement",
+    "Nothing changes, because data sources are read only once and cached in state forever",
+    "Terraform fails, because a <code>data</code> block cannot feed a <code>resource</code> block",
+    "Terraform deletes the old AMI because the data source manages its lifecycle"
+   ],
+   "answer": [
+    0
+   ],
+   "explain": "Data sources are re-read on every plan/refresh, so the new ID flows into <code>ami</code>. State is not a permanent cache for them, data sources can be referenced by resources freely, and a data source only reads: it never creates or deletes the image."
+  },
+  {
+   "sub": "4a",
+   "type": "multi",
+   "q": "An engineer adds this to an existing project:<pre><code class=\"lang-hcl\">data \"aws_vpc\" \"shared\" {\n  default = true\n}\n\nresource \"aws_subnet\" \"app\" {\n  vpc_id     = data.aws_vpc.shared.id\n  cidr_block = \"172.31.200.0/24\"\n}</code></pre>Which statements are correct? (Select all that apply — choose 3)",
+   "options": [
+    "The subnet can instead reference the VPC as <code>aws_vpc.shared.id</code>, since the <code>data.</code> prefix is optional",
+    "<code>data.aws_vpc.shared.id</code> is the correct reference expression",
+    "<code>terraform destroy</code> removes the app subnet but does not delete the default VPC",
+    "Terraform only reads information about the default VPC; it does not create or manage it",
+    "Deleting the <code>data</code> block and applying would also delete the default VPC"
+   ],
+   "answer": [
+    1,
+    2,
+    3
+   ],
+   "explain": "A data source is a read-only lookup, so the VPC is never created, changed or destroyed by Terraform, and its attributes are referenced with the <code>data.</code> prefix. Without the prefix the address would point at a managed resource that does not exist, and removing a data block just stops reading."
+  },
+  {
+   "sub": "4a",
+   "type": "single",
+   "q": "In this configuration the data source argument depends on a managed resource that is not yet created:<pre><code class=\"lang-hcl\">resource \"aws_instance\" \"web\" {\n  ami           = \"ami-0abc1234\"\n  instance_type = \"t3.micro\"\n}\n\ndata \"aws_instance\" \"lookup\" {\n  instance_id = aws_instance.web.id\n}</code></pre>On the first <code>terraform plan</code>, how is <code>data.aws_instance.lookup</code> handled?",
+   "options": [
+    "Terraform silently skips the data source and never reads it",
+    "The plan errors because data sources cannot depend on resources",
+    "The read happens during planning with <code>instance_id = null</code>",
+    "The read is deferred until apply, and its attributes show as <code>(known after apply)</code> in the plan"
+   ],
+   "answer": [
+    3
+   ],
+   "explain": "When a data source's arguments are unknown during planning (here the instance ID does not exist yet), Terraform postpones the read to the apply phase and plans its results as unknown. Referencing a resource from a data source is allowed, and the read is not skipped or run with a null ID."
+  },
+  {
+   "sub": "4b",
+   "type": "single",
+   "q": "A team provisions an Elastic IP for a server:<pre><code class=\"lang-hcl\">resource \"aws_instance\" \"server\" {\n  ami           = \"ami-0abc1234\"\n  instance_type = \"t3.small\"\n}\n\nresource \"aws_eip\" \"server\" {\n  instance = aws_instance.server.id\n}</code></pre>No <code>depends_on</code> is used. What order does <code>terraform destroy</code> follow?",
+   "options": [
+    "The EIP is destroyed first, then the instance",
+    "Both are always destroyed in alphabetical order of their addresses",
+    "The order is undefined because there is no explicit dependency",
+    "The instance is destroyed first, then the EIP"
+   ],
+   "answer": [
+    0
+   ],
+   "explain": "The reference <code>aws_instance.server.id</code> creates an implicit dependency, so creation runs instance then EIP and destruction runs in reverse: the EIP first. Implicit dependencies from references are enough; no <code>depends_on</code> is needed, and ordering is not alphabetical."
+  },
+  {
+   "sub": "4b",
+   "type": "multi",
+   "q": "Given this resource:<pre><code class=\"lang-hcl\">resource \"aws_instance\" \"app\" {\n  count         = 3\n  ami           = \"ami-0abc1234\"\n  instance_type = \"t3.micro\"\n}\n\noutput \"ids\" {\n  value = aws_instance.app[*].id\n}</code></pre>Which statements are true? (Select all that apply — choose 3)",
+   "options": [
+    "A resource that references <code>aws_instance.app[*].id</code> depends on all three instances",
+    "<code>aws_instance.app.id</code> is a valid shortcut returning the first instance's ID",
+    "<code>[for i in aws_instance.app : i.id]</code> produces the same list of IDs",
+    "<code>aws_instance.app[3].id</code> refers to the last instance",
+    "<code>aws_instance.app[*].id</code> returns a list of three instance IDs"
+   ],
+   "answer": [
+    0,
+    2,
+    4
+   ],
+   "explain": "The splat expression gathers an attribute across all instances, a <code>for</code> expression over the resource gives an equivalent list, and the reference makes the dependency cover every instance. With <code>count</code> you must index (<code>.id</code> alone is an error) and indexes are zero-based, so <code>[3]</code> is out of range."
+  },
+  {
+   "sub": "4b",
+   "type": "single",
+   "q": "A <code>for_each</code> resource is defined like this:<pre><code class=\"lang-hcl\">variable \"buckets\" {\n  type = map(string)\n  default = {\n    logs = \"us-east-1\"\n    data = \"eu-west-1\"\n  }\n}\n\nresource \"aws_s3_bucket\" \"b\" {\n  for_each = var.buckets\n  bucket   = \"acme-${each.key}\"\n}</code></pre>Which expression returns the ARN of the <code>logs</code> bucket from elsewhere in the module?",
+   "options": [
+    "<code>aws_s3_bucket.b[0].arn</code>",
+    "<code>aws_s3_bucket.logs.arn</code>",
+    "<code>aws_s3_bucket.b[\"logs\"].arn</code>",
+    "<code>aws_s3_bucket.b.arn[\"logs\"]</code>"
+   ],
+   "answer": [
+    2
+   ],
+   "explain": "Instances created by <code>for_each</code> are addressed by their map key, so the form is <code>TYPE.NAME[\"key\"].attribute</code>. Numeric indexes belong to <code>count</code>, <code>aws_s3_bucket.logs</code> is not a declared resource, and the key goes before the attribute, not after."
+  },
+  {
+   "sub": "4c",
+   "type": "single",
+   "q": "A directory contains <code>terraform.tfvars</code> with <code>region = \"us-east-1\"</code>, <code>prod.auto.tfvars</code> with <code>region = \"eu-west-1\"</code>, and <code>custom.tfvars</code> with <code>region = \"sa-east-1\"</code>. The shell has <code>TF_VAR_region=ap-south-1</code> exported. The engineer runs:<pre><code class=\"lang-sh\">terraform apply -var-file=custom.tfvars</code></pre>Assuming <code>region</code> is declared with no default, which value does Terraform use?",
+   "options": [
+    "<code>ap-south-1</code>",
+    "<code>eu-west-1</code>",
+    "<code>sa-east-1</code>",
+    "<code>us-east-1</code>"
+   ],
+   "answer": [
+    2
+   ],
+   "explain": "Precedence from lowest to highest is: defaults, environment variables, <code>terraform.tfvars</code>, <code>*.auto.tfvars</code>, then <code>-var</code>/<code>-var-file</code> in command-line order. The explicit <code>-var-file</code> wins over the other three sources."
+  },
+  {
+   "sub": "4c",
+   "type": "multi",
+   "q": "A module declares:<pre><code class=\"lang-hcl\">variable \"instance_count\" {\n  type = number\n}\n\nvariable \"env\" {\n  type    = string\n  default = \"dev\"\n}\n\nvariable \"region\" {\n  type     = string\n  default  = \"us-east-1\"\n  nullable = false\n}</code></pre>Which statements are correct? (Select all that apply — choose 3)",
+   "options": [
+    "With <code>-input=false</code> and no value supplied, the run fails because <code>instance_count</code> has no default",
+    "Without <code>-input=false</code>, an interactive <code>terraform plan</code> prompts for <code>instance_count</code>",
+    "Setting <code>region = null</code> in a tfvars file results in <code>us-east-1</code>",
+    "Setting <code>env = null</code> in a tfvars file results in <code>\"dev\"</code>",
+    "Setting <code>instance_count = \"3\"</code> in a tfvars file fails because the value is a string"
+   ],
+   "answer": [
+    0,
+    1,
+    2
+   ],
+   "explain": "A variable without a default is required: it is prompted for interactively or errors when input is disabled. With <code>nullable = false</code> a null input falls back to the default, but <code>env</code> keeps the default <code>nullable = true</code>, so null stays null. The string <code>\"3\"</code> is automatically converted to the number 3."
+  },
+  {
+   "sub": "4c",
+   "type": "single",
+   "q": "A team writes this configuration:<pre><code class=\"lang-hcl\">variable \"db_pass\" {\n  type      = string\n  sensitive = true\n}\n\noutput \"connection_url\" {\n  value = \"postgres://admin:${var.db_pass}@db.internal:5432/app\"\n}</code></pre>What happens when they run <code>terraform plan</code>?",
+   "options": [
+    "It succeeds but omits the output from state",
+    "It fails with an error requiring the output to be declared <code>sensitive = true</code>",
+    "It succeeds and prints the URL in plain text because the output has no <code>sensitive</code> setting",
+    "It succeeds and Terraform automatically marks the output sensitive"
+   ],
+   "answer": [
+    1
+   ],
+   "explain": "An output whose value derives from a sensitive value must be marked <code>sensitive = true</code> explicitly, otherwise Terraform raises an error to prevent accidental exposure. It does not auto-mark the output, and sensitivity never removes anything from state."
+  },
+  {
+   "sub": "4c",
+   "type": "multi",
+   "q": "A repository folder holds these files: <code>terraform.tfvars</code>, <code>dev.tfvars</code>, <code>prod.auto.tfvars</code>, <code>staging.tfvars.json</code>, <code>override.auto.tfvars.json</code>. The engineer runs a plain <code>terraform plan</code> with no <code>-var-file</code> flags. Which files are loaded automatically? (Select all that apply — choose 3)",
+   "options": [
+    "<code>staging.tfvars.json</code>",
+    "<code>dev.tfvars</code>",
+    "<code>override.auto.tfvars.json</code>",
+    "<code>prod.auto.tfvars</code>",
+    "<code>terraform.tfvars</code>"
+   ],
+   "answer": [
+    2,
+    3,
+    4
+   ],
+   "explain": "Terraform auto-loads <code>terraform.tfvars</code>, <code>terraform.tfvars.json</code>, and any file ending in <code>.auto.tfvars</code> or <code>.auto.tfvars.json</code>. Other names such as <code>dev.tfvars</code> or <code>staging.tfvars.json</code> are only used when passed with <code>-var-file</code>."
+  },
+  {
+   "sub": "4c",
+   "type": "single",
+   "q": "A root module exposes <code>output \"db_url\" { value = local.url, sensitive = true }</code>. After an apply, an engineer needs the real value in a script. Which statement is accurate?",
+   "options": [
+    "<code>terraform output -json</code> also redacts the value, so it can only be read from the state file",
+    "<code>terraform output -json</code> prints the real value, whereas the apply summary shows <code>&lt;sensitive&gt;</code>",
+    "The apply summary prints the real value but <code>terraform output</code> never does",
+    "Sensitive outputs are not saved anywhere, so the value is lost after the apply"
+   ],
+   "answer": [
+    1
+   ],
+   "explain": "Sensitive outputs are redacted in the apply and plan UI, but <code>terraform output -json</code> (or naming the output) reveals the raw value for scripting. Outputs are stored in state, so they are not lost, and the redaction is a display feature rather than a block on reading."
+  },
+  {
+   "sub": "4d",
+   "type": "single",
+   "q": "Given:<pre><code class=\"lang-hcl\">locals {\n  cfg = {\n    name  = \"web\"\n    ports = [80, 443]\n    tags  = { env = \"prod\" }\n  }\n}</code></pre>Which expression evaluates to <code>443</code>?",
+   "options": [
+    "<code>local.cfg.ports[443]</code>",
+    "<code>local.cfg[\"ports\"][2]</code>",
+    "<code>local.cfg.ports[1]</code>",
+    "<code>local.cfg.tags[1]</code>"
+   ],
+   "answer": [
+    2
+   ],
+   "explain": "<code>ports</code> is a list and lists are zero-based, so index 1 is the second element, 443. Index 2 is out of range, 443 is a value rather than an index, and <code>tags</code> is a map keyed by strings."
+  },
+  {
+   "sub": "4d",
+   "type": "multi",
+   "q": "A module declares an object variable with optional attributes:<pre><code class=\"lang-hcl\">variable \"svc\" {\n  type = object({\n    name = string\n    port = optional(number, 8080)\n    tags = optional(map(string))\n  })\n}</code></pre>The caller passes <code>svc = { name = \"api\" }</code>. Which statements are true? (Select all that apply — choose 3)",
+   "options": [
+    "Omitting <code>name</code> would produce a type error",
+    "<code>var.svc.tags</code> is an empty map",
+    "<code>var.svc.port</code> is <code>8080</code>",
+    "<code>var.svc.port</code> is <code>null</code>",
+    "<code>var.svc.tags</code> is <code>null</code>"
+   ],
+   "answer": [
+    0,
+    2,
+    4
+   ],
+   "explain": "<code>optional(type, default)</code> fills in the default when the attribute is missing, and without a default an omitted optional attribute becomes <code>null</code> (not an empty map). Attributes not wrapped in <code>optional()</code>, like <code>name</code>, are required."
+  },
+  {
+   "sub": "4d",
+   "type": "single",
+   "q": "A teammate writes:<pre><code class=\"lang-hcl\">variable \"names\" {\n  type    = list(string)\n  default = [\"alpha\", \"beta\"]\n}\n\nresource \"random_pet\" \"p\" {\n  for_each = var.names\n}</code></pre>What is the result of <code>terraform plan</code>, and what fixes it?",
+   "options": [
+    "It succeeds but creates only one instance",
+    "It errors because <code>for_each</code> needs a map or set, fixed with <code>toset(var.names)</code>",
+    "It errors because <code>for_each</code> needs a list, fixed with <code>tolist(var.names)</code>",
+    "It succeeds, treating list indexes as keys"
+   ],
+   "answer": [
+    1
+   ],
+   "explain": "<code>for_each</code> accepts only a map or a set of strings, and a list is rejected. Wrapping it in <code>toset()</code> makes it a set; lists work with <code>count</code> instead. It does not silently convert lists."
+  },
+  {
+   "sub": "4d",
+   "type": "single",
+   "q": "A variable is declared <code>type = list(string)</code> and the caller supplies <code>[\"a\", 1, true]</code>. What is the value of the variable inside the module?",
+   "options": [
+    "<code>[\"a\"]</code>, with non-strings dropped",
+    "The plan fails because the elements have mixed types",
+    "<code>[\"a\", 1, true]</code> kept as a tuple",
+    "<code>[\"a\", \"1\", \"true\"]</code>"
+   ],
+   "answer": [
+    3
+   ],
+   "explain": "Terraform applies automatic type conversion: numbers and bools convert to strings when the target type is <code>string</code>, so the list becomes <code>[\"a\",\"1\",\"true\"]</code>. Conversion succeeds here, so there is no error, and nothing is dropped."
+  },
+  {
+   "sub": "4e",
+   "type": "single",
+   "q": "A team provisions users from a list:<pre><code class=\"lang-hcl\">variable \"users\" {\n  type    = list(string)\n  default = [\"amy\", \"bob\", \"cy\"]\n}\n\nresource \"aws_iam_user\" \"u\" {\n  count = length(var.users)\n  name  = var.users[count.index]\n}</code></pre>They later remove <code>\"amy\"</code> from the default so the list is <code>[\"bob\", \"cy\"]</code>. What does the plan show?",
+   "options": [
+    "<code>u[0]</code> and <code>u[1]</code> have their <code>name</code> changed to bob and cy, and <code>u[2]</code> is removed",
+    "The whole resource is destroyed and recreated as a group",
+    "Nothing changes, because <code>count</code> ignores list content",
+    "Only <code>u[0]</code> (amy) is destroyed; bob and cy are untouched"
+   ],
+   "answer": [
+    0
+   ],
+   "explain": "<code>count</code> instances are identified by position, so shifting the list changes the names at indexes 0 and 1 and drops the highest index. Using <code>for_each</code> over a set keyed by name avoids this churn. Removal is not tied to the removed value, and unaffected positions are not recreated as a group."
+  },
+  {
+   "sub": "4e",
+   "type": "multi",
+   "q": "A network team writes:<pre><code class=\"lang-hcl\">variable \"subnets\" {\n  default = {\n    a = \"10.0.1.0/24\"\n    b = \"10.0.2.0/24\"\n  }\n}\n\nresource \"aws_subnet\" \"s\" {\n  for_each   = var.subnets\n  vpc_id     = aws_vpc.main.id\n  cidr_block = each.value\n  tags       = { Name = \"sub-${each.key}\" }\n}</code></pre>Which statements are correct? (Select all that apply — choose 3)",
+   "options": [
+    "Adding key <code>c</code> to the map leaves the existing <code>a</code> and <code>b</code> subnets unchanged",
+    "Removing key <code>a</code> causes <code>b</code> to be re-addressed as index 0",
+    "For the instance with key <code>b</code>, <code>each.value</code> is <code>\"10.0.2.0/24\"</code>",
+    "The instances have addresses <code>aws_subnet.s[\"a\"]</code> and <code>aws_subnet.s[\"b\"]</code>",
+    "<code>count.index</code> can also be used inside this block"
+   ],
+   "answer": [
+    0,
+    2,
+    3
+   ],
+   "explain": "<code>for_each</code> over a map keys each instance by map key, so adding or removing keys only affects those instances, and <code>each.value</code> holds the matching value. <code>count.index</code> exists only when <code>count</code> is set, and keyed instances are never renumbered."
+  },
+  {
+   "sub": "4e",
+   "type": "single",
+   "q": "A module contains:<pre><code class=\"lang-hcl\">variable \"sizes\" {\n  default = { a = 1, b = 5, c = 9 }\n}\n\nlocals {\n  big = [for k, v in var.sizes : k if v &gt; 3]\n}</code></pre>What is the value of <code>local.big</code>?",
+   "options": [
+    "An error, because <code>if</code> is not allowed in a <code>for</code> expression",
+    "<code>[\"b\", \"c\"]</code>",
+    "<code>[5, 9]</code>",
+    "<code>{ b = 5, c = 9 }</code>"
+   ],
+   "answer": [
+    1
+   ],
+   "explain": "Square brackets produce a list, the expression yields the key <code>k</code>, and the <code>if</code> clause keeps entries whose value exceeds 3, giving <code>[\"b\",\"c\"]</code>. A map result would need braces and <code>=&gt;</code>, and returning <code>v</code> would give the numbers."
+  },
+  {
+   "sub": "4e",
+   "type": "multi",
+   "q": "A security group is built with a dynamic block:<pre><code class=\"lang-hcl\">variable \"ports\" {\n  type    = list(number)\n  default = [80, 443]\n}\n\nresource \"aws_security_group\" \"web\" {\n  name = \"web\"\n\n  dynamic \"ingress\" {\n    for_each = var.ports\n    content {\n      from_port   = ingress.value\n      to_port     = ingress.value\n      protocol    = \"tcp\"\n      cidr_blocks = [\"0.0.0.0/0\"]\n    }\n  }\n}</code></pre>Which statements are true? (Select all that apply — choose 3)",
+   "options": [
+    "<code>dynamic</code> blocks can be used to generate top-level <code>resource</code> blocks",
+    "Within <code>content</code>, the current element is available as <code>ingress.value</code>",
+    "Two <code>ingress</code> blocks are generated",
+    "Setting <code>ports = []</code> generates zero <code>ingress</code> blocks",
+    "The element must be referenced as <code>dynamic.ingress.value</code>"
+   ],
+   "answer": [
+    1,
+    2,
+    3
+   ],
+   "explain": "Each element of <code>for_each</code> produces one nested block, and the iterator is named after the block label (<code>ingress</code>) by default, so the reference is <code>ingress.value</code>. An empty collection yields no blocks. Dynamic blocks only generate nested blocks inside resources, data sources, providers and provisioners, not top-level resources."
+  },
+  {
+   "sub": "4e",
+   "type": "single",
+   "q": "A bastion host is optional:<pre><code class=\"lang-hcl\">variable \"enable_bastion\" {\n  type    = bool\n  default = false\n}\n\nresource \"aws_instance\" \"bastion\" {\n  count         = var.enable_bastion ? 1 : 0\n  ami           = \"ami-0abc1234\"\n  instance_type = \"t3.micro\"\n}\n\noutput \"bastion_ip\" {\n  value = aws_instance.bastion[0].public_ip\n}</code></pre>With the default value, <code>terraform plan</code> fails on the output. Which replacement works whether or not the bastion exists?",
+   "options": [
+    "<code>aws_instance.bastion[1].public_ip</code>",
+    "<code>lookup(aws_instance.bastion, \"public_ip\")</code>",
+    "<code>aws_instance.bastion.public_ip</code>",
+    "<code>one(aws_instance.bastion[*].public_ip)</code>"
+   ],
+   "answer": [
+    3
+   ],
+   "explain": "With <code>count = 0</code> the splat gives an empty list, and <code>one()</code> returns <code>null</code> for an empty list or the single element for a one-element list. Index <code>[0]</code> or <code>[1]</code> fails when no instance exists, a bare attribute is invalid on a counted resource, and <code>lookup</code> needs a map with a key it can resolve."
+  },
+  {
+   "sub": "4e",
+   "type": "multi",
+   "q": "Given these locals:<pre><code class=\"lang-hcl\">locals {\n  subnets = [for i in range(3) : cidrsubnet(\"10.0.0.0/16\", 8, i)]\n  label   = format(\"%s-%03d\", \"app\", 7)\n  merged  = merge({ a = 1 }, { a = 2, b = 3 })\n}</code></pre>Which statements are correct? (Select all that apply — choose 3)",
+   "options": [
+    "<code>local.label</code> is <code>\"app-007\"</code>",
+    "<code>local.subnets[2]</code> is <code>\"10.0.2.0/24\"</code>",
+    "<code>local.merged.a</code> is <code>2</code>",
+    "<code>length(toset([\"a\", \"b\", \"a\"]))</code> is <code>3</code>",
+    "<code>lookup(local.merged, \"z\")</code> returns <code>null</code>"
+   ],
+   "answer": [
+    0,
+    1,
+    2
+   ],
+   "explain": "<code>cidrsubnet</code> adds 8 bits and numbers the networks from 0, <code>format</code> pads the integer to three digits, and in <code>merge</code> later maps override earlier ones. <code>lookup</code> without a default raises an error for a missing key, and <code>toset</code> removes duplicates so the length is 2."
+  },
+  {
+   "sub": "4e",
+   "type": "single",
+   "q": "A team renders user data from a template file:<pre><code class=\"lang-hcl\"># init.tpl\n#!/bin/bash\necho \"Deploying to ${region}\"\n\n# main.tf\nresource \"aws_instance\" \"web\" {\n  ami           = \"ami-0abc1234\"\n  instance_type = \"t3.micro\"\n  user_data     = templatefile(\"${path.module}/init.tpl\", {})\n}</code></pre>The root module has <code>variable \"region\"</code> set to <code>\"us-east-1\"</code>. What happens on <code>terraform plan</code>?",
+   "options": [
+    "It fails, because the template references <code>region</code> but the vars map does not provide it",
+    "The template renders with <code>region</code> taken from the root variable automatically",
+    "The template renders with an empty string for <code>region</code>",
+    "<code>templatefile</code> ignores the template and uses the file contents verbatim"
+   ],
+   "answer": [
+    0
+   ],
+   "explain": "<code>templatefile</code> only sees the variables in the map passed as its second argument, and it does not inherit module variables, so an undefined name is an error. It does not default to empty strings, and unlike <code>file()</code> it does interpolate the template."
+  },
+  {
+   "sub": "4f",
+   "type": "single",
+   "q": "An instance needs an IAM policy attached before it starts, but no argument refers to the policy:<pre><code class=\"lang-hcl\">resource \"aws_iam_role_policy_attachment\" \"app\" {\n  role       = aws_iam_role.app.name\n  policy_arn = \"arn:aws:iam::aws:policy/AmazonS3ReadOnlyAccess\"\n}\n\nresource \"aws_instance\" \"app\" {\n  ami                  = \"ami-0abc1234\"\n  instance_type        = \"t3.micro\"\n  iam_instance_profile = aws_iam_instance_profile.app.name\n}</code></pre>Why might the instance start before the policy attachment exists, and what is the fix?",
+   "options": [
+    "Attachments are always created last; use <code>lifecycle { ignore_changes = all }</code>",
+    "Terraform creates resources alphabetically; rename the instance",
+    "Terraform never orders resources; set <code>-parallelism=1</code>",
+    "The instance has no reference to the attachment, so there is no implicit dependency; add <code>depends_on = [aws_iam_role_policy_attachment.app]</code>"
+   ],
+   "answer": [
+    3
+   ],
+   "explain": "Implicit dependencies arise only from references. The instance refers to the profile, not the attachment, so the two may run in parallel, and an explicit <code>depends_on</code> adds the missing edge. Ordering is not alphabetical, and <code>-parallelism</code> or <code>ignore_changes</code> do not express dependencies."
+  },
+  {
+   "sub": "4f",
+   "type": "multi",
+   "q": "An instance uses these lifecycle settings:<pre><code class=\"lang-hcl\">resource \"aws_instance\" \"app\" {\n  ami           = \"ami-0abc1234\"\n  instance_type = \"t3.micro\"\n\n  lifecycle {\n    create_before_destroy = true\n    replace_triggered_by  = [aws_security_group.app.id]\n  }\n}</code></pre>Which statements are correct? (Select all that apply — choose 3)",
+   "options": [
+    "<code>create_before_destroy</code> can be overridden from the module caller's <code>module</code> block",
+    "If the security group is replaced and its <code>id</code> changes, the instance is also replaced",
+    "An in-place tag update on the security group forces the instance to be replaced",
+    "<code>replace_triggered_by</code> takes references to other resources or their attributes",
+    "When replaced, the new instance is created before the old one is destroyed"
+   ],
+   "answer": [
+    1,
+    3,
+    4
+   ],
+   "explain": "<code>replace_triggered_by</code> forces replacement when the referenced attribute changes, and <code>create_before_destroy</code> reverses the default destroy-then-create order. Because the reference is to <code>.id</code>, a tag-only update does not change it and does not trigger replacement. Lifecycle settings are fixed inside the resource and cannot be set by the module caller."
+  },
+  {
+   "sub": "4f",
+   "type": "single",
+   "q": "A route table route has an explicit dependency:<pre><code class=\"lang-hcl\">resource \"aws_route\" \"private\" {\n  route_table_id         = aws_route_table.private.id\n  destination_cidr_block = \"0.0.0.0/0\"\n  nat_gateway_id         = var.nat_id\n\n  depends_on = [aws_nat_gateway.gw]\n}</code></pre>During <code>terraform destroy</code>, in what order are <code>aws_route.private</code> and <code>aws_nat_gateway.gw</code> removed?",
+   "options": [
+    "<code>depends_on</code> only affects creation, so destroy order is arbitrary",
+    "They are destroyed in parallel regardless of <code>depends_on</code>",
+    "The route first, then the NAT gateway",
+    "The NAT gateway first, then the route"
+   ],
+   "answer": [
+    2
+   ],
+   "explain": "Dependencies are honored in reverse for destruction: the dependent resource (the route) is destroyed before the one it depends on (the NAT gateway). <code>depends_on</code> affects both create and destroy ordering, so it is not parallel or arbitrary."
+  },
+  {
+   "sub": "4g",
+   "type": "single",
+   "q": "A module guards its input:<pre><code class=\"lang-hcl\">variable \"env\" {\n  type = string\n\n  validation {\n    condition     = contains([\"dev\", \"stage\", \"prod\"], var.env)\n    error_message = \"env must be dev, stage or prod.\"\n  }\n}</code></pre>The caller runs <code>terraform apply -var env=test</code>. What happens?",
+   "options": [
+    "Terraform stops with the custom error during planning, before any resource changes",
+    "Terraform prints the error message as a warning and continues",
+    "Terraform creates resources, then reports the error at the end",
+    "It validates only at <code>terraform validate</code> time, so apply ignores it"
+   ],
+   "answer": [
+    0
+   ],
+   "explain": "Variable validation runs when input variables are evaluated, early in the plan phase, and a failing condition is an error that halts the run before anything is created. It is not a warning, and it is not limited to <code>terraform validate</code>."
+  },
+  {
+   "sub": "4g",
+   "type": "multi",
+   "q": "A team adds custom conditions:<pre><code class=\"lang-hcl\">data \"aws_ami\" \"web\" {\n  owners = [\"self\"]\n  filter {\n    name   = \"name\"\n    values = [\"web-*\"]\n  }\n}\n\nresource \"aws_instance\" \"web\" {\n  ami           = data.aws_ami.web.id\n  instance_type = \"t3.micro\"\n\n  lifecycle {\n    precondition {\n      condition     = data.aws_ami.web.architecture == \"x86_64\"\n      error_message = \"AMI must be x86_64.\"\n    }\n    postcondition {\n      condition     = self.public_ip != \"\"\n      error_message = \"Instance must get a public IP.\"\n    }\n  }\n}</code></pre>Which statements are correct? (Select all that apply — choose 3)",
+   "options": [
+    "A failing precondition is reported only as a warning",
+    "The precondition is evaluated before Terraform creates or changes the instance",
+    "A failing postcondition makes the run error, and resources depending on the instance are not processed",
+    "Within the postcondition, <code>self</code> refers to the instance's attributes",
+    "A precondition may use <code>self</code> to check the instance's own attributes"
+   ],
+   "answer": [
+    1,
+    2,
+    3
+   ],
+   "explain": "Preconditions validate assumptions before the resource is acted on, postconditions validate results afterward and may use <code>self</code>, and failures of either are errors that stop dependent work. <code>self</code> is unavailable in preconditions because the resource does not exist yet."
+  },
+  {
+   "sub": "4g",
+   "type": "multi",
+   "q": "A <code>check</code> block monitors a site:<pre><code class=\"lang-hcl\">check \"site_up\" {\n  data \"http\" \"home\" {\n    url = \"https://${aws_lb.web.dns_name}\"\n  }\n\n  assert {\n    condition     = data.http.home.status_code == 200\n    error_message = \"Site is not returning HTTP 200.\"\n  }\n}</code></pre>The load balancer returns 503 during a <code>terraform apply</code>. Which statements are correct? (Select all that apply — choose 3)",
+   "options": [
+    "If the scoped <code>http</code> data source itself errors, that is also reported as a warning",
+    "The apply does not fail because of the failed check",
+    "The failed assertion is shown as a warning, not an error",
+    "A <code>check</code> block must be nested inside a resource to be evaluated",
+    "The failed check blocks the apply and nothing is changed"
+   ],
+   "answer": [
+    0,
+    1,
+    2
+   ],
+   "explain": "Check blocks provide continuous validation that reports problems as warnings and never block planning or applying, and errors from their scoped data source are downgraded to warnings too. They are top-level blocks, not nested in resources, and they do not halt the run."
+  },
+  {
+   "sub": "4g",
+   "type": "multi",
+   "q": "A production database is protected:<pre><code class=\"lang-hcl\">resource \"aws_db_instance\" \"main\" {\n  identifier     = \"prod-db\"\n  engine         = \"postgres\"\n  instance_class = \"db.t3.medium\"\n  tags           = { owner = \"dba\" }\n\n  lifecycle {\n    prevent_destroy = true\n    ignore_changes  = [tags]\n  }\n}</code></pre>Which statements are correct? (Select all that apply — choose 3)",
+   "options": [
+    "Tag changes made manually in the console are ignored by the plan",
+    "<code>terraform destroy</code> fails with an error for this resource",
+    "Editing <code>tags</code> in the configuration is applied as an in-place update",
+    "Deleting the entire resource block and applying is still blocked by <code>prevent_destroy</code>",
+    "A configuration change that would force replacement of the database makes the plan fail"
+   ],
+   "answer": [
+    0,
+    1,
+    4
+   ],
+   "explain": "<code>prevent_destroy</code> makes any plan that would destroy the resource error, including destroy-and-recreate replacements. <code>ignore_changes</code> hides drift on <code>tags</code>, and also means edits to <code>tags</code> in the configuration are not applied. If the resource block is deleted, the <code>lifecycle</code> setting goes with it, so it no longer protects the resource."
+  },
+  {
+   "sub": "4h",
+   "type": "single",
+   "q": "A team marks a password variable as sensitive:<pre><code class=\"lang-hcl\">variable \"db_password\" {\n  type      = string\n  sensitive = true\n}\n\nresource \"aws_db_instance\" \"main\" {\n  engine   = \"postgres\"\n  username = \"admin\"\n  password = var.db_password\n}</code></pre>What can be concluded?",
+   "options": [
+    "The password is not written to the state file at all",
+    "The password cannot be passed via <code>TF_VAR_db_password</code>",
+    "The password is shown as <code>(sensitive value)</code> in the CLI output, but is still stored in plain text in the state file",
+    "The password is encrypted in the state file by Terraform"
+   ],
+   "answer": [
+    2
+   ],
+   "explain": "The <code>sensitive</code> flag only redacts values in plan and apply output; the value is still persisted unencrypted in state, so state needs protection (encrypted remote backend, restricted access). Terraform does not encrypt state itself, and environment variables work normally."
+  },
+  {
+   "sub": "4h",
+   "type": "multi",
+   "q": "A team wants to keep a database password out of state, using a provider that supports write-only arguments:<pre><code class=\"lang-hcl\">variable \"db_pass\" {\n  type      = string\n  ephemeral = true\n}\n\nresource \"aws_db_instance\" \"db\" {\n  engine              = \"postgres\"\n  username            = \"admin\"\n  password_wo         = var.db_pass\n  password_wo_version = 1\n}</code></pre>Which statements are correct? (Select all that apply — choose 3)",
+   "options": [
+    "Ephemeral input variables (1.10+) are not persisted in the plan or state files",
+    "Write-only arguments such as <code>password_wo</code> (1.11+) are not stored in state",
+    "An ephemeral variable can be used in any regular resource argument like <code>password</code>",
+    "Incrementing <code>password_wo_version</code> signals Terraform to send an updated password",
+    "Marking the variable ephemeral also stores an encrypted copy in state"
+   ],
+   "answer": [
+    0,
+    1,
+    3
+   ],
+   "explain": "Ephemeral values exist only during a run and may only flow into ephemeral contexts such as write-only arguments. Since Terraform cannot diff a value it never stores, a companion version argument is incremented to trigger an update. Using one in a normal argument is an error, and nothing is stored in state, encrypted or not."
+  },
+  {
+   "sub": "4h",
+   "type": "single",
+   "q": "In a CI job, a pipeline exports <code>TF_VAR_DB_PASSWORD='s3cr3t'</code> and then runs <code>terraform apply -input=false</code> against this declaration:<pre><code class=\"lang-hcl\">variable \"db_password\" {\n  type      = string\n  sensitive = true\n}</code></pre>What happens?",
+   "options": [
+    "Terraform fails because no value is provided for <code>db_password</code>, since the name <code>DB_PASSWORD</code> does not match case-sensitively",
+    "Terraform uses an empty string as the value",
+    "Terraform prompts interactively, which is possible even with <code>-input=false</code>",
+    "Terraform maps <code>TF_VAR_DB_PASSWORD</code> to <code>db_password</code> case-insensitively"
+   ],
+   "answer": [
+    0
+   ],
+   "explain": "The part after <code>TF_VAR_</code> must exactly match the variable name, and names are case-sensitive, so the variable has no value. With <code>-input=false</code> there is no prompt, so the run errors rather than falling back to an empty string."
+  }
+ ]
+}

@@ -62,7 +62,7 @@ export function QuizView({ p, active }: { p: Progress; active: boolean }) {
     const all = questions.filter(x => inScope(scope, p, x) && (!onlyScen || x.scenario))
     if (!all.length) { setMsg('No questions in this scope. Rate some confidence levels red/amber or pick another scope.'); return }
     setMsg('')
-    const q = shuffle(all.slice()).slice(0, Math.max(1, Math.min(cnt || 20, all.length)))
+    const q = [...shuffle(all.filter(x => x.priority)), ...shuffle(all.filter(x => !x.priority))].slice(0, Math.max(1, Math.min(cnt || 20, all.length)))
     setRun(mkRun(q, isExam, scopeLabel(scope) + (onlyScen ? ' · scenario' : ''))); setDone(false)
     if (isExam) setLeft(Math.max(1, minutes || 60) * 60)
   }
@@ -186,7 +186,7 @@ export function QuizView({ p, active }: { p: Progress; active: boolean }) {
         </div>
         <div className="qmeta">
           <a href={'#s-' + q.sub} className="qtag">{q.sub}{sub ? ` · ${sub.title}` : ''}</a>
-          {q.scenario && <span className="qscen">scenario</span>}
+          {q.priority && <span className="qscen">priority</span>}{q.scenario && !q.priority && <span className="qscen">scenario</span>}
           <span className="qtype">{typeLabel(q.type)}{multi ? ' · pick all that apply' : ''}</span>
         </div>
         <Html html={q.q} className="qtext" />

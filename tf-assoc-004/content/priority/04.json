@@ -1,0 +1,232 @@
+{
+ "questions": [
+  {
+   "sub": "8a",
+   "type": "single",
+   "q": "A platform team is moving an existing project to HCP Terraform. An engineer adds a <code>cloud</code> block but forgets to delete the old backend:<pre><code class=\"lang-hcl\">terraform {\n  required_version = \"&gt;= 1.12\"\n\n  backend \"s3\" {\n    bucket = \"acme-tfstate\"\n    key    = \"app/terraform.tfstate\"\n    region = \"us-east-1\"\n  }\n\n  cloud {\n    organization = \"acme\"\n    workspaces {\n      name = \"app-prod\"\n    }\n  }\n}</code></pre>What happens when they run <code>terraform init</code>?",
+   "options": [
+    "Terraform uses the <code>cloud</code> block and silently ignores the <code>s3</code> backend",
+    "Terraform reports a configuration error because a configuration may define only one of <code>backend</code> or <code>cloud</code>",
+    "Terraform stores state in both places and keeps them in sync",
+    "Terraform copies the S3 state into HCP Terraform automatically and removes the S3 object"
+   ],
+   "answer": [
+    1
+   ],
+   "explain": "A configuration can contain either one <code>backend</code> block or one <code>cloud</code> block, never both, so init fails with a conflicting-configuration error. Terraform never silently picks one or mirrors state to two locations; migrating state happens only after you remove the old block and re-run <code>terraform init</code>, which offers to migrate."
+  },
+  {
+   "sub": "8a",
+   "type": "multi",
+   "q": "A developer's laptop has the configuration below. They run <code>terraform login</code>, then <code>terraform plan</code>:<pre><code class=\"lang-hcl\">terraform {\n  cloud {\n    organization = \"acme\"\n    workspaces {\n      name = \"network-dev\"\n    }\n  }\n}</code></pre>Assume the workspace uses the default (remote) execution mode. What is true? (Select all that apply — choose 3)",
+   "options": [
+    "The plan runs on HCP Terraform infrastructure and its log is streamed back to the developer's terminal",
+    "In a CI job with no browser, the token can instead be supplied through the <code>TF_TOKEN_app_terraform_io</code> environment variable",
+    "A VCS repository must be connected to the workspace before the CLI can start a run",
+    "<code>terraform login</code> opens a browser flow to create a user API token and saves it in a <code>credentials.tfrc.json</code> file in the Terraform CLI configuration directory",
+    "The token is written to <code>.terraform/token</code> inside the working directory so it is shared with teammates"
+   ],
+   "answer": [
+    0,
+    1,
+    3
+   ],
+   "explain": "The login command stores a user token in the CLI config directory (not the project), remote execution streams the run log to the terminal, and <code>TF_TOKEN_&lt;hostname with dots as underscores&gt;</code> supplies a token non-interactively. CLI-driven runs do not need a VCS connection, and the token is never written into the working directory."
+  },
+  {
+   "sub": "8a",
+   "type": "single",
+   "q": "A workspace runs this configuration remotely. The team added <code>AWS_ACCESS_KEY_ID</code> and <code>AWS_SECRET_ACCESS_KEY</code> to the workspace variables, but every run fails with <q>no valid credential sources found</q>.<pre><code class=\"lang-hcl\">provider \"aws\" {\n  region = \"us-east-1\"\n}\n\nresource \"aws_s3_bucket\" \"logs\" {\n  bucket = \"acme-logs-prod\"\n}</code></pre>Inspecting the workspace shows both variables were created with category <strong>Terraform variable</strong>. What is the fix?",
+   "options": [
+    "Add them to <code>terraform.tfvars</code> locally, since remote runs read the developer's local tfvars as environment variables",
+    "Mark both variables sensitive, which exports them to the environment",
+    "Declare <code>variable \"AWS_ACCESS_KEY_ID\" {}</code> in the root module and reference it in the <code>provider</code> block",
+    "Re-create both with category <strong>Environment variable</strong>, because the AWS provider reads credentials from the process environment"
+   ],
+   "answer": [
+    3
+   ],
+   "explain": "The Terraform variable category feeds input variables declared in configuration (like <code>TF_VAR_*</code>), while the Environment variable category sets real environment variables in the run, which is where the provider looks. Sensitivity only hides the value; it does not change the category, and tfvars never become environment variables."
+  },
+  {
+   "sub": "8b",
+   "type": "multi",
+   "q": "A governance team attaches this Sentinel policy set to HCP Terraform workspaces:<pre><code class=\"lang-hcl\">policy \"restrict-instance-types\" {\n  source            = \"./restrict-instance-types.sentinel\"\n  enforcement_level = \"soft-mandatory\"\n}\n\npolicy \"require-tags\" {\n  source            = \"./require-tags.sentinel\"\n  enforcement_level = \"hard-mandatory\"\n}\n\npolicy \"prefer-gp3\" {\n  source            = \"./prefer-gp3.sentinel\"\n  enforcement_level = \"advisory\"\n}</code></pre>A run's plan violates all three policies. Which statements are true? (Select all that apply — choose 3)",
+   "options": [
+    "Policy checks run after the plan and before the apply phase",
+    "Policies execute on the developer's machine during <code>terraform plan</code> for CLI-driven runs",
+    "The <code>hard-mandatory</code> failure cannot be overridden, so the run cannot proceed to apply until the plan or policy is fixed",
+    "A user with permission to override policies can let the run continue past the <code>soft-mandatory</code> failure, but only if no hard-mandatory policy failed",
+    "The <code>advisory</code> failure stops the run until someone overrides it"
+   ],
+   "answer": [
+    0,
+    2,
+    3
+   ],
+   "explain": "Policy evaluation sits between plan and apply. Hard-mandatory failures block with no override; soft-mandatory can be overridden by an authorized user, though the hard-mandatory failure here still blocks. Advisory only logs a warning and never blocks, and policies run in HCP Terraform, not locally."
+  },
+  {
+   "sub": "8b",
+   "type": "single",
+   "q": "A security team wants every HCP Terraform run to be scanned by a third-party tool after the plan is generated, and to <em>block</em> the apply if the scanner reports a failure. Which configuration meets this? (Run task stage names as of late 2026; the available stages may change.)",
+   "options": [
+    "Attach the run task at the post-plan stage with enforcement set to advisory",
+    "Attach the run task to the workspace at the post-plan stage with enforcement set to mandatory",
+    "Write a Sentinel policy that calls the scanner's HTTP endpoint and set it to advisory",
+    "Attach the run task at the pre-plan stage with enforcement set to mandatory, because the plan does not exist yet to scan"
+   ],
+   "answer": [
+    1
+   ],
+   "explain": "Run tasks can be attached at stages such as pre-plan, post-plan, pre-apply and post-apply, and each has an enforcement level; only mandatory stops the run when the external service reports failure, while advisory just warns. A pre-plan task cannot inspect the plan output, and advisory enforcement would never block."
+  },
+  {
+   "sub": "8b",
+   "type": "single",
+   "q": "A team publishes a VPC module in their organization's private registry. A developer writes the following and runs <code>terraform init</code> after authenticating with <code>terraform login</code>:<pre><code class=\"lang-hcl\">module \"network\" {\n  source  = \"acme/vpc/aws\"\n  version = \"~&gt; 2.0\"\n}</code></pre>The module exists only in the private registry of the <code>acme</code> organization. What happens?",
+   "options": [
+    "Terraform looks in the private registry of the organization named in the <code>cloud</code> block",
+    "Terraform treats the string as a relative path and fails because <code>./</code> is missing",
+    "Terraform looks for <code>acme/vpc/aws</code> in the public Terraform Registry, and init fails if no such public module exists",
+    "Terraform finds it, because the authenticated token makes it search the private registry first"
+   ],
+   "answer": [
+    2
+   ],
+   "explain": "A three-part address without a hostname is resolved against the public registry. A private module needs the hostname prefix, such as <code>app.terraform.io/acme/vpc/aws</code>. Authentication does not change how an address is resolved, and the <code>cloud</code> block organization is not used for module lookup."
+  },
+  {
+   "sub": "8c",
+   "type": "multi",
+   "q": "A team comparing workspace models writes down these notes for their runbook. Which are accurate? (Select all that apply — choose 3)",
+   "options": [
+    "Every HCP Terraform workspace must be connected to a VCS repository",
+    "Access to a single CLI workspace in S3 can be limited per team by HCP Terraform's workspace permission settings",
+    "CLI workspaces under an S3 backend share one configuration directory and each has its own state file in that bucket",
+    "An HCP Terraform workspace holds its own variable values, whereas CLI workspaces in a shared backend rely on the same variable files you pass in",
+    "Each HCP Terraform workspace has its own state, variables, run history and team permissions"
+   ],
+   "answer": [
+    2,
+    3,
+    4
+   ],
+   "explain": "HCP Terraform workspaces bundle state, variables, history and permissions, unlike open-source CLI workspaces that only separate state files. Per-team access to individual S3 workspaces is not a thing: access control there is at the bucket/IAM level, and HCP Terraform settings do not apply to it. A VCS connection is optional."
+  },
+  {
+   "sub": "8c",
+   "type": "multi",
+   "q": "The security team asks for the payments group to administer all payment workspaces without gaining rights elsewhere in the organization. Which facts about HCP Terraform projects support a solution? (Select all that apply — choose 3)",
+   "options": [
+    "A team can be granted permissions on a project and these apply to the workspaces in it",
+    "A workspace belongs to exactly one project, and workspaces created without one go to the default project",
+    "Variable sets can be scoped to specific projects so only their workspaces receive them",
+    "A workspace can be listed in several projects at once to share it between groups",
+    "Projects can be nested to model sub-teams"
+   ],
+   "answer": [
+    0,
+    1,
+    2
+   ],
+   "explain": "Projects are a single level of grouping: each workspace sits in one project, project-level team permissions flow down to its workspaces, and variable sets can target projects. A workspace cannot be in two projects, and there is no nesting."
+  },
+  {
+   "sub": "8c",
+   "type": "single",
+   "q": "Two variables share the same key. A global variable set (no priority override) applied to all workspaces has <code>region = \"us-east-1\"</code>. The <code>billing-prod</code> workspace defines its own variable:<pre><code class=\"lang-out\"># variable set (global)\nregion = \"us-east-1\"\n\n# workspace billing-prod (workspace-level variable)\nregion = \"eu-west-1\"</code></pre>Both are the Terraform variable category. Which value does a run in <code>billing-prod</code> use?",
+   "options": [
+    "eu-west-1, because a workspace variable overrides a variable set value unless the set is marked to take priority",
+    "Terraform merges them into a list of both values",
+    "us-east-1, because organization-wide values always win",
+    "The run fails with a duplicate variable error"
+   ],
+   "answer": [
+    0
+   ],
+   "explain": "Workspace-specific variables take precedence over values from variable sets by default; only a variable set with the priority option enabled reverses that. HCP Terraform does not error on duplicates across sources or merge values."
+  },
+  {
+   "sub": "8c",
+   "type": "single",
+   "q": "A CI job runs <code>terraform init -input=false</code> against this configuration, and three existing HCP Terraform workspaces carry the <code>app</code> tag:<pre><code class=\"lang-hcl\">terraform {\n  cloud {\n    organization = \"acme\"\n    workspaces {\n      tags = [\"app\"]\n    }\n  }\n}</code></pre>The init fails because no single workspace is selected and it cannot prompt. What is the right fix?",
+   "options": [
+    "Replace <code>tags</code> with <code>prefix</code>, which is required in CI",
+    "Remove the <code>organization</code> argument",
+    "Export <code>TF_WORKSPACE</code> with the workspace name before running <code>terraform init</code>",
+    "Set <code>-input=true</code> so that HCP Terraform picks one at random"
+   ],
+   "answer": [
+    2
+   ],
+   "explain": "With tags, Terraform must know which of the matching workspaces to use; interactively it prompts, but non-interactive runs need <code>TF_WORKSPACE</code> (or an earlier <code>terraform workspace select</code>). <code>prefix</code> belongs to the legacy remote backend and is not a <code>cloud</code> block argument, and nothing is chosen randomly."
+  },
+  {
+   "sub": "8d",
+   "type": "multi",
+   "q": "A workspace is connected to a Git repository and tracks the <code>main</code> branch, with automatic run triggering restricted to <code>modules/**</code> paths. Which statements are true? (Select all that apply — choose 3)",
+   "options": [
+    "A merge to <code>main</code> that only changes <code>README.md</code> outside the trigger paths does not start a run",
+    "Opening a pull request can start a speculative plan that cannot be applied",
+    "A merge to <code>main</code> that changes <code>modules/db/main.tf</code> queues a new run",
+    "The pull request's speculative plan is applied automatically once the PR is approved",
+    "Developers must run <code>terraform login</code> on their laptops for VCS runs to start"
+   ],
+   "answer": [
+    0,
+    1,
+    2
+   ],
+   "explain": "VCS-driven workspaces run speculative plans for PRs, queue runs for pushes to the tracked branch, and honor trigger path patterns. Speculative plans are plan-only, never applied, and VCS runs are started by webhooks, not by CLI logins."
+  },
+  {
+   "sub": "8d",
+   "type": "single",
+   "q": "An internal platform calls HCP Terraform from a script. A new engineer shows this request:<pre><code class=\"lang-sh\">curl --request POST \\\n  --header \"Authorization: Bearer $TOKEN\" \\\n  --header \"Content-Type: application/vnd.api+json\" \\\n  --data @payload.json \\\n  https://app.terraform.io/api/v2/runs</code></pre>What does it do, assuming <code>payload.json</code> is valid and references a workspace?",
+   "options": [
+    "It uploads a new configuration tarball to the workspace",
+    "It creates a new run in that workspace through the API",
+    "It downloads the latest state file of the workspace",
+    "It applies the most recent plan from the CLI cache"
+   ],
+   "answer": [
+    1
+   ],
+   "explain": "A POST to <code>/api/v2/runs</code> with a workspace relationship creates a run; the API uses a bearer token and the JSON:API content type. Uploading configuration is done earlier via a configuration version's upload URL, state is fetched with state-version endpoints, and the API has no concept of a local CLI plan cache."
+  },
+  {
+   "sub": "8d",
+   "type": "multi",
+   "q": "A cloud engineer is replacing long-lived AWS keys with dynamic provider credentials for HCP Terraform. The workspace environment variables are:<pre><code class=\"lang-out\">TFC_AWS_PROVIDER_AUTH = true\nTFC_AWS_RUN_ROLE_ARN  = arn:aws:iam::123456789012:role/hcp-terraform-run</code></pre>Which statements describe how this works? (Select all that apply — choose 3)",
+   "options": [
+    "The workspace must still hold an access key pair as a sensitive variable that the token wraps",
+    "Dynamic credentials only work when runs execute on the developer's laptop",
+    "These variables enable the feature for the workspace, and AWS must be configured with an OIDC identity provider trusting HCP Terraform",
+    "The credentials are short-lived and scoped to the run",
+    "HCP Terraform issues a signed workload identity token for each run, and AWS exchanges it for temporary credentials by assuming the role"
+   ],
+   "answer": [
+    2,
+    3,
+    4
+   ],
+   "explain": "Dynamic provider credentials use OIDC-style workload identity: HCP Terraform signs a token per run, the cloud trusts the issuer and returns temporary credentials. No static key is needed and it works for remote and agent runs, not just local ones."
+  },
+  {
+   "sub": "8d",
+   "type": "single",
+   "q": "A company has a database reachable only from a private subnet with no inbound access from the internet. They want HCP Terraform runs to apply changes to it. Which design is correct?",
+   "options": [
+    "Switch the workspace to local execution and keep remote state, because remote execution cannot be changed",
+    "Use no-code provisioning to bypass network restrictions",
+    "Run an HCP Terraform agent inside the network, assign it to an agent pool, and set the workspace's execution mode to Agent",
+    "Open an inbound firewall rule so HCP Terraform's servers can reach the subnet"
+   ],
+   "answer": [
+    2
+   ],
+   "explain": "HCP Terraform agents make outbound-only connections to HCP Terraform, pick up runs from an agent pool and execute them inside your network, so no inbound rule is needed. Local execution would mean runs happen elsewhere, not in HCP Terraform, and no-code provisioning only changes how modules are deployed, not network reach."
+  }
+ ]
+}

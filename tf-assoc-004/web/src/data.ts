@@ -6,6 +6,8 @@ export interface Question {
   q: string; options: string[]; answer: number[]; explain: string
   /** scenario-style question (content/scenario/*.json) */
   scenario?: boolean
+  /** shown first when a quiz starts (content/priority/*.json) */
+  priority?: boolean
 }
 export interface Card { id: string; sub: string; obj: number; front: string; back: string }
 export interface Breakdown {
@@ -40,6 +42,7 @@ export interface Objective { n: number; title: string; subs: Sub[] }
 const objFiles = import.meta.glob('../../content/0[1-8]-*.json', { eager: true, import: 'default' }) as Record<string, any>
 const extFiles = import.meta.glob('../../content/ext/*.json', { eager: true, import: 'default' }) as Record<string, any>
 const scenFiles = import.meta.glob('../../content/scenario/*.json', { eager: true, import: 'default' }) as Record<string, any>
+const prioFile = import.meta.glob('../../content/priority/*.json', { eager: true, import: 'default' }) as Record<string, any>
 const refFile = import.meta.glob('../../content/09-reference.json', { eager: true, import: 'default' }) as Record<string, any>
 
 const plain = (html: string) => new DOMParser().parseFromString(html, 'text/html').body.textContent || ''
@@ -63,6 +66,10 @@ Object.keys(extFiles).sort().forEach(k => Object.assign(EXT, extFiles[k].subs ||
 const SCEN: Record<string, any[]> = {}
 Object.keys(scenFiles).sort().forEach(k => Object.entries(scenFiles[k].subs || {}).forEach(([id, qs]) => { (SCEN[id] ||= []).push(...(qs as any[])) }))
 
+/** sub id -> priority questions */
+const PRIO: Record<string, any[]> = {}
+Object.values(prioFile).forEach(f => (f.questions || []).forEach((q: any) => { (PRIO[q.sub] ||= []).push(q) }))
+
 const rawObjs = Object.keys(objFiles).sort().map(k => objFiles[k]).sort((a, b) => a.objective - b.objective)
 
 export const objectives: Objective[] = rawObjs.map(o => ({
@@ -83,6 +90,10 @@ export const objectives: Objective[] = rawObjs.map(o => ({
         })),
         ...(SCEN[s.id] || []).map((q: any, i: number): Question => ({
           id: `${s.id}-s${i + 1}`, sub: s.id, obj: o.objective, scenario: true,
+          type: q.type, q: q.q, options: q.options, answer: q.answer, explain: q.explain,
+        })),
+        ...(PRIO[s.id] || []).map((q: any, i: number): Question => ({
+          id: `${s.id}-p${i + 1}`, sub: s.id, obj: o.objective, scenario: true, priority: true,
           type: q.type, q: q.q, options: q.options, answer: q.answer, explain: q.explain,
         })),
       ],

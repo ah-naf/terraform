@@ -1,0 +1,412 @@
+{
+ "questions": [
+  {
+   "sub": "1a",
+   "type": "single",
+   "q": "Two engineers each write a provisioning approach for one web server:<pre><code class=\"lang-sh\"># Approach A (script)\naws ec2 run-instances --image-id ami-0abc1234 --instance-type t3.micro --count 1</code></pre><pre><code class=\"lang-hcl\"># Approach B (Terraform)\nresource \"aws_instance\" \"web\" {\n  ami           = \"ami-0abc1234\"\n  instance_type = \"t3.micro\"\n}</code></pre>Each is executed twice in a row with no other changes. Which outcome is expected?",
+   "options": [
+    "Approach A ends with one server; Approach B creates a second server on the second <code>terraform apply</code>",
+    "Both approaches end with exactly one server, because both are declarative",
+    "Approach A ends with two servers; Approach B ends with one server and its second <code>terraform apply</code> reports no changes",
+    "Both approaches end with two servers because every run provisions new infrastructure"
+   ],
+   "answer": [
+    2
+   ],
+   "explain": "The CLI command is imperative: each run executes the step again and launches another instance. The HCL describes a desired end state, so Terraform compares it to state and finds nothing to do the second time. Calling both declarative, or expecting Terraform to duplicate the server, confuses the two models."
+  },
+  {
+   "sub": "1b",
+   "type": "multi",
+   "q": "A platform team moves its network and compute definitions into HCL files stored in a Git repository, with changes merged by pull request. Which benefits does this give them? (Select all that apply — choose 3)",
+   "options": [
+    "The same configuration can be applied again to build a consistent test or staging environment",
+    "Terraform no longer needs a state file because Git tracks the real infrastructure",
+    "Infrastructure changes can be peer-reviewed and their history audited like application code",
+    "Terraform guarantees nobody can change the resources through the cloud console",
+    "A <code>terraform plan</code> shows the proposed changes before anything is modified, so reviewers see the impact"
+   ],
+   "answer": [
+    0,
+    2,
+    4
+   ],
+   "explain": "Versioned code gives review, history and repeatable environments, and plan gives a preview of changes. Terraform cannot stop out-of-band console edits (that is drift, which it only detects on the next plan), and Git stores configuration, not the mapping to real objects, so state is still required."
+  },
+  {
+   "sub": "1c",
+   "type": "single",
+   "q": "This resource is managed by Terraform and has been applied successfully:<pre><code class=\"lang-hcl\">resource \"aws_instance\" \"app\" {\n  ami           = \"ami-0abc1234\"\n  instance_type = \"t3.micro\"\n}</code></pre>Later, an operator changes the instance type to <code>t3.large</code> in the cloud console. Nobody edits the <code>.tf</code> file. What will the next <code>terraform plan</code> most likely show?",
+   "options": [
+    "An update of the configuration file to <code>t3.large</code>",
+    "An in-place update of <code>instance_type</code> from <code>t3.large</code> to <code>t3.micro</code>, because the configuration is the desired state",
+    "No changes, because Terraform only compares the configuration to the state file and ignores the real instance",
+    "An error stating the resource was modified outside Terraform and must be re-imported"
+   ],
+   "answer": [
+    1
+   ],
+   "explain": "Plan refreshes real-world values, detects the drift, and proposes changes that make reality match the configuration. It never rewrites your <code>.tf</code> files, does not need an import, and the refresh step is what prevents option one."
+  },
+  {
+   "sub": "2a",
+   "type": "single",
+   "q": "A module declares:<pre><code class=\"lang-hcl\">terraform {\n  required_providers {\n    aws = {\n      source  = \"hashicorp/aws\"\n      version = \"~&gt; 5.40\"\n    }\n  }\n}</code></pre>Which provider version can <code>terraform init</code> select (assuming no lock file exists)?",
+   "options": [
+    "5.72.0",
+    "6.0.0",
+    "4.67.0",
+    "5.39.1"
+   ],
+   "answer": [
+    0
+   ],
+   "explain": "<code>~> 5.40</code> means at least 5.40 and below 6.0 (only the rightmost component may increase), so 5.72.0 qualifies. 5.39.1 is below the floor, and 6.0.0 and 4.67.0 are outside the major version."
+  },
+  {
+   "sub": "2a",
+   "type": "multi",
+   "q": "A team has this configuration:<pre><code class=\"lang-hcl\">terraform {\n  required_version = \"~&gt; 1.12.0\"\n\n  required_providers {\n    random = {\n      source  = \"hashicorp/random\"\n      version = \"&gt;= 3.5, &lt; 3.7\"\n    }\n  }\n}</code></pre>Which statements are correct? (Select all that apply — choose 3)",
+   "options": [
+    "Terraform CLI 1.12.4 can run this configuration",
+    "The <code>random</code> provider version 3.7.0 satisfies the constraint",
+    "The <code>random</code> provider version 3.6.2 satisfies the constraint",
+    "<code>hashicorp/random</code> tells Terraform to load the provider from a local folder named <code>hashicorp</code>",
+    "Terraform CLI 1.13.0 will refuse to run this configuration with a version error"
+   ],
+   "answer": [
+    0,
+    2,
+    4
+   ],
+   "explain": "<code>~> 1.12.0</code> allows 1.12.x only, so 1.12.4 works and 1.13.0 is rejected. The provider range is inclusive of 3.5 and exclusive of 3.7, so 3.6.2 fits and 3.7.0 does not. The <code>source</code> is a registry address (hostname/namespace/type), not a filesystem path."
+  },
+  {
+   "sub": "2a",
+   "type": "single",
+   "q": "A new engineer clones a repository that contains this committed <code>.terraform.lock.hcl</code> excerpt, while the registry's newest AWS provider is 5.60.0:<pre><code class=\"lang-hcl\">provider \"registry.terraform.io/hashicorp/aws\" {\n  version     = \"5.31.0\"\n  constraints = \"~&gt; 5.0\"\n  hashes = [\n    \"h1:AbCd...=\",\n    \"zh:0123...\",\n  ]\n}</code></pre>They run <code>terraform init</code>. Which provider version is installed?",
+   "options": [
+    "5.0.0, the lowest version matching the constraint",
+    "Init fails because the lock file does not match the latest release",
+    "5.60.0, because it is the newest version matching <code>~> 5.0</code>",
+    "5.31.0, because init reuses the version recorded in the lock file"
+   ],
+   "answer": [
+    3
+   ],
+   "explain": "Init prefers the version already recorded in the dependency lock file so every machine uses the same provider build. Only <code>terraform init -upgrade</code> would move to 5.60.0. A newer release does not invalidate the lock."
+  },
+  {
+   "sub": "2a",
+   "type": "multi",
+   "q": "Which statements about <code>.terraform.lock.hcl</code> are true? (Select all that apply — choose 3)",
+   "options": [
+    "It also pins the versions of child modules fetched from the registry",
+    "It should be added to <code>.gitignore</code> because it is a local cache",
+    "It is created or updated by <code>terraform init</code>, and the recommended practice is to commit it to version control",
+    "<code>terraform init -upgrade</code> can select newer provider versions allowed by the constraints and update the file",
+    "It records the selected version and checksums of each provider used by the configuration"
+   ],
+   "answer": [
+    2,
+    3,
+    4
+   ],
+   "explain": "The lock file tracks providers only, and HashiCorp recommends committing it so all runs use the same selections. The <code>-upgrade</code> flag deliberately re-selects within constraints. Module versions are controlled by their own <code>version</code> arguments, and the cache directory (<code>.terraform</code>) is what is normally ignored, not the lock file."
+  },
+  {
+   "sub": "2c",
+   "type": "multi",
+   "q": "The root module declares two AWS provider configurations and calls a child module:<pre><code class=\"lang-hcl\">provider \"aws\" {\n  region = \"us-east-1\"\n}\n\nprovider \"aws\" {\n  alias  = \"dr\"\n  region = \"us-west-2\"\n}\n\nmodule \"network\" {\n  source = \"./modules/network\"\n  providers = {\n    aws = aws.dr\n  }\n}\n\nmodule \"logging\" {\n  source = \"./modules/logging\"\n}</code></pre>Which statements are correct? (Select all that apply — choose 3)",
+   "options": [
+    "A root-module resource must write <code>provider = \"aws.dr\"</code> (quoted string) to use the alias",
+    "Resources in <code>module.network</code> that use the default <code>aws</code> provider are created in us-west-2",
+    "The reference <code>aws.dr</code> works only because the provider block declares <code>alias = \"dr\"</code>",
+    "Removing the <code>providers</code> argument from <code>module.network</code> would make it use the aliased <code>dr</code> configuration automatically",
+    "<code>module.logging</code> uses the default configuration and its resources go to us-east-1"
+   ],
+   "answer": [
+    1,
+    2,
+    4
+   ],
+   "explain": "The <code>providers</code> map re-points the child's <code>aws</code> to <code>aws.dr</code>, while a module without it inherits only the default (unaliased) configuration. Aliased configurations are never inherited implicitly, so option three is wrong. The provider reference is an unquoted expression (<code>aws.dr</code>), not a string."
+  },
+  {
+   "sub": "2c",
+   "type": "single",
+   "q": "A developer needs resources in two AWS regions and writes this:<pre><code class=\"lang-hcl\">provider \"aws\" {\n  region = \"eu-west-1\"\n}\n\nprovider \"aws\" {\n  region = \"eu-central-1\"\n}</code></pre>What happens on <code>terraform validate</code> or <code>plan</code>?",
+   "options": [
+    "Terraform merges them and creates resources in both regions",
+    "Terraform uses the first block and silently ignores the second",
+    "Terraform reports an error because the same provider is configured twice without distinguishing aliases",
+    "Terraform uses the second block because later blocks override earlier ones"
+   ],
+   "answer": [
+    2
+   ],
+   "explain": "Only one configuration per provider may omit <code>alias</code>; a duplicate default configuration is a configuration error. The fix is to add <code>alias</code> to the extra block and select it with <code>provider = aws.name</code> where needed."
+  },
+  {
+   "sub": "2d",
+   "type": "single",
+   "q": "A developer using the default local backend accidentally deletes <code>terraform.tfstate</code> from the working directory. The 12 resources it described still exist in the cloud account and the configuration is unchanged. They run:<pre><code class=\"lang-sh\">terraform plan</code></pre>What does the plan show?",
+   "options": [
+    "An error that the state file is missing and a backup must be restored first",
+    "No changes, because Terraform rediscovers resources by name from the cloud account",
+    "12 resources to add, because with no state Terraform believes nothing exists yet",
+    "12 resources to destroy, because they are not in the configuration"
+   ],
+   "answer": [
+    2
+   ],
+   "explain": "Terraform does not scan the cloud account; state is how it maps configuration to real objects. With an empty state everything looks new, and applying would try to create duplicates (or fail on name conflicts). Missing state is not an error, and the resources are in the configuration so destroy is not proposed."
+  },
+  {
+   "sub": "2d",
+   "type": "multi",
+   "q": "A new team member asks about Terraform state. Which statements are accurate? (Select all that apply — choose 3)",
+   "options": [
+    "State maps resource addresses in the configuration to the real infrastructure objects Terraform manages",
+    "Marking a variable <code>sensitive = true</code> keeps its value out of the state file",
+    "State must be hand-edited regularly to stay in sync with the cloud",
+    "With the default local backend, state is stored in <code>terraform.tfstate</code> in the working directory",
+    "State can contain sensitive values in plain text, so access to it should be restricted"
+   ],
+   "answer": [
+    0,
+    3,
+    4
+   ],
+   "explain": "State is the resource-to-object map, stored locally by default, and it can contain secrets in clear text. <code>sensitive</code> only hides values in CLI output, not in state, and normal workflow updates state automatically (manual edits are a last resort via <code>terraform state</code> commands)."
+  },
+  {
+   "sub": "3b",
+   "type": "single",
+   "q": "A CI job only needs to check syntax and runs this command in a clean checkout whose configuration has a remote backend block, without backend credentials:<pre><code class=\"lang-sh\">terraform init -backend=false\nterraform validate</code></pre>What does <code>-backend=false</code> do here?",
+   "options": [
+    "It deletes any existing state and uses an empty local state",
+    "It skips downloading providers and only prepares the backend",
+    "It skips backend initialization but still installs providers and modules, allowing <code>validate</code> to run",
+    "It converts the remote backend into a local backend permanently"
+   ],
+   "answer": [
+    2
+   ],
+   "explain": "The flag skips backend setup (so no credentials are needed) while the rest of init, such as provider and module installation, still happens, which <code>validate</code> requires. It does not touch state or edit your backend configuration."
+  },
+  {
+   "sub": "3b",
+   "type": "multi",
+   "q": "Which of these are valid <code>terraform init</code> options with the described effect? (Select all that apply — choose 3)",
+   "options": [
+    "<code>-reconfigure</code>: reinitialize the backend ignoring saved backend configuration, without migrating state",
+    "<code>-migrate-state</code>: move existing state to a newly configured backend",
+    "<code>-auto-approve</code>: skip the confirmation prompt when state is migrated to a new backend",
+    "<code>-refresh=false</code>: skip downloading providers",
+    "<code>-upgrade</code>: install the newest provider and module versions allowed by the constraints, ignoring previously selected versions"
+   ],
+   "answer": [
+    0,
+    1,
+    4
+   ],
+   "explain": "<code>-upgrade</code>, <code>-reconfigure</code> and <code>-migrate-state</code> are init flags. <code>-auto-approve</code> belongs to apply/destroy (init uses <code>-force-copy</code> for non-interactive migration), and <code>-refresh=false</code> is a plan/apply option unrelated to provider installation."
+  },
+  {
+   "sub": "3c",
+   "type": "single",
+   "q": "A pipeline job has no cloud credentials. The configuration contains:<pre><code class=\"lang-hcl\">resource \"aws_instance\" \"web\" {\n  ami           = \"ami-0deadbeef0000000\"   # does not exist in the target region\n  instance_type = \"t3.micro\"\n  subnet_id     = var.subnet               # no variable \"subnet\" is declared\n}</code></pre>After <code>terraform init</code>, <code>terraform validate</code> is run. What does it report?",
+   "options": [
+    "Both the undeclared variable and the non-existent AMI",
+    "Only the non-existent AMI",
+    "Nothing, because validate only checks whitespace formatting",
+    "Only the reference to the undeclared variable"
+   ],
+   "answer": [
+    3
+   ],
+   "explain": "<code>validate</code> checks syntax and internal consistency (such as references to undeclared variables) without contacting remote APIs, so an AMI that does not exist is only found at plan or apply time. It is not a formatter check, which is <code>fmt</code>."
+  },
+  {
+   "sub": "3c",
+   "type": "multi",
+   "q": "How does <code>terraform validate</code> differ from <code>terraform plan</code>? (Select all that apply — choose 3)",
+   "options": [
+    "<code>validate</code> does not require access to remote state or cloud APIs, while <code>plan</code> does",
+    "<code>validate</code> needs the working directory initialized so provider schemas are available",
+    "<code>validate</code> reformats files to canonical style",
+    "<code>plan</code> compares configuration, state and real objects to propose changes; <code>validate</code> proposes none",
+    "<code>validate</code> confirms real infrastructure matches the state file"
+   ],
+   "answer": [
+    0,
+    1,
+    3
+   ],
+   "explain": "Validate is a static check run against installed provider schemas, with no state or API access and no change proposals. Detecting drift is a refresh/plan job, and reformatting is <code>terraform fmt</code>."
+  },
+  {
+   "sub": "3d",
+   "type": "single",
+   "q": "Alice saves a plan, then a teammate applies a different change to the same workspace before Alice proceeds:<pre><code class=\"lang-sh\">terraform plan -out=tfplan      # Alice, 09:00\nterraform apply                 # teammate, 09:10 (changes state)\nterraform apply tfplan          # Alice, 09:30</code></pre>What happens at Alice's last command?",
+   "options": [
+    "Terraform applies the old plan exactly as saved, overwriting the teammate's change",
+    "Terraform silently skips resources that changed in the meantime",
+    "Terraform re-plans and applies the merged result after asking for approval",
+    "Terraform refuses, reporting that the saved plan is stale because state has changed since it was created"
+   ],
+   "answer": [
+    3
+   ],
+   "explain": "A saved plan is tied to the state it was created from; if state moves on, apply rejects it and you must plan again. Terraform never re-plans or partially applies a saved plan on its own."
+  },
+  {
+   "sub": "3d",
+   "type": "single",
+   "q": "A reviewer is sent the binary file <code>tfplan</code> produced by <code>terraform plan -out=tfplan</code> and wants a human-readable view without applying anything. Which command should they run?",
+   "options": [
+    "<code>terraform plan -out=tfplan -json</code>",
+    "<code>terraform show tfplan</code>",
+    "<code>cat tfplan</code>",
+    "<code>terraform output tfplan</code>"
+   ],
+   "answer": [
+    1
+   ],
+   "explain": "<code>terraform show</code> renders a saved plan (add <code>-json</code> for machine-readable output). The plan file is not plain text, <code>output</code> reads root outputs from state, and re-running plan creates a new plan rather than reading the file."
+  },
+  {
+   "sub": "3d",
+   "type": "multi",
+   "q": "An SRE tests these commands against a workspace:<pre><code class=\"lang-sh\">terraform plan -replace=\"aws_instance.web\"\nterraform plan -refresh-only\nterraform plan -target=aws_instance.web</code></pre>Which statements are correct? (Select all that apply — choose 3)",
+   "options": [
+    "<code>-replace</code> can only be used after running <code>terraform taint</code>",
+    "The second command will modify real resources so they match the configuration",
+    "The second proposes only to update the state file to record drift, not to change infrastructure",
+    "The third also includes resources that <code>aws_instance.web</code> depends on",
+    "The first plans to destroy and recreate <code>aws_instance.web</code> even if its configuration has not changed"
+   ],
+   "answer": [
+    2,
+    3,
+    4
+   ],
+   "explain": "<code>-replace</code> is the modern way to force recreation (no taint step needed), <code>-refresh-only</code> only reconciles state with reality, and <code>-target</code> pulls in the target's dependencies (it is for exceptional use). The last option reverses what refresh-only does."
+  },
+  {
+   "sub": "3d",
+   "type": "single",
+   "q": "An instance <code>aws_instance.web</code> is unhealthy, but the configuration has not changed, so a normal plan shows no differences. The team wants Terraform to destroy and recreate just that instance. Which command does this?",
+   "options": [
+    "<code>terraform apply -refresh-only</code>",
+    "<code>terraform apply -replace=\"aws_instance.web\"</code>",
+    "<code>terraform init -upgrade</code>",
+    "<code>terraform apply -target=aws_instance.web</code>"
+   ],
+   "answer": [
+    1
+   ],
+   "explain": "<code>-replace</code> forces the named object to be replaced even without configuration changes. <code>-target</code> only narrows scope and, with no diff, does nothing; refresh-only never touches infrastructure; init does not apply anything."
+  },
+  {
+   "sub": "3e",
+   "type": "single",
+   "q": "A pipeline step runs this command in the apply stage, with a separate earlier stage that ran <code>terraform plan</code> and had it reviewed:<pre><code class=\"lang-sh\">terraform apply -auto-approve</code></pre>What is the effect?",
+   "options": [
+    "It applies the reviewed plan from the earlier stage",
+    "It creates a new plan at that moment and applies it without prompting, so changes since the review could be included",
+    "It applies only resources marked as approved in the configuration",
+    "It skips planning and applies the configuration directly without computing a diff"
+   ],
+   "answer": [
+    1
+   ],
+   "explain": "Without a saved plan file argument, apply computes a fresh plan; <code>-auto-approve</code> just removes the confirmation prompt. To apply exactly what was reviewed, pass a saved plan, e.g. <code>terraform apply tfplan</code>."
+  },
+  {
+   "sub": "3e",
+   "type": "multi",
+   "q": "Which statements about <code>terraform apply</code> are true? (Select all that apply — choose 3)",
+   "options": [
+    "<code>terraform apply tfplan</code> with a saved plan file applies it without an additional approval prompt",
+    "It refuses to run unless <code>terraform plan</code> was executed in the same directory first",
+    "Typing exactly <code>yes</code> at the prompt approves the plan; any other answer cancels the apply",
+    "Running it with no arguments creates a plan and waits for the user to type <code>yes</code>",
+    "Answering the prompt with <code>y</code> is accepted as approval"
+   ],
+   "answer": [
+    0,
+    2,
+    3
+   ],
+   "explain": "An unapproved apply shows the plan and requires the exact word <code>yes</code>; a saved plan was already reviewed so no prompt appears. Plan beforehand is optional, and <code>y</code> does not count as approval."
+  },
+  {
+   "sub": "3f",
+   "type": "single",
+   "q": "A team runs these commands against an environment, then wants to preview what <code>terraform destroy</code> would remove without deleting anything:<pre><code class=\"lang-sh\">terraform apply\n# later...\n# ???</code></pre>Which command previews the destruction?",
+   "options": [
+    "<code>terraform plan -destroy</code>",
+    "<code>terraform destroy -dry-run</code>",
+    "<code>terraform state rm -dry-run</code>",
+    "<code>terraform plan -refresh-only</code>"
+   ],
+   "answer": [
+    0
+   ],
+   "explain": "<code>terraform plan -destroy</code> shows the changes a destroy would make and changes nothing (<code>terraform destroy</code> is equivalent to <code>apply -destroy</code>). Terraform has no <code>-dry-run</code> flag, and refresh-only plans a state update, not removal."
+  },
+  {
+   "sub": "3f",
+   "type": "multi",
+   "q": "A database resource is configured as follows and a teammate runs <code>terraform destroy</code>:<pre><code class=\"lang-hcl\">resource \"aws_db_instance\" \"main\" {\n  identifier        = \"prod-main\"\n  instance_class    = \"db.t3.medium\"\n  allocated_storage = 50\n\n  lifecycle {\n    prevent_destroy = true\n  }\n}</code></pre>Which statements are correct? (Select all that apply — choose 3)",
+   "options": [
+    "Terraform returns an error for this resource and does not destroy it",
+    "The plan fails as a whole, so no resource in the configuration is destroyed by that command",
+    "Terraform destroys everything except the database and reports success",
+    "If the resource block is deleted from the configuration, a later apply is no longer protected and would destroy the database",
+    "<code>terraform destroy -force</code> overrides <code>prevent_destroy</code>"
+   ],
+   "answer": [
+    0,
+    1,
+    3
+   ],
+   "explain": "<code>prevent_destroy</code> makes any plan that would destroy the object fail with an error, which stops the whole run. It only applies while the setting is in the configuration, so removing the block loses the protection. There is no <code>-force</code> override, and Terraform does not do a partial destroy around it."
+  },
+  {
+   "sub": "3g",
+   "type": "single",
+   "q": "A CI step runs the following. The repository contains a misaligned <code>=</code> in <code>modules/vpc/main.tf</code>:<pre><code class=\"lang-sh\">terraform fmt -check -recursive</code></pre>What does the step do?",
+   "options": [
+    "Ignores <code>modules/</code> because fmt only reads the current directory",
+    "Rewrites the offending file in place and exits with status 0",
+    "Fails only if the configuration is syntactically invalid",
+    "Lists <code>modules/vpc/main.tf</code>, leaves it unchanged, and exits with a non-zero status"
+   ],
+   "answer": [
+    3
+   ],
+   "explain": "<code>-check</code> makes fmt a verification only: it prints files needing changes, modifies nothing, and returns non-zero. <code>-recursive</code> includes subdirectories. Syntax validity is <code>validate</code>'s job."
+  },
+  {
+   "sub": "3g",
+   "type": "multi",
+   "q": "Which statements about <code>terraform fmt</code> are true? (Select all that apply — choose 3)",
+   "options": [
+    "It fixes references to undeclared variables",
+    "It reorders resource blocks alphabetically",
+    "<code>-diff</code> displays the formatting changes it would make",
+    "By default it only processes <code>.tf</code> files in the current directory",
+    "<code>-recursive</code> also processes files in subdirectories"
+   ],
+   "answer": [
+    2,
+    3,
+    4
+   ],
+   "explain": "fmt normalizes whitespace and alignment to canonical style (rewriting files unless <code>-check</code> is used); <code>-recursive</code> extends it to subfolders and <code>-diff</code> shows the changes. It never reorders blocks or repairs invalid references."
+  }
+ ]
+}

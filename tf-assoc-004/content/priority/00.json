@@ -1,0 +1,250 @@
+{
+ "questions": [
+  {
+   "sub": "5c",
+   "type": "multi",
+   "q": "A park-management team keeps this module in <code>./web_server</code>:<pre><code class=\"lang-hcl\">variable \"count_of_containers\" {\n  type = number\n}\n\nvariable \"port_number\" {\n  type = number\n}\n\nresource \"docker_image\" \"park_web_image\" {\n  name = \"parkweb:latest\"\n}\n\nresource \"docker_container\" \"park_web_server\" {\n  count = var.count_of_containers\n  image = docker_image.park_web_image.image_id\n  name  = \"container-${count.index}\"\n  ports {\n    internal = var.port_number\n    external = var.port_number\n  }\n}</code></pre>How can another module in the same project use it? (Select all that apply — choose 3)",
+   "options": [
+    "If the caller sets <code>count_of_containers = 5</code>, the first container is named <code>container-0</code>",
+    "The caller can set <code>docker_container.park_web_server.count</code> directly from its own <code>module</code> block",
+    "The caller must pass <code>count_of_containers</code> and <code>port_number</code>, because neither variable has a default",
+    "Set <code>source = \"./web_server\"</code> in a <code>module</code> block",
+    "The module automatically exposes the <code>name</code> of every container as an output the caller can read"
+   ],
+   "answer": [
+    0,
+    2,
+    3
+   ],
+   "explain": "<code>source</code> with a local path is how a module is called. Neither variable has a <code>default</code>, so both are required inputs. <code>count.index</code> starts at 0. Child resources are encapsulated: nothing is visible to the caller unless an <code>output</code> block exists (there is none), and the caller can only set the module's input variables, never a resource argument inside it."
+  },
+  {
+   "sub": "4e",
+   "type": "multi",
+   "q": "A bridge-design team has this <code>main.tf</code>:<pre><code class=\"lang-hcl\">resource \"docker_image\" \"bridge_integrity\" {\n  name = \"bridge_integrity:latest\"\n}\n\nresource \"docker_container\" \"bridge_integrity_container\" {\n  count = length(var.container_names)\n  image = docker_image.bridge_integrity.image_id\n  name  = var.container_names[count.index]\n  ports {\n    internal = 80\n    external = 80\n  }\n}\n\nvariable \"container_names\" {\n  type    = list(string)\n  default = [\"first\", \"second\"]\n}</code></pre>What can be concluded? (Select all that apply — choose 3)",
+   "options": [
+    "<code>terraform apply</code> creates two <code>docker_container</code> instances",
+    "One <code>docker_container</code> instance is created for each string in <code>container_names</code>",
+    "<code>terraform plan</code> prompts for <code>container_names</code>",
+    "<code>terraform apply</code> creates two containers that share the same name",
+    "<code>terraform apply -var='container_names=[\"first\"]'</code> creates one <code>docker_container</code> instance"
+   ],
+   "answer": [
+    0,
+    1,
+    4
+   ],
+   "explain": "The variable has a default, so no prompt. <code>count = length(list)</code> yields one instance per element, and <code>count.index</code> picks a distinct name for each. A <code>-var</code> value overrides the default, so a one-element list gives one instance. Names are \"first\" and \"second\", not identical (the identical external port 80 would actually make the second container fail at apply, a separate issue)."
+  },
+  {
+   "sub": "4e",
+   "type": "single",
+   "q": "This resource uses <code>for_each</code> over a set:<pre><code class=\"lang-hcl\">variable \"users\" {\n  type    = list(string)\n  default = [\"ana\", \"bo\", \"ana\"]\n}\n\nresource \"aws_iam_user\" \"u\" {\n  for_each = var.users\n  name     = each.value\n}</code></pre>What happens on <code>terraform plan</code>?",
+   "options": [
+    "Plan creates two users after duplicate removal",
+    "Plan creates three users, <code>u[0]</code>, <code>u[1]</code>, <code>u[2]</code>",
+    "Plan fails: <code>for_each</code> does not accept a list of strings",
+    "Plan creates three users keyed by <code>ana</code>, <code>bo</code> and <code>ana</code>"
+   ],
+   "answer": [
+    2
+   ],
+   "explain": "<code>for_each</code> accepts only a map or a set of strings, never a list. Fix: <code>for_each = toset(var.users)</code>, which would then give two instances keyed \"ana\" and \"bo\"."
+  },
+  {
+   "sub": "4e",
+   "type": "single",
+   "q": "After the fix <code>for_each = toset(var.users)</code> with <code>users = [\"ana\", \"bo\"]</code>, how do you reference the user named bo's ARN elsewhere?",
+   "options": [
+    "<code>aws_iam_user.u.bo.arn</code>",
+    "<code>aws_iam_user.u[1].arn</code>",
+    "<code>aws_iam_user.u[\"bo\"].arn</code>",
+    "<code>aws_iam_user.u.arn[\"bo\"]</code>"
+   ],
+   "answer": [
+    2
+   ],
+   "explain": "Instances created with <code>for_each</code> are addressed by key: <code>resource.name[\"key\"]</code>. Numeric indexes are for <code>count</code>."
+  },
+  {
+   "sub": "4e",
+   "type": "single",
+   "q": "Using <code>count = 3</code> and the list <code>[\"a\",\"b\",\"c\"]</code> as the source of names, you remove \"a\" from the front of the list. What does the next plan show?",
+   "options": [
+    "Only instance 0 is destroyed",
+    "Instance 2 is destroyed, and instances 0 and 1 are updated in place to the new names",
+    "Nothing changes because names are not tracked",
+    "The whole set is destroyed and recreated"
+   ],
+   "answer": [
+    1
+   ],
+   "explain": "With <code>count</code>, instances are identified by index. Removing the first element shifts the others down, so indexes 0 and 1 change their name (update or replace depending on the argument) and index 2 disappears. This is why <code>for_each</code> is preferred for collections that change in the middle."
+  },
+  {
+   "sub": "5b",
+   "type": "single",
+   "q": "A root module calls a child module:<pre><code class=\"lang-hcl\">module \"net\" {\n  source = \"./net\"\n}\n\nresource \"aws_instance\" \"app\" {\n  subnet_id = module.net.aws_subnet.private.id\n}</code></pre>Inside <code>./net</code> there is a resource <code>aws_subnet.private</code>. Plan fails. Why?",
+   "options": [
+    "Child resources are not visible to the caller; the child must declare an <code>output</code> and the root references <code>module.net.&lt;output_name&gt;</code>",
+    "Module calls must use <code>module.net.outputs.aws_subnet</code>",
+    "Local-path modules cannot return values",
+    "The child needs <code>provider</code> blocks to export resources"
+   ],
+   "answer": [
+    0
+   ],
+   "explain": "A module's resources are encapsulated. Only values explicitly exposed with <code>output</code> blocks are accessible as <code>module.&lt;name&gt;.&lt;output&gt;</code>."
+  },
+  {
+   "sub": "5c",
+   "type": "single",
+   "q": "A module has <code>variable \"env\" { type = string }</code> with no default. The root calls <code>module \"m\" { source = \"./m\" }</code> without passing <code>env</code>. What happens on <code>terraform plan</code> in interactive mode?",
+   "options": [
+    "Terraform uses an empty string",
+    "Terraform prompts for <code>env</code>",
+    "The module is skipped",
+    "Error immediately: missing required argument <code>env</code> in the module block"
+   ],
+   "answer": [
+    3
+   ],
+   "explain": "For child modules, required variables must be set in the <code>module</code> block, so Terraform errors at validation (\"Missing required argument\"). Only <em>root</em> module variables get an interactive prompt."
+  },
+  {
+   "sub": "4c",
+   "type": "single",
+   "q": "A root module declares <code>variable \"region\" { type = string }</code> with no default. <code>terraform.tfvars</code> sets <code>region = \"us-east-1\"</code>, and you run <code>TF_VAR_region=eu-west-1 terraform plan -var=\"region=ap-south-1\"</code>. Which value is used?",
+   "options": [
+    "us-east-1",
+    "Terraform errors with a conflict",
+    "ap-south-1",
+    "eu-west-1"
+   ],
+   "answer": [
+    2
+   ],
+   "explain": "Precedence (low to high): env var, <code>terraform.tfvars</code>, <code>*.auto.tfvars</code>, then <code>-var</code> and <code>-var-file</code> in command-line order. <code>-var</code> wins."
+  },
+  {
+   "sub": "4c",
+   "type": "single",
+   "q": "You want a variable <code>db_password</code> never printed in plan output, and an output exposing it for a downstream module. What is required on the output?",
+   "options": [
+    "Outputs cannot reference variables",
+    "Nothing, <code>sensitive = true</code> on the variable carries over automatically",
+    "<code>ephemeral = true</code> on the output only",
+    "Terraform errors unless the output also has <code>sensitive = true</code>"
+   ],
+   "answer": [
+    3
+   ],
+   "explain": "If an output derives from a sensitive value, Terraform errors unless the output is marked <code>sensitive = true</code>. Marking it only hides CLI display; the value is still stored in plain text in state."
+  },
+  {
+   "sub": "4g",
+   "type": "single",
+   "q": "This variable is declared:<pre><code class=\"lang-hcl\">variable \"instance_count\" {\n  type = number\n  validation {\n    condition     = var.instance_count &gt; 0 &amp;&amp; var.instance_count &lt;= 5\n    error_message = \"Use 1 to 5 instances.\"\n  }\n}</code></pre>You run <code>terraform apply -var=\"instance_count=9\"</code>. When does it fail?",
+   "options": [
+    "It warns but continues",
+    "During validation/plan, before any resource is changed",
+    "During apply, after some resources are created",
+    "Only at <code>terraform validate</code>, never at plan"
+   ],
+   "answer": [
+    1
+   ],
+   "explain": "Variable validation runs when the value is evaluated (plan/apply start), stopping with <code>error_message</code> before any infrastructure changes."
+  },
+  {
+   "sub": "4f",
+   "type": "single",
+   "q": "A resource needs an IAM policy to exist first, but never references it in any attribute:<pre><code class=\"lang-hcl\">resource \"aws_instance\" \"app\" {\n  ami           = \"ami-123\"\n  instance_type = \"t3.micro\"\n}\nresource \"aws_iam_role_policy\" \"p\" { /* ... */ }</code></pre>What is the correct way to force ordering?",
+   "options": [
+    "Order the blocks in the file with the policy first",
+    "Add <code>depends_on = aws_iam_role_policy.p</code> (no brackets)",
+    "Add <code>depends_on = [aws_iam_role_policy.p]</code> to <code>aws_instance.app</code>",
+    "Use <code>lifecycle { create_before_destroy = true }</code>"
+   ],
+   "answer": [
+    2
+   ],
+   "explain": "Block order in files is irrelevant. Hidden dependencies need explicit <code>depends_on</code>, which takes a list of references."
+  },
+  {
+   "sub": "6d",
+   "type": "single",
+   "q": "Someone manually deleted an EC2 instance that Terraform manages. You run <code>terraform plan</code> with no config changes. What does it show?",
+   "options": [
+    "An error that the resource cannot be found",
+    "Plan refreshes, notices the instance is gone, and proposes to create it again",
+    "No changes: state still says it exists",
+    "Plan proposes <code>terraform import</code>"
+   ],
+   "answer": [
+    1
+   ],
+   "explain": "By default plan refreshes state against real infrastructure, detects the missing resource and plans a create to match the config. With <code>-refresh=false</code> it would show no change."
+  },
+  {
+   "sub": "7a",
+   "type": "single",
+   "q": "You have an existing S3 bucket and want Terraform to manage it with the declarative approach (Terraform 1.5+). What combination is required?",
+   "options": [
+    "Only a <code>data</code> block for the bucket",
+    "A <code>moved</code> block pointing to the bucket",
+    "An <code>import</code> block with <code>to</code> and <code>id</code>, plus a matching <code>resource</code> block, then <code>terraform apply</code>",
+    "Only <code>terraform import</code> CLI; the resource block is generated automatically"
+   ],
+   "answer": [
+    2
+   ],
+   "explain": "An <code>import</code> block names the target resource address (<code>to</code>) and the real ID (<code>id</code>); the plan then shows the import. The resource configuration must exist (or be generated with <code>-generate-config-out</code>)."
+  },
+  {
+   "sub": "6c",
+   "type": "single",
+   "q": "A teammate changes the backend block from <code>local</code> to <code>s3</code>. What must run next?",
+   "options": [
+    "<code>terraform state push</code>",
+    "<code>terraform init -migrate-state</code> (or answer yes at the <code>init</code> prompt)",
+    "<code>terraform refresh</code>",
+    "<code>terraform apply</code>, which migrates automatically"
+   ],
+   "answer": [
+    1
+   ],
+   "explain": "Changing backend configuration requires re-running <code>terraform init</code>; <code>-migrate-state</code> copies existing state to the new backend. Plan and apply refuse until init is rerun."
+  },
+  {
+   "sub": "4h",
+   "type": "single",
+   "q": "Which is the best way to pass a database password to Terraform in a team repo?",
+   "options": [
+    "Read it from a secrets manager at runtime or pass via an environment variable (<code>TF_VAR_…</code>), and mark the variable sensitive",
+    "Put it in <code>terraform.tfvars</code> committed to git",
+    "Base64-encode it in a local value",
+    "Hardcode it in <code>main.tf</code> with <code>sensitive = true</code>"
+   ],
+   "answer": [
+    0
+   ],
+   "explain": "Never commit secrets. Env vars or a secrets manager keep them out of source control; <code>sensitive</code> only hides CLI output, and values still appear in state, so protect the state too."
+  },
+  {
+   "sub": "3e",
+   "type": "single",
+   "q": "You run <code>terraform plan -out=tfplan</code>, and two hours later someone changes the config. You run <code>terraform apply tfplan</code>. What happens?",
+   "options": [
+    "Terraform asks for approval, then applies",
+    "Terraform re-plans using the new configuration first",
+    "Terraform applies the saved plan exactly, without asking for approval",
+    "Terraform errors because saved plans expire after one hour"
+   ],
+   "answer": [
+    2
+   ],
+   "explain": "Applying a saved plan file runs exactly what was planned and skips the approval prompt. It fails only if the state changed since (stale plan), not due to config edits."
+  }
+ ]
+}
